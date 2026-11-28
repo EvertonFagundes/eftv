@@ -200,7 +200,9 @@ via Checkout Pro, mantendo o cartão recorrente como está.
   assinatura SHA-256 `b23096e6…` (a mesma da 1.5.31), `versionCode 57` e
   `versionName 1.5.32`.
 - [ ] **Atualizar o Render** para 57/1.5.32 e a URL da release; conferir
-  `GET https://eftv.onrender.com/app/version`.
+  `GET https://eftv.onrender.com/app/version`. O job `deploy-render` do CI foi
+  pulado porque o secret `RENDER_DEPLOY_HOOK` está vazio: publique manualmente
+  pelo dashboard (ou configure o secret com a URL do deploy hook do Render).
 - [ ] **Testar no aparelho**: instalar 1.5.32 por cima da 1.5.31, abrir
   **Pagar com Pix**, pagar o QR e conferir 30 dias sem renovação; confirmar que
   o cartão continua funcionando.
