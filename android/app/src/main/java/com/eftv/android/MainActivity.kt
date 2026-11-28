@@ -358,6 +358,11 @@ class MainActivity : AppCompatActivity() {
 
         binding.toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
+                R.id.action_favorites -> {
+                    toggleFavorites()
+                    true
+                }
+
                 R.id.action_refresh -> {
                     refreshCatalog(revalidateSource = !localMode)
                     true
@@ -671,6 +676,40 @@ class MainActivity : AppCompatActivity() {
     private fun updateCategoryButton() {
         val label = selectedCategory.label.ifBlank { getString(R.string.categories_all) }
         binding.categoryButton.text = getString(R.string.category_selector, label)
+        updateFavoritesMenuIcon()
+    }
+
+    /** Estrela cheia quando a lista atual e a de favoritos. */
+    private fun updateFavoritesMenuIcon() {
+        val active = selectedMode == ChannelMode.FAVORITES && selectedGroup == null
+        binding.toolbar.menu.findItem(R.id.action_favorites)?.setIcon(
+            if (active) R.drawable.ic_star else R.drawable.ic_star_outline,
+        )
+    }
+
+    /**
+     * Alterna a lista principal entre favoritos e todos os itens do tipo ativo.
+     * O favorito de serie e gravado pela chave da serie, entao a aba Series
+     * mostra um card por serie mesmo que varios episodios estejam salvos.
+     */
+    private fun toggleFavorites() {
+        if (!hasCatalog || !::repository.isInitialized) return
+
+        if (selectedMode == ChannelMode.FAVORITES && selectedGroup == null) {
+            resetCategorySelection()
+        } else {
+            selectedMode = ChannelMode.FAVORITES
+            selectedGroup = null
+            selectedCategory = CategoryGridAdapter.Selection(
+                label = getString(R.string.favorites),
+                mode = ChannelMode.FAVORITES,
+                group = null,
+            )
+        }
+        updateCategoryButton()
+        binding.searchInput.clearFocus()
+        hideKeyboard()
+        filterChannels(debounce = 0)
     }
 
     /**

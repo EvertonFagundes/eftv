@@ -135,19 +135,34 @@ class CatalogStore private constructor(context: Context) {
      * A tela de categorias mostra a quantidade para o cliente saber o que vale
      * a pena abrir e para nao exibir grupo vazio (a lista fixa antiga oferecia
      * categorias que a playlist nem tinha).
+     *
+     * Series sao contadas pelo indice `series_cards`, que tem uma linha por
+     * serie. A tabela `channels` tem uma linha por episodio: usa-la aqui
+     * inflava as categorias (ex.: 8.043 episodios para 3.954 series) e o
+     * numero nao batia com a lista aberta ao tocar na categoria.
      */
     fun groupsWithCounts(kind: ChannelKind): List<GroupCount> {
+        if (kind == ChannelKind.SERIES) {
+            if (!ensureSeriesIndex()) return emptyList()
+            return groupedCounts(table = "series_cards", kind = null)
+        }
+        return groupedCounts(table = "channels", kind = kind)
+    }
+
+    private fun groupedCounts(table: String, kind: ChannelKind?): List<GroupCount> {
         val result = ArrayList<GroupCount>()
+        val where = if (kind == null) "" else "WHERE kind = ?"
+        val args = if (kind == null) null else arrayOf(kind.name)
         db.rawQuery(
             """
             SELECT group_title, COUNT(*) AS total
-            FROM channels
-            WHERE kind = ?
+            FROM $table
+            $where
             GROUP BY group_title
             HAVING total > 0
             ORDER BY total DESC, group_title COLLATE NOCASE
             """.trimIndent(),
-            arrayOf(kind.name),
+            args,
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 result.add(GroupCount(cursor.getString(0), cursor.getInt(1)))

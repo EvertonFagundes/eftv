@@ -100,9 +100,19 @@ class CategoriesActivity : AppCompatActivity() {
     }
 
     private fun buildItems(adultEnabled: Boolean): List<CategoryGridAdapter.Item> {
-        val all = store.count(null, "", ChannelMode.ALL, kind)
-        val favorites = store.count(null, "", ChannelMode.FAVORITES, kind)
-        val recents = store.count(null, "", ChannelMode.RECENTS, kind)
+        // A lista principal esconde conteudo adulto quando a opcao esta
+        // desligada. As contagens daqui precisam usar o mesmo filtro; senao
+        // "Todos" mostra mais itens do que a lista realmente abre.
+        fun count(mode: ChannelMode, group: String? = null): Int =
+            if (adultEnabled) {
+                store.count(group, "", mode, kind)
+            } else {
+                store.countExcludingAdults(group, "", mode, kind)
+            }
+
+        val all = count(ChannelMode.ALL)
+        val favorites = count(ChannelMode.FAVORITES)
+        val recents = count(ChannelMode.RECENTS)
 
         val items = ArrayList<CategoryGridAdapter.Item>()
         items.add(
@@ -146,7 +156,7 @@ class CategoriesActivity : AppCompatActivity() {
         // TV aberta: reunida pelo nome do canal (Globo, Record, SBT...), mesmo
         // que o provedor espalhe esses canais em grupos diferentes.
         if (kind == ChannelKind.LIVE) {
-            val openTv = store.count(FreeTv.GROUP, "", ChannelMode.ALL, kind)
+            val openTv = count(ChannelMode.ALL, FreeTv.GROUP)
             if (openTv > 0) {
                 items.add(
                     card(

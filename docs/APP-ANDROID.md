@@ -1,7 +1,7 @@
 # EFTV Android — documentação técnica
 
 App do assinante para celular, tablet e **Android TV / TV box** (o mesmo APK).
-Versão atual: **1.5.28** (`versionCode 53`) · `minSdk 24` · `targetSdk 34` ·
+Versão atual: **1.5.29** (`versionCode 54`) · `minSdk 24` · `targetSdk 34` ·
 Media3/ExoPlayer 1.3.1 · Kotlin.
 
 > Regra do projeto: o usuário **não** cadastra playlist no app. O catálogo vem
@@ -140,6 +140,14 @@ de TV pedir o código. Ver `docs/TV.md`.
   assim que o app abre, sem o limite de uma vez por dia. Ao voltar de 15 minutos
   ou mais em segundo plano, consulta de novo. A mesma versão é oferecida uma
   vez por execução e o diálogo não se sobrepõe a outro.
+- **Contagem de séries nas categorias (1.5.29)**: as categorias da aba Séries
+  agora contam séries distintas (`series_cards`), não episódios. Antes um grupo
+  com 8.043 episódios aparecia como 8.043 séries; o número passa a bater com o
+  total da aba e com a lista aberta ao tocar na categoria.
+- **Atalho de favoritos (1.5.29)**: uma estrela na barra superior abre a lista
+  de favoritos da aba atual (Canais, Filmes ou Séries). Tocar de novo volta para
+  “Todos”. A estrela fica cheia enquanto a lista de favoritos está ativa; o
+  botão “Categoria” continua mostrando o filtro selecionado.
 
 ---
 

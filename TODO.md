@@ -89,6 +89,24 @@ Android e APK de release assinado OK.
   Assim, uma linha própria quebrada não bloqueia mais o 4G quando a playlist
   compartilhada está correta.
 
+## Correção de 28/11/2026 — contagem de séries nas categorias (1.5.29)
+
+- [x] **Categorias de séries contavam episódios.** `groupsWithCounts` usava
+  `channels` (uma linha por episódio), então "Séries Netflix: 8.043" aparecia
+  mesmo com 3.954 séries. Agora usa `series_cards`, uma linha por série, igual
+  à aba Séries e à lista aberta ao tocar na categoria.
+- [x] **Atalho de favoritos.** Estrela na barra superior abre a lista de
+  favoritos da aba atual (Canais, Filmes ou Séries); tocar de novo volta para
+  “Todos”. A estrela fica cheia quando o filtro de favoritos está ativo.
+- [x] **Contagens de Canais e Filmes.** A tela de categorias agora usa o mesmo
+  filtro de conteúdo adulto da lista principal em “Todos”, “Favoritos”,
+  “Recentes” e “Abertos”, para o número não ficar maior do que a lista.
+- [x] **Versão 1.5.29 (`versionCode 54`)** compilada e testada localmente.
+- [ ] **Publicar a release `v1.5.29`** e conferir o asset/SHA-256.
+- [ ] **Atualizar o Render** para 54/1.5.29 e a URL da release.
+- [ ] **Testar no aparelho:** abrir Categorias na aba Séries e conferir que a
+  soma das categorias bate com o total de séries.
+
 ## Atualização imediata ao abrir o app (1.5.28)
 
 - [x] **Consulta na abertura, sem esperar 24 h.** `MainActivity` consulta
@@ -106,9 +124,8 @@ Android e APK de release assinado OK.
     (40.018.175 bytes), conferido no asset baixado do GitHub.
   - Assinatura SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d`,
     a mesma da 1.5.27: instala por cima sem desinstalar.
-- [ ] **Atualizar o Render** para `APP_LATEST_VERSION_CODE=53`,
-  `APP_LATEST_VERSION_NAME=1.5.28` e a URL da release `v1.5.28`
-  (`render.yaml` já atualizado; falta o sync das env vars).
+- [x] ~~Atualizar o Render para 53/1.5.28~~ — substituído pela 1.5.29
+  (item na seção acima).
 - [ ] **Testar no aparelho:** abrir o app e confirmar que o aviso da 1.5.28
   aparece imediatamente; depois atualizar pelo próprio app.
 

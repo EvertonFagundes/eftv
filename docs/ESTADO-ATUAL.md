@@ -329,9 +329,9 @@ horário do status é atualizado.
 Atualizar para a versão atual (o usuário faz isso manualmente no painel):
 
 ```
-APP_LATEST_VERSION_CODE=53
-APP_LATEST_VERSION_NAME=1.5.28
-APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.28/eftv-v1.5.28.apk
+APP_LATEST_VERSION_CODE=54
+APP_LATEST_VERSION_NAME=1.5.29
+APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.29/eftv-v1.5.29.apk
 ```
 
 E, para a importação em 4G:
@@ -361,11 +361,13 @@ repositório. Não commitar credenciais.
 
 1. [x] Importação em 4G validada em 27/11 (~19:57), com o backend 1.2.2:
    234.000 itens, 2.264 canais, 33.162 filmes, 9.738 séries e capas em 4G.
-2. [ ] Atualizar o Render para `APP_LATEST_VERSION_CODE=53`,
-   `APP_LATEST_VERSION_NAME=1.5.28` e a URL da release `v1.5.28`.
-3. [ ] Instalar a 1.5.28 no aparelho e testar o ciclo de atualização pelo
+2. [ ] Atualizar o Render para `APP_LATEST_VERSION_CODE=54`,
+   `APP_LATEST_VERSION_NAME=1.5.29` e a URL da release `v1.5.29`.
+3. [ ] Instalar a 1.5.29 no aparelho e testar o ciclo de atualização pelo
    próprio app (abrir o app e ver o aviso na hora; depois download → autorizar →
    instalar por cima). Login, assinatura e dispositivos devem permanecer.
+   Conferir também as categorias da aba Séries: a soma deve bater com o total
+   de séries, não com a quantidade de episódios.
 4. [ ] No aparelho que ficava com tela preta, validar série, filme e canal ao
    vivo em Wi-Fi e 4G. Se persistir, anotar modelo/Android e o texto de
    diagnóstico exibido (código do erro e codec).
