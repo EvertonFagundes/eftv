@@ -101,11 +101,16 @@ Android e APK de release assinado OK.
 - [x] **Contagens de Canais e Filmes.** A tela de categorias agora usa o mesmo
   filtro de conteúdo adulto da lista principal em “Todos”, “Favoritos”,
   “Recentes” e “Abertos”, para o número não ficar maior do que a lista.
-- [x] **Versão 1.5.29 (`versionCode 54`)** compilada e testada localmente.
-- [ ] **Publicar a release `v1.5.29`** e conferir o asset/SHA-256.
+- [x] **Versão 1.5.29 (`versionCode 54`)** compilada, testada e publicada:
+  https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.29
+  - SHA-256 `64c291c77fcecab64a9b225c6a8c75624db6346a0b87718b98a19a696c1db68e`
+    (40.018.211 bytes), conferido no asset baixado do GitHub.
+  - Assinatura SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d`,
+    a mesma da 1.5.28: instala por cima sem desinstalar.
 - [ ] **Atualizar o Render** para 54/1.5.29 e a URL da release.
 - [ ] **Testar no aparelho:** abrir Categorias na aba Séries e conferir que a
-  soma das categorias bate com o total de séries.
+  soma das categorias bate com o total de séries; testar a estrela de
+  favoritos nas abas Canais, Filmes e Séries.
 
 ## Atualização imediata ao abrir o app (1.5.28)
 
