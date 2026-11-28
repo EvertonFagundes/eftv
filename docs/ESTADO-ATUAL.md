@@ -11,8 +11,8 @@ contexto. Leia junto com `TODO.md`.
 
 | Item | Valor |
 | --- | --- |
-| App Android | **1.5.30 (`versionCode 55`)** — release `v1.5.30` em publicação pelo GitHub Actions |
-| Última tag/release | `v1.5.30` (após o workflow) |
+| App Android | **1.5.30 (`versionCode 55`)** — release publicada pelo GitHub Actions |
+| Última tag/release | `v1.5.30` |
 | APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.30/eftv-v1.5.30.apk |
 | Backend | Render, `https://eftv.onrender.com` |
 | PWA web | **1.4.0** — SW `eftv-web-v12` (<https://evertonfagundes.github.io/eftv/web/app/>) |
