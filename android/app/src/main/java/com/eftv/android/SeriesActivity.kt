@@ -2,12 +2,16 @@ package com.eftv.android
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.eftv.android.data.CatalogStore
 import com.eftv.android.data.Channel
+import com.eftv.android.data.ChannelKind
+import com.eftv.android.data.TitleMetadata
+import com.eftv.android.data.TitleMetadataRepository
 import com.eftv.android.databinding.ActivitySeriesBinding
 import com.eftv.android.ui.EpisodeAdapter
 import com.eftv.android.ui.loadSeriesCover
@@ -25,6 +29,7 @@ class SeriesActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySeriesBinding
     private val catalog by lazy { CatalogStore.get(this) }
+    private val metadata by lazy { TitleMetadataRepository.get(this) }
 
     private val adapter = EpisodeAdapter(::playEpisode)
     private var seasons: List<Int> = emptyList()
@@ -34,6 +39,8 @@ class SeriesActivity : AppCompatActivity() {
     private var seriesTitle = ""
     private var seriesLogo = ""
     private var userAgent: String? = null
+    private var favorite = false
+    private var sinopseExpandida = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,6 +62,14 @@ class SeriesActivity : AppCompatActivity() {
         // uma imagem aleatoria. Sem resultado, fica a arte gerada localmente.
         binding.seriesPoster.loadSeriesCover(seriesTitle, R.drawable.ic_series)
 
+        binding.seriesFavorite.setOnClickListener { alternarFavorito() }
+        binding.seriesSynopsis.setOnClickListener {
+            sinopseExpandida = !sinopseExpandida
+            binding.seriesSynopsis.maxLines = if (sinopseExpandida) 100 else 4
+            binding.seriesSynopsis.ellipsize = if (sinopseExpandida) null else android.text.TextUtils.TruncateAt.END
+        }
+        carregarFavorito()
+
         binding.episodeList.layoutManager = LinearLayoutManager(this)
         binding.episodeList.adapter = adapter
 
@@ -68,11 +83,13 @@ class SeriesActivity : AppCompatActivity() {
         })
 
         loadEpisodes()
+        carregarMetadados()
     }
 
     override fun onResume() {
         super.onResume()
         TvScreen.apply(this)
+        carregarFavorito()
         // Ao voltar do player, atualiza "min restantes" dos episodios.
         val urls = episodesBySeason.values.flatten().map { it.url }
         if (urls.isEmpty()) return
@@ -165,6 +182,114 @@ class SeriesActivity : AppCompatActivity() {
             resources.getQuantityString(R.plurals.series_episodes_count, episodeCount, episodeCount)
         return "$seasonsText · $episodesText"
     }
+
+    private fun carregarMetadados() {
+        binding.seriesSynopsis.text = getString(R.string.details_loading)
+        lifecycleScope.launch {
+            val local = try {
+                withContext(Dispatchers.IO) { catalog.seriesDetails(seriesKey) }
+            } catch (e: Exception) {
+                Timber.w(e, "Falha ao ler metadados locais da serie %s", seriesKey)
+                null
+            }
+            if (local != null) renderMetadados(localParaMetadata(local))
+
+            val base = local ?: Channel(
+                name = seriesTitle,
+                group = "",
+                logo = seriesLogo,
+                url = "",
+                kind = ChannelKind.SERIES,
+                seriesTitle = seriesTitle,
+            )
+            val completo = try {
+                metadata.buscar(base)
+            } catch (e: Exception) {
+                Timber.w(e, "Falha ao buscar metadados da serie %s", seriesTitle)
+                localParaMetadata(base)
+            }
+            renderMetadados(completo)
+        }
+    }
+
+    private fun localParaMetadata(channel: Channel): TitleMetadata = TitleMetadata(
+        titulo = seriesTitle,
+        sinopse = channel.descricao,
+        ano = channel.ano,
+        elenco = lista(channel.elenco),
+        generos = lista(channel.genero),
+        diretor = channel.diretor,
+        duracaoMinutos = channel.duracaoMinutos,
+        nota = channel.nota,
+    )
+
+    private fun renderMetadados(meta: TitleMetadata) {
+        val partes = ArrayList<String>(3)
+        if (meta.ano > 0) partes.add(meta.ano.toString())
+        if (meta.duracaoMinutos > 0) partes.add("${meta.duracaoMinutos} min")
+        if (meta.nota.isNotBlank()) partes.add("★ ${meta.nota}")
+        binding.seriesMeta.text = partes.joinToString(" · ")
+        binding.seriesMeta.isVisible = partes.isNotEmpty()
+
+        binding.seriesSynopsis.text = meta.sinopse.ifBlank {
+            getString(R.string.details_unavailable)
+        }
+
+        val extras = ArrayList<String>(3)
+        if (meta.diretor.isNotBlank()) extras.add(getString(R.string.details_director) + ": " + meta.diretor)
+        if (meta.generos.isNotEmpty()) extras.add(meta.generos.joinToString(" · "))
+        if (meta.elenco.isNotEmpty()) {
+            extras.add(getString(R.string.details_cast) + ": " + meta.elenco.take(8).joinToString(" · "))
+        }
+        binding.seriesCast.text = extras.joinToString(" · ")
+        binding.seriesCast.isVisible = extras.isNotEmpty()
+    }
+
+    private fun carregarFavorito() {
+        if (seriesKey.isBlank()) {
+            binding.seriesFavorite.isVisible = false
+            return
+        }
+        lifecycleScope.launch {
+            favorite = try {
+                withContext(Dispatchers.IO) { catalog.isSeriesFavorite(seriesKey) }
+            } catch (e: Exception) {
+                Timber.w(e, "Falha ao ler favorito da serie %s", seriesKey)
+                false
+            }
+            atualizarFavorito()
+        }
+    }
+
+    private fun alternarFavorito() {
+        if (seriesKey.isBlank()) return
+        lifecycleScope.launch {
+            favorite = withContext(Dispatchers.IO) {
+                catalog.setSeriesFavorite(seriesKey, !favorite)
+            }
+            atualizarFavorito()
+            Toast.makeText(
+                this@SeriesActivity,
+                if (favorite) R.string.favorite_saved else R.string.favorite_removed,
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    private fun atualizarFavorito() {
+        binding.seriesFavorite.isVisible = true
+        binding.seriesFavorite.setImageResource(
+            if (favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
+        )
+        binding.seriesFavorite.contentDescription = getString(
+            if (favorite) R.string.favorite_remove else R.string.favorite_add,
+        )
+    }
+
+    private fun lista(valor: String): List<String> =
+        valor.split(Regex("""\s*[,;|]\s*"""))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
 
     private fun playEpisode(episode: Channel) {
         lifecycleScope.launch(Dispatchers.IO) {

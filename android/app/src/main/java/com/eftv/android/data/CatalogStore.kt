@@ -176,11 +176,11 @@ class CatalogStore private constructor(context: Context) {
             val (where, args) = buildFilter(
                 group, query, excludeAdults = excludeAdults, kind = ChannelKind.SERIES,
             )
-            val condition = if (where.isEmpty()) {
-                "WHERE c.sortkey < ?"
-            } else {
-                "$where AND c.sortkey < ?"
-            }
+            val conditions = ArrayList<String>(2)
+            if (where.isNotEmpty()) conditions.add(where.removePrefix("WHERE "))
+            if (mode == ChannelMode.FAVORITES) conditions.add(seriesFavoritesCondition())
+            conditions.add("c.sortkey < ?")
+            val condition = "WHERE " + conditions.joinToString(" AND ")
             val totalBefore = db.rawQuery(
                 "SELECT COUNT(*) FROM series_cards c $condition",
                 (args + prefix).toTypedArray(),
@@ -245,9 +245,19 @@ class CatalogStore private constructor(context: Context) {
         kind: ChannelKind? = null,
     ): List<Channel> = pageInternal(group, query, limit, offset, mode, kind, excludeAdults = true)
 
-    /** Na aba Series (sem favoritos/historico) cada serie vira um unico card. */
+    /** Na aba Series cada serie vira um unico card (inclusive em Favoritos). */
     private fun isGrouped(mode: ChannelMode, kind: ChannelKind?): Boolean =
-        kind == ChannelKind.SERIES && mode == ChannelMode.ALL
+        kind == ChannelKind.SERIES && (mode == ChannelMode.ALL || mode == ChannelMode.FAVORITES)
+
+    /**
+     * Favoritos de serie: a serie marcada na tabela propria, um episodio
+     * favoritado (que representa a serie) ou um item solto sem episodios.
+     */
+    private fun seriesFavoritesCondition(): String =
+        "(c.series_key IN (SELECT series_key FROM favorite_series) OR " +
+            "c.series_key IN (SELECT ch.series_key FROM channels ch " +
+            "WHERE ch.series_key <> '' AND ch.url IN (SELECT url FROM favorites)) OR " +
+            "(c.series_key = '' AND c.url IN (SELECT url FROM favorites)))"
 
     private fun countInternal(
         group: String?,
@@ -263,8 +273,14 @@ class CatalogStore private constructor(context: Context) {
             val (where, args) = buildFilter(
                 group, query, excludeAdults = excludeAdults, kind = ChannelKind.SERIES,
             )
+            val favorites = if (mode == ChannelMode.FAVORITES) {
+                if (where.isEmpty()) "WHERE ${seriesFavoritesCondition()}"
+                else "$where AND ${seriesFavoritesCondition()}"
+            } else {
+                where
+            }
             db.rawQuery(
-                "SELECT COUNT(*) FROM series_cards c $where",
+                "SELECT COUNT(*) FROM series_cards c $favorites",
                 args.toTypedArray(),
             ).use { cursor ->
                 return if (cursor.moveToFirst()) cursor.getInt(0) else 0
@@ -290,7 +306,7 @@ class CatalogStore private constructor(context: Context) {
         excludeAdults: Boolean,
     ): List<Channel> {
         if (isGrouped(mode, kind)) {
-            return seriesPage(group, query, limit, offset, excludeAdults)
+            return seriesPage(group, query, limit, offset, excludeAdults, mode)
         }
 
         val (where, filterArgs) = buildFilter(group, query, excludeAdults = excludeAdults, kind = kind)
@@ -298,7 +314,9 @@ class CatalogStore private constructor(context: Context) {
         val sql = """
             SELECT c.tvg_id, c.name, c.group_title, c.logo, c.url, c.user_agent, c.referer,
                    c.kind, COALESCE(p.position_ms, 0), COALESCE(p.duration_ms, 0),
-                   c.series_key, c.series_title, c.season, c.episode
+                   c.series_key, c.series_title, c.season, c.episode,
+                   c.descricao, c.ano, c.elenco, c.genero, c.nota, c.diretor,
+                   c.duracao_minutos
             FROM ${fromClause(mode)}
             LEFT JOIN progress p ON p.url = c.url
             $where
@@ -323,17 +341,25 @@ class CatalogStore private constructor(context: Context) {
         limit: Int,
         offset: Int,
         excludeAdults: Boolean,
+        mode: ChannelMode,
     ): List<Channel> {
         if (!ensureSeriesIndex()) return emptyList()
         val (where, filterArgs) = buildFilter(
             group, query, excludeAdults = excludeAdults, kind = ChannelKind.SERIES,
         )
+        val favorites = if (mode == ChannelMode.FAVORITES) seriesFavoritesCondition() else ""
+        val whereFinal = when {
+            where.isEmpty() && favorites.isEmpty() -> ""
+            where.isEmpty() -> "WHERE $favorites"
+            favorites.isEmpty() -> where
+            else -> "$where AND $favorites"
+        }
         val args = (filterArgs + limit.toString() + offset.toString()).toTypedArray()
         val sql = """
             SELECT c.series_key, c.series_title, c.name, c.group_title, c.logo, c.url,
                    c.user_agent, c.referer, c.tvg_id, c.episodes, c.seasons
             FROM series_cards c
-            $where
+            $whereFinal
             ORDER BY c.sortkey, c.gkey
             LIMIT ? OFFSET ?
         """.trimIndent()
@@ -430,7 +456,9 @@ class CatalogStore private constructor(context: Context) {
         val sql = """
             SELECT c.tvg_id, c.name, c.group_title, c.logo, c.url, c.user_agent, c.referer,
                    c.kind, COALESCE(p.position_ms, 0), COALESCE(p.duration_ms, 0),
-                   c.series_key, c.series_title, c.season, c.episode
+                   c.series_key, c.series_title, c.season, c.episode,
+                   c.descricao, c.ano, c.elenco, c.genero, c.nota, c.diretor,
+                   c.duracao_minutos
             FROM channels c
             LEFT JOIN progress p ON p.url = c.url
             WHERE c.kind = 'SERIES' AND c.series_key = ?
@@ -442,6 +470,31 @@ class CatalogStore private constructor(context: Context) {
             while (cursor.moveToNext()) result.add(readEpisodeRow(cursor))
         }
         return result
+    }
+
+    /**
+     * Metadados da serie: usa o primeiro episodio que trouxer sinopse/elenco
+     * do provedor. Se nenhum trouxer, devolve o primeiro episodio mesmo assim.
+     */
+    fun seriesDetails(seriesKey: String): Channel? {
+        if (seriesKey.isEmpty()) return null
+        val sql = """
+            SELECT c.tvg_id, c.name, c.group_title, c.logo, c.url, c.user_agent, c.referer,
+                   c.kind, COALESCE(p.position_ms, 0), COALESCE(p.duration_ms, 0),
+                   c.series_key, c.series_title, c.season, c.episode,
+                   c.descricao, c.ano, c.elenco, c.genero, c.nota, c.diretor,
+                   c.duracao_minutos
+            FROM channels c
+            LEFT JOIN progress p ON p.url = c.url
+            WHERE c.kind = 'SERIES' AND c.series_key = ?
+            ORDER BY (c.descricao = '') ASC, (c.elenco = '') ASC,
+                     c.season, c.episode, c.id
+            LIMIT 1
+        """.trimIndent()
+
+        db.rawQuery(sql, arrayOf(seriesKey)).use { cursor ->
+            return if (cursor.moveToNext()) readEpisodeRow(cursor) else null
+        }
     }
 
     private fun readEpisodeRow(cursor: Cursor): Channel = Channel(
@@ -459,6 +512,13 @@ class CatalogStore private constructor(context: Context) {
         seriesTitle = cursor.getString(11),
         season = cursor.getInt(12),
         episode = cursor.getInt(13),
+        descricao = cursor.getString(14),
+        ano = cursor.getInt(15),
+        elenco = cursor.getString(16),
+        genero = cursor.getString(17),
+        nota = cursor.getString(18),
+        diretor = cursor.getString(19),
+        duracaoMinutos = cursor.getInt(20),
     )
 
     // ------------------------------------------------------------------
@@ -488,6 +548,39 @@ class CatalogStore private constructor(context: Context) {
             )
         } else {
             db.execSQL("DELETE FROM favorites WHERE url = ?", arrayOf(url))
+        }
+        return favorite
+    }
+
+    /** Series favoritadas (a lista agrupada usa esta tabela, nao a URL do episodio). */
+    fun favoriteSeriesKeys(): Set<String> {
+        val result = HashSet<String>()
+        db.rawQuery("SELECT series_key FROM favorite_series", null).use { cursor ->
+            while (cursor.moveToNext()) result.add(cursor.getString(0))
+        }
+        return result
+    }
+
+    fun isSeriesFavorite(seriesKey: String): Boolean {
+        if (seriesKey.isBlank()) return false
+        db.rawQuery(
+            "SELECT 1 FROM favorite_series WHERE series_key = ? LIMIT 1",
+            arrayOf(seriesKey),
+        ).use {
+            return it.moveToFirst()
+        }
+    }
+
+    /** Adiciona/remove uma serie dos favoritos e devolve o estado final. */
+    fun setSeriesFavorite(seriesKey: String, favorite: Boolean): Boolean {
+        if (seriesKey.isBlank()) return false
+        if (favorite) {
+            db.execSQL(
+                "INSERT OR REPLACE INTO favorite_series(series_key, added_at) VALUES(?, ?)",
+                arrayOf(seriesKey, System.currentTimeMillis()),
+            )
+        } else {
+            db.execSQL("DELETE FROM favorite_series WHERE series_key = ?", arrayOf(seriesKey))
         }
         return favorite
     }
@@ -566,7 +659,9 @@ class CatalogStore private constructor(context: Context) {
         val sql = """
             SELECT c.tvg_id, c.name, c.group_title, c.logo, c.url, c.user_agent, c.referer,
                    c.kind, p.position_ms, p.duration_ms,
-                   c.series_key, c.series_title, c.season, c.episode
+                   c.series_key, c.series_title, c.season, c.episode,
+                   c.descricao, c.ano, c.elenco, c.genero, c.nota, c.diretor,
+                   c.duracao_minutos
             FROM progress p
             JOIN channels c ON c.url = p.url
             WHERE c.kind <> 'LIVE'
@@ -657,6 +752,13 @@ class CatalogStore private constructor(context: Context) {
                 insertChannel.bindString(12, info?.title.orEmpty())
                 insertChannel.bindLong(13, (info?.season ?: 0).toLong())
                 insertChannel.bindLong(14, (info?.episode ?: 0).toLong())
+                insertChannel.bindString(15, channel.descricao)
+                insertChannel.bindLong(16, channel.ano.toLong())
+                insertChannel.bindString(17, channel.elenco)
+                insertChannel.bindString(18, channel.genero)
+                insertChannel.bindString(19, channel.nota)
+                insertChannel.bindString(20, channel.diretor)
+                insertChannel.bindLong(21, channel.duracaoMinutos.toLong())
 
                 val rowId = insertChannel.executeInsert()
                 if (rowId != -1L) {
@@ -918,6 +1020,7 @@ class CatalogStore private constructor(context: Context) {
             // v5: group_key (grupo sem acento, para a busca por categoria).
             // v6: series_cards (uma linha por serie, para a aba Series ser
             //     paginada sem reagrupar o catalogo inteiro a cada pagina).
+            // v7: metadados (sinopse, ano, elenco...) e favoritos de series.
             // Nos casos que trocam o catalogo, ele e baixado de novo,
             // preservando favoritos, historico e progresso.
             if (oldVersion < 4) {
@@ -935,6 +1038,20 @@ class CatalogStore private constructor(context: Context) {
             if (oldVersion in 4..5) {
                 // O indice e montado sob demanda na primeira abertura da aba.
                 createSeriesCards(db)
+            }
+            if (oldVersion in 4..6) {
+                // Colunas novas: o catalogo atual continua valido; a proxima
+                // importacao preenche os metadados que o provedor enviar.
+                db.execSQL("ALTER TABLE channels ADD COLUMN descricao TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE channels ADD COLUMN ano INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE channels ADD COLUMN elenco TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE channels ADD COLUMN genero TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE channels ADD COLUMN nota TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE channels ADD COLUMN diretor TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    "ALTER TABLE channels ADD COLUMN duracao_minutos INTEGER NOT NULL DEFAULT 0",
+                )
+                createPersonalTables(db)
             }
         }
 
@@ -989,7 +1106,14 @@ class CatalogStore private constructor(context: Context) {
                     series_key TEXT NOT NULL DEFAULT '',
                     series_title TEXT NOT NULL DEFAULT '',
                     season INTEGER NOT NULL DEFAULT 0,
-                    episode INTEGER NOT NULL DEFAULT 0
+                    episode INTEGER NOT NULL DEFAULT 0,
+                    descricao TEXT NOT NULL DEFAULT '',
+                    ano INTEGER NOT NULL DEFAULT 0,
+                    elenco TEXT NOT NULL DEFAULT '',
+                    genero TEXT NOT NULL DEFAULT '',
+                    nota TEXT NOT NULL DEFAULT '',
+                    diretor TEXT NOT NULL DEFAULT '',
+                    duracao_minutos INTEGER NOT NULL DEFAULT 0
                 )
                 """.trimIndent()
             )
@@ -1079,11 +1203,19 @@ class CatalogStore private constructor(context: Context) {
                 )
                 """.trimIndent()
             )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS favorite_series (
+                    series_key TEXT PRIMARY KEY,
+                    added_at INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
         }
 
         companion object {
             private const val DB_NAME = "catalog.db"
-            private const val DB_VERSION = 6
+            private const val DB_VERSION = 7
         }
     }
 
@@ -1100,8 +1232,9 @@ class CatalogStore private constructor(context: Context) {
         private const val INSERT_CHANNEL = """
             INSERT OR IGNORE INTO channels
                 (tvg_id, name, name_key, group_title, group_key, logo, url, kind,
-                 user_agent, referer, series_key, series_title, season, episode)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 user_agent, referer, series_key, series_title, season, episode,
+                 descricao, ano, elenco, genero, nota, diretor, duracao_minutos)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """
 
         /**

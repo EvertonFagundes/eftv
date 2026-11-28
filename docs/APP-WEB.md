@@ -129,6 +129,26 @@ independente em [`web/`](../web/), com paridade com o app Android:
 - app instalável em `web/app/` (manifest, service worker, ícones PNG, prints);
 - player HLS/MPEG-TS/DASH/MP4, heartbeat de sessão, limite de 1 tela, 2 dispositivos;
 - login, catálogo paginado, categorias (com busca), A-Z, favoritos, continuar assistindo com carrossel na home;
+- **Detalhes de filmes e séries**: o card do filme abre um modal com sinopse,
+  ano, elenco, direção, gêneros e duração; o modal da série ganhou o mesmo bloco.
+  A playlist manda primeiro (atributos opcionais `tvg-description`, `tvg-year`,
+  `tvg-cast`, `tvg-genre`, `tvg-rating`, `tvg-director`, `tvg-duration`) e o que
+  faltar é buscado em fontes gratuitas e sem chave (Wikidata + Wikipédia PT, com
+  TVMaze para séries), com cache local de 30 dias;
+- **Favoritos de filmes e séries**: estrela nos cards, no modal de detalhes do
+  filme e no modal da série; a aba Favoritos mostra o card da série e reabre as
+  temporadas ao tocar;
+- **Continuar assistindo compacto (1.3.1)**: o carrossel usa miniaturas 16:9 de
+  168 px com título sobreposto, barra de progresso e minutos restantes, como no
+  Android, em vez da capa 2:3 antiga;
+- **Seletor de categorias evidente (1.3.1)**: o botão mostra sempre
+  “Categoria: <selecionada>” com uma seta no fim, deixando claro que ele abre a
+  lista de categorias;
+- **Conteúdo adulto oculto (1.3.1)**: o grupo “Privacidade e conteúdo” não
+  aparece nos Ajustes. Toque **7 vezes** em **Versão do app** (até 1,5 s entre
+  toques) para liberá-lo apenas naquela visita; sem conteúdo adulto na playlist
+  e com a opção desligada, o gesto apenas avisa que não há canais adultos. Ao
+  sair dos Ajustes o grupo volta a ficar oculto;
 - **Provisionamento automático da playlist**: o app usa `PLAYLIST_URL` embutida
   (somente build privado) ou `GET /player/playlist` (mesma rota do Android) e
   baixa a URL licenciada direto no navegador; se o CORS bloquear, usa
@@ -151,7 +171,7 @@ release, `PlaylistConfig.PLAYLIST_URL` fica vazio e o app busca
 `local.properties`. O PWA segue o mesmo modelo: sem `PLAYLIST_URL` no build
 público, depende do backend, de um build privado ou do modo self-hosted. O
 catálogo fica no IndexedDB local (cache versão 3) e é apagado no logout. Versão
-publicada: **1.2.0**, service worker **`eftv-web-v8`**. Hoje o Render recebe uma
+atual do código: **1.3.1**, service worker **`eftv-web-v11`**. Hoje o Render recebe uma
 página do nginx do provedor; para o live funcionar sem build privado, é preciso
 popular o cache da playlist no backend
 (`backend/scripts/upload_playlist_cache.py`).

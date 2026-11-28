@@ -139,6 +139,11 @@
             android:exported="false"
             android:theme="@style/Theme.EFTV.NoActionBar" />
 
+        <activity
+            android:name=".DetailsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.EFTV.NoActionBar" />
+
         <!-- Transmitir a tela do celular para a TV (rede local) -->
         <activity
             android:name=".CastSendActivity"

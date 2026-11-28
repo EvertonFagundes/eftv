@@ -19,6 +19,14 @@ data class Channel(
     /** Preenchidos so no card da serie (lista agrupada). */
     val seriesSeasons: Int = 0,
     val seriesEpisodes: Int = 0,
+    /** Metadados opcionais vindos da playlist ou de fontes publicas. */
+    val descricao: String = "",
+    val ano: Int = 0,
+    val elenco: String = "",
+    val genero: String = "",
+    val nota: String = "",
+    val diretor: String = "",
+    val duracaoMinutos: Int = 0,
 ) {
     /** Card que representa uma serie inteira; ao tocar abre temporadas e episodios. */
     val isSeriesCard: Boolean

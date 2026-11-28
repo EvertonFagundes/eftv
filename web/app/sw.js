@@ -6,19 +6,21 @@
   - Vídeos, áudio, range requests e API: passam direto, sem cache.
   ======================================================================*/
 
-const CACHE = "eftv-web-v8";
+const CACHE = "eftv-web-v11";
 
 const CORE = [
   "./",
   "./index.html",
   "./checkout.html",
   "./assets/css/style.css",
+  "./assets/js/icons.js",
   "./assets/js/config.js",
   "./assets/js/store.js",
   "./assets/js/api.js",
   "./assets/js/source.js",
   "./assets/js/playlist.js",
   "./assets/js/catalog.js",
+  "./assets/js/metadata.js",
   "./assets/js/player.js",
   "./assets/js/app.js",
   "./assets/js/pwa.js",

@@ -57,6 +57,43 @@ descobre antes de nós.
 
 ---
 
+## Guardar o catálogo antes de vencer
+
+O `.m3u` **é** a lista completa: nomes, grupos, capas, temporadas e URLs. A
+forma mais segura é baixá-lo enquanto a conta estiver ativa e guardar duas
+cópias (PC + nuvem). Para uma versão legível, o parser do app exporta CSV/JSON:
+
+```bash
+node web/tools/exportar-playlist.js --file "C:\caminho\lista.m3u"
+```
+
+A pasta `backup-playlist-AAAA-MM-DD/` recebe `canais.csv`, `filmes.csv`,
+`series.csv`, `episodios.csv`, `resumo.txt` e `playlist.m3u`; com `--json`,
+também `catalogo.json`. `--sem-urls` gera uma cópia sem credenciais, segura
+para compartilhar.
+
+Para manter o app funcionando enquanto o provedor bloqueia o Render, envie a
+mesma lista para o cache do backend:
+
+```powershell
+cd backend
+$env:IPTV_PLAYLIST_URL = "<URL completa>"
+.\.venv\Scripts\python.exe scripts\upload_playlist_cache.py
+```
+
+**O que sobrevive ao vencimento:** o catálogo (nomes, capas, grupos,
+temporadas) continua no SQLite do Android, no IndexedDB do PWA e no
+`playlist_cache` do backend. **O que não sobrevive:** a reprodução. As URLs
+apontam para o servidor do provedor, que só autoriza enquanto a conta estiver
+ativa; depois disso os streams respondem `401/403`. Para continuar o serviço,
+é preciso renovar a conta ou contratar outro provedor e importar a nova M3U.
+
+> A M3U contém usuário/senha do provedor nas URLs. Nunca versione, publique ou
+> compartilhe o arquivo completo. Após o vencimento, não continue entregando a
+> cópia cacheada aos assinantes: isso seria uso não autorizado do conteúdo.
+
+---
+
 ## No backend (`GET /admin/playlist/expiry`)
 
 Implementado em `app/services/playlist_expiry.py`. O endpoint:

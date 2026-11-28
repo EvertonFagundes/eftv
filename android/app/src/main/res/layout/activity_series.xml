@@ -41,21 +41,35 @@
             android:src="@drawable/ic_series" />
     </com.google.android.material.card.MaterialCardView>
 
+    <ImageButton
+        android:id="@+id/seriesFavorite"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_favorite_circle"
+        android:contentDescription="@string/favorite_add"
+        android:padding="9dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_star_outline"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/toolbar" />
+
     <TextView
         android:id="@+id/seriesTitle"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="14dp"
-        android:layout_marginEnd="16dp"
+        android:layout_marginEnd="10dp"
         android:ellipsize="end"
-        android:maxLines="4"
+        android:maxLines="3"
         android:textColor="@color/on_background"
         android:textSize="20sp"
         android:textStyle="bold"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/seriesFavorite"
         app:layout_constraintStart_toEndOf="@id/posterCard"
         app:layout_constraintTop_toTopOf="@id/posterCard"
-        tools:text="Projeto Eu Construtor Matheus Emerich" />
+        tools:text="The Walking Dead" />
 
     <TextView
         android:id="@+id/seriesSummary"
@@ -71,17 +85,73 @@
         app:layout_constraintTop_toBottomOf="@id/seriesTitle"
         tools:text="5 temporadas · 120 episódios" />
 
+    <TextView
+        android:id="@+id/seriesMeta"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="16dp"
+        android:textColor="@color/primary"
+        android:textSize="12sp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@id/posterCard"
+        app:layout_constraintTop_toBottomOf="@id/seriesSummary"
+        tools:text="2022 · ★ 8.1 · 45 min" />
+
+    <androidx.constraintlayout.widget.Barrier
+        android:id="@+id/headBarrier"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:barrierDirection="bottom"
+        app:constraint_referenced_ids="posterCard,seriesMeta" />
+
+    <TextView
+        android:id="@+id/seriesSynopsis"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="14dp"
+        android:layout_marginEnd="16dp"
+        android:ellipsize="end"
+        android:lineSpacingExtra="2dp"
+        android:maxLines="4"
+        android:textColor="@color/on_surface_variant"
+        android:textSize="13sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/headBarrier"
+        tools:text="Sinopse da série." />
+
+    <TextView
+        android:id="@+id/seriesCast"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:ellipsize="end"
+        android:maxLines="3"
+        android:textColor="@color/on_surface_variant"
+        android:textSize="12sp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/seriesSynopsis"
+        tools:text="Elenco: Jenna Ortega · Emma Myers" />
+
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/seasonTabs"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
+        android:layout_marginTop="10dp"
         android:layout_marginEnd="12dp"
-        android:layout_marginTop="12dp"
         android:background="@color/background"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/posterCard"
+        app:layout_constraintTop_toBottomOf="@id/seriesCast"
         app:tabIndicator="@drawable/tab_indicator"
         app:tabIndicatorColor="@color/primary"
         app:tabIndicatorFullWidth="true"

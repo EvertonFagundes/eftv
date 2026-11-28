@@ -52,11 +52,19 @@ object M3uParser {
                         .ifBlank { attrs["tvg-name"].orEmpty() }
                         .ifBlank { DEFAULT_NAME }
                     val rawGroup = attrs["group-title"].orEmpty().ifBlank { DEFAULT_GROUP }
+                    val metadata = metadataFrom(attrs)
                     pending = Pending(
                         name = name,
                         group = groups.getOrPut(rawGroup) { rawGroup },
                         logo = chooseLogo(logoValues, baseUrl),
                         tvgId = attrs["tvg-id"].orEmpty(),
+                        descricao = metadata.descricao,
+                        ano = metadata.ano,
+                        elenco = metadata.elenco,
+                        genero = metadata.genero,
+                        nota = metadata.nota,
+                        diretor = metadata.diretor,
+                        duracaoMinutos = metadata.duracaoMinutos,
                     )
                 }
 
@@ -97,6 +105,13 @@ object M3uParser {
                             tvgId = item.tvgId,
                             userAgent = item.userAgent,
                             referer = item.referer,
+                            descricao = item.descricao,
+                            ano = item.ano,
+                            elenco = item.elenco,
+                            genero = item.genero,
+                            nota = item.nota,
+                            diretor = item.diretor,
+                            duracaoMinutos = item.duracaoMinutos,
                         )
                     )
                     count++
@@ -105,6 +120,51 @@ object M3uParser {
             }
         }
         return count
+    }
+
+    /**
+     * Metadados opcionais que alguns provedores colocam no #EXTINF.
+     * Quando faltam, o app busca em fontes publicas (TitleMetadataRepository).
+     */
+    private fun metadataFrom(attrs: Map<String, String>): Metadata {
+        fun value(vararg keys: String): String {
+            for (key in keys) {
+                val found = attrs[key].orEmpty().trim()
+                if (found.isNotEmpty()) return found
+            }
+            return ""
+        }
+
+        return Metadata(
+            descricao = value("tvg-description", "description", "plot", "sinopse", "descricao"),
+            ano = parseYear(value("tvg-year", "year", "release-year", "releaseyear", "ano")),
+            elenco = value("tvg-cast", "cast", "actors", "elenco", "atores"),
+            genero = value("tvg-genre", "genre", "genero", "generos"),
+            nota = value("tvg-rating", "rating", "nota", "avaliacao"),
+            diretor = value("tvg-director", "director", "diretor"),
+            duracaoMinutos = parseMinutes(
+                value("tvg-duration", "duration", "duracao", "runtime"),
+            ),
+        )
+    }
+
+    private fun parseYear(value: String): Int =
+        Regex("""(?:19|20)\d{2}""").find(value)?.value?.toIntOrNull() ?: 0
+
+    private fun parseMinutes(value: String): Int {
+        if (value.isBlank()) return 0
+        val hhmm = Regex("""^\s*(\d{1,2}):(\d{2})\s*$""").find(value)
+        if (hhmm != null) {
+            val horas = hhmm.groupValues[1].toIntOrNull() ?: 0
+            val minutos = hhmm.groupValues[2].toIntOrNull() ?: 0
+            return horas * 60 + minutos
+        }
+        val horas = Regex("""(\d+)\s*h""", RegexOption.IGNORE_CASE).find(value)
+            ?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val minutos = Regex("""(\d+)\s*(?:min|m)\b""", RegexOption.IGNORE_CASE).find(value)
+            ?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        if (horas > 0 || minutos > 0) return horas * 60 + minutos
+        return Regex("""\d+""").find(value)?.value?.toIntOrNull() ?: 0
     }
 
     /**
@@ -175,7 +235,24 @@ object M3uParser {
         var group: String,
         val logo: String,
         val tvgId: String,
+        val descricao: String,
+        val ano: Int,
+        val elenco: String,
+        val genero: String,
+        val nota: String,
+        val diretor: String,
+        val duracaoMinutos: Int,
         var userAgent: String? = null,
         var referer: String? = null,
+    )
+
+    private data class Metadata(
+        val descricao: String,
+        val ano: Int,
+        val elenco: String,
+        val genero: String,
+        val nota: String,
+        val diretor: String,
+        val duracaoMinutos: Int,
     )
 }

@@ -75,7 +75,7 @@ class MainActivity : AppCompatActivity() {
         { page -> requestPage(page) },
         ::toggleFavorite,
     )
-    private val continueAdapter = ContinueAdapter(::openPlayer)
+    private val continueAdapter = ContinueAdapter(::openDirect)
 
     private var selectedKind = ChannelKind.LIVE
     private var selectedCategory = CategoryGridAdapter.Selection(label = "")
@@ -284,12 +284,14 @@ class MainActivity : AppCompatActivity() {
                 if (!enabled && ChannelKind.isAdultGroup(selectedGroup)) {
                     resetCategorySelection()
                 }
-                binding.categoryButton.text = selectedCategory.label
+                updateCategoryButton()
                 filterChannels(debounce = 0)
             }
         } else if (selectedKind != ChannelKind.LIVE) {
-            // Ao voltar do player, atualiza "min restantes" nas capas.
-            refreshProgress()
+            // Ao voltar do player/detalhes, atualiza favoritos e "min restantes".
+            lifecycleScope.launch { applyFavorites() }
+            if (selectedMode == ChannelMode.FAVORITES) filterChannels(debounce = 0)
+            else refreshProgress()
         }
     }
 
@@ -451,11 +453,9 @@ class MainActivity : AppCompatActivity() {
                 selectedKind = kind
                 resetCategorySelection()
                 updateLayoutManager()
-                binding.categoryButton.text = selectedCategory.label
+                updateCategoryButton()
 
                 if (!::repository.isInitialized || !hasCatalog) return
-                // O botao mostra a categoria (sempre "Todos" ao trocar de aba).
-                binding.categoryButton.text = selectedCategory.label
                 filterChannels(debounce = 0)
                 refreshContinueWatching()
             }
@@ -617,10 +617,21 @@ class MainActivity : AppCompatActivity() {
         return session.accessToken()
     }
 
-    private fun setupCategoryButton() {        binding.categoryButton.setOnClickListener {
+    private fun setupCategoryButton() {
+        binding.categoryButton.setOnClickListener {
             openCategoryPicker()
         }
+        updateCategoryButton()
         setupAlphabetBar()
+    }
+
+    /**
+     * Deixa explicito que o botao abre a lista de categorias: mostra sempre
+     * "Categoria: <selecionada>" e a seta no fim, em vez de apenas o nome.
+     */
+    private fun updateCategoryButton() {
+        val label = selectedCategory.label.ifBlank { getString(R.string.categories_all) }
+        binding.categoryButton.text = getString(R.string.category_selector, label)
     }
 
     /**
@@ -1096,9 +1107,9 @@ class MainActivity : AppCompatActivity() {
 
         if (!keepSelection) resetCategorySelection()
 
-        binding.categoryButton.text = selectedCategory.label
+        updateCategoryButton()
 
-        channelAdapter.setFavorites(withContext(Dispatchers.IO) { repository.catalogStore.favoriteUrls() })
+        applyFavorites()
         updateLayoutManager()
         binding.channelList.visibility = View.VISIBLE
         binding.toolbar.subtitle = buildSubtitle()
@@ -1230,7 +1241,7 @@ class MainActivity : AppCompatActivity() {
         selectedCategory = category
         selectedMode = category.mode
         selectedGroup = category.group
-        binding.categoryButton.text = category.label
+        updateCategoryButton()
         binding.searchInput.clearFocus()
         hideKeyboard()
         filterChannels(debounce = 0)
@@ -1271,9 +1282,7 @@ class MainActivity : AppCompatActivity() {
             binding.toolbar.subtitle = buildSubtitle(total)
             if (selectedCategory.mode != ChannelMode.ALL) {
                 // Contagem de favoritos/historico sempre atualizada.
-                channelAdapter.setFavorites(
-                    withContext(Dispatchers.IO) { repository.catalogStore.favoriteUrls() }
-                )
+                applyFavorites()
             }
 
             if (total > 0) {
@@ -1377,19 +1386,23 @@ class MainActivity : AppCompatActivity() {
         loadingPages.clear()
     }
 
-    /** Salva/remove o canal dos favoritos e reflete na lista na hora. */
+    /** Salva/remove o item dos favoritos e reflete na lista na hora. */
     private fun toggleFavorite(channel: Channel) {
         if (!::repository.isInitialized) return
 
         lifecycleScope.launch {
             val favorite = withContext(Dispatchers.IO) {
-                val isFavorite = repository.catalogStore.isFavorite(channel.url)
-                repository.catalogStore.setFavorite(channel.url, !isFavorite)
-                !isFavorite
+                if (channel.isSeriesCard) {
+                    val isFavorite = repository.catalogStore.isSeriesFavorite(channel.seriesKey)
+                    repository.catalogStore.setSeriesFavorite(channel.seriesKey, !isFavorite)
+                    !isFavorite
+                } else {
+                    val isFavorite = repository.catalogStore.isFavorite(channel.url)
+                    repository.catalogStore.setFavorite(channel.url, !isFavorite)
+                    !isFavorite
+                }
             }
-            channelAdapter.setFavorites(
-                withContext(Dispatchers.IO) { repository.catalogStore.favoriteUrls() }
-            )
+            applyFavorites()
             Toast.makeText(
                 this@MainActivity,
                 if (favorite) R.string.favorite_saved else R.string.favorite_removed,
@@ -1397,6 +1410,15 @@ class MainActivity : AppCompatActivity() {
             ).show()
             if (selectedMode == ChannelMode.FAVORITES) filterChannels(debounce = 0)
         }
+    }
+
+    /** Atualiza os dois conjuntos de favoritos (URLs e series) no adapter. */
+    private suspend fun applyFavorites() {
+        val (urls, series) = withContext(Dispatchers.IO) {
+            repository.catalogStore.favoriteUrls() to
+                repository.catalogStore.favoriteSeriesKeys()
+        }
+        channelAdapter.setFavorites(urls, series)
     }
 
     /** Card de serie abre temporadas e episodios; o resto vai direto ao player. */
@@ -1416,12 +1438,21 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    /** Card de serie abre temporadas; filme abre detalhes; o resto vai ao player. */
     private fun openPlayer(channel: Channel) {
         if (channel.isSeriesCard) {
             openSeries(channel)
             return
         }
+        if (channel.kind == ChannelKind.MOVIE) {
+            openMovieDetails(channel)
+            return
+        }
+        openDirect(channel)
+    }
 
+    /** Abre o player direto (usado pelo carrossel Continuar assistindo). */
+    private fun openDirect(channel: Channel) {
         if (::repository.isInitialized) {
             // Historico em segundo plano; nao atrasa a abertura do canal.
             lifecycleScope.launch(Dispatchers.IO) {
@@ -1442,6 +1473,33 @@ class MainActivity : AppCompatActivity() {
                 )
                 putExtra(PlayerActivity.EXTRA_REFERER, channel.referer)
                 putExtra(PlayerActivity.EXTRA_KIND, channel.kind.name)
+            }
+        )
+    }
+
+    /** Filme: sinopse, ano, elenco e botoes Assistir/Favoritar. */
+    private fun openMovieDetails(channel: Channel) {
+        binding.searchInput.clearFocus()
+        hideKeyboard()
+        startActivity(
+            Intent(this, DetailsActivity::class.java).apply {
+                putExtra(DetailsActivity.EXTRA_URL, channel.url)
+                putExtra(DetailsActivity.EXTRA_NAME, channel.name)
+                putExtra(DetailsActivity.EXTRA_LOGO, channel.logo)
+                putExtra(DetailsActivity.EXTRA_GROUP, channel.group)
+                putExtra(DetailsActivity.EXTRA_DESCRIPTION, channel.descricao)
+                putExtra(DetailsActivity.EXTRA_YEAR, channel.ano)
+                putExtra(DetailsActivity.EXTRA_CAST, channel.elenco)
+                putExtra(DetailsActivity.EXTRA_GENRE, channel.genero)
+                putExtra(DetailsActivity.EXTRA_RATING, channel.nota)
+                putExtra(DetailsActivity.EXTRA_DIRECTOR, channel.diretor)
+                putExtra(DetailsActivity.EXTRA_DURATION, channel.duracaoMinutos)
+                putExtra(DetailsActivity.EXTRA_TVG_ID, channel.tvgId)
+                putExtra(
+                    DetailsActivity.EXTRA_USER_AGENT,
+                    channel.userAgent ?: source.userAgent,
+                )
+                putExtra(DetailsActivity.EXTRA_REFERER, channel.referer)
             }
         )
     }

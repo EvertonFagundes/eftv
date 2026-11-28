@@ -53,10 +53,13 @@ set CLASSPATH=%APP_HOME%\gradle\wrapper\gradle-wrapper.jar
 
 @rem Execute Gradle
 "%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -classpath "%CLASSPATH%" org.gradle.wrapper.GradleWrapperMain %*
+set GRADLE_EXIT=%ERRORLEVEL%
+goto end
 
 :end
 @rem End local scope for the variables with windows NT shell
-if "%OS%"=="Windows_NT" endlocal
+if "%OS%"=="Windows_NT" (endlocal & exit /b %GRADLE_EXIT%)
+exit /b %GRADLE_EXIT%
 
 :fail
 if "%OS%"=="Windows_NT" endlocal

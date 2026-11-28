@@ -198,6 +198,40 @@ class M3uParserTest {
     }
 
     @Test
+    fun `le metadados opcionais do extinf`() {
+        val channel = parse(
+            """
+            #EXTINF:-1 tvg-description="Sinopse do filme" tvg-year="2023" tvg-cast="Ator Um, Atriz Dois" tvg-genre="Ação, Drama" tvg-rating="8.4" tvg-director="Diretor Teste" tvg-duration="2h 15min",Filme
+            https://example.com/filme.mp4
+            """.trimIndent()
+        ).single()
+
+        assertEquals("Sinopse do filme", channel.descricao)
+        assertEquals(2023, channel.ano)
+        assertEquals("Ator Um, Atriz Dois", channel.elenco)
+        assertEquals("Ação, Drama", channel.genero)
+        assertEquals("8.4", channel.nota)
+        assertEquals("Diretor Teste", channel.diretor)
+        assertEquals(135, channel.duracaoMinutos)
+    }
+
+    @Test
+    fun `metadados ausentes ficam vazios`() {
+        val channel = parse(
+            """
+            #EXTINF:-1,Canal
+            https://example.com/a.m3u8
+            """.trimIndent()
+        ).single()
+
+        assertEquals("", channel.descricao)
+        assertEquals(0, channel.ano)
+        assertEquals("", channel.elenco)
+        assertEquals("", channel.genero)
+        assertEquals(0, channel.duracaoMinutos)
+    }
+
+    @Test
     fun `normalizacao remove acento e espacos duplicados`() {
         assertEquals("globoplay hd", "  GloboPlay   HD ".normalizedForSearch())
         assertEquals("sao paulo", "São   Paulo".normalizedForSearch())

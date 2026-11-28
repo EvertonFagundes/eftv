@@ -35,6 +35,7 @@ web/
     ├── servidor.js              # Servidor estático local (sem dependências)
     ├── testar-playlist.js       # Testes do parser M3U (Node, sem dependências)
     ├── testar-app.js            # Smoke test do app via Chrome headless/CDP
+    ├── exportar-playlist.js     # Backup do catálogo em CSV/JSON (Node, sem dependências)
     ├── gerar-icones.ps1         # Gera ícones PNG + OG image
     ├── og.html                  # Layout da imagem OG (1200x630)
     └── capturar.js              # Prints reais via Chrome DevTools Protocol
@@ -72,6 +73,29 @@ node web/tools/testar-app.js
 
 O teste do app sobe o servidor estático e o Chrome sozinho; requer Chrome ou Edge instalado (ou `EFTV_CHROME` apontando para o executável).
 
+### Backup do catálogo
+
+A M3U é a lista completa (canais, filmes, séries, grupos, capas e URLs). Para
+guardá-la antes de a assinatura do provedor vencer:
+
+```powershell
+# a partir de um arquivo baixado
+node web/tools/exportar-playlist.js --file "C:\caminho\lista.m3u"
+
+# ou direto da URL (evite deixar a URL no histórico do shell; use a env var)
+$env:IPTV_PLAYLIST_URL = "http://provedor/get.php?..."
+node web/tools/exportar-playlist.js
+```
+
+A pasta de saída (padrão `backup-playlist-AAAA-MM-DD`) recebe `canais.csv`,
+`filmes.csv`, `series.csv`, `episodios.csv`, `resumo.txt`, `playlist.m3u` e,
+com `--json`, `catalogo.json`. Use `--sem-urls` para gerar uma versão sem
+credenciais, segura para compartilhar.
+
+> A lista sobrevive ao vencimento; os streams não. As URLs só funcionam
+> enquanto a conta do provedor estiver ativa. Guarde os arquivos com URL em
+> local privado: eles contêm usuário e senha do provedor.
+
 ---
 
 ## 3. Configuração da API
@@ -81,7 +105,7 @@ Edite `web/app/assets/js/config.js`:
 ```js
 window.EFTV_CONFIG = {
   API_URL: "https://eftv.onrender.com", // troque por https://api.eftv.com.br em produção
-  APP_VERSION: "1.2.0",
+  APP_VERSION: "1.3.1",
   PLAYLIST_URL: "",     // opcional: só em build privado; nunca comite credenciais
   PROXY_URL: "",        // opcional: server.py local ou proxy HTTPS próprio
   TRIAL_NUDGE_DAYS: 3,  // aviso de fim de teste nos últimos N dias
@@ -150,10 +174,16 @@ Implementado em `api.js`, alinhado ao backend em `backend/app/routes/`:
   - se a playlist não estiver disponível, o app tenta o catálogo local do `server.py` e depois `/channels` (paginado).
 - Sem tela de importação: o assinante só faz login. A grade mostra 240 cards por vez com **Mostrar mais**; o parser aceita até 250.000 itens e tem diagnóstico para HTML/JSON/DASH.
 - Aba **Séries** com modal de temporadas e episódios, como no Android.
+- **Detalhes de filmes e séries**: modal do filme e bloco no modal da série com
+  sinopse, ano, elenco, direção, gêneros e duração. Usa os atributos opcionais da
+  playlist e completa com Wikidata/Wikipédia PT (TVMaze como reserva para séries),
+  com cache de 30 dias em `localStorage`.
+- **Favoritos de filmes e séries** nos cards e nos modais; a aba Favoritos mostra
+  o card da série e reabre as temporadas ao tocar.
 - Logos/capas reais nos cards, com fallback para o gradiente e o nome.
-- Catálogo com busca **sem acento**, busca de categorias, categorias com contagem e filtro de conteúdo adulto.
+- Catálogo com busca **sem acento**, busca de categorias, categorias com contagem e filtro de conteúdo adulto. O botão mostra sempre **“Categoria: <selecionada>”** com seta, como no Android.
 - Índice **A-Z** nos canais ao vivo.
-- Favoritos, recentes e **continuar assistindo** (progresso salvo a cada ~1% + carrossel na home).
+- Favoritos, recentes e **continuar assistindo** com carrossel compacto 16:9 (título sobreposto, barra de progresso e minutos restantes).
 - **Modo self-hosted**: detecta o `server.py` na mesma origem ou em `PROXY_URL`, carrega o catálogo magro (`/api/catalogo.json`), resolve fontes em `/api/canal?slug=` e usa o proxy com headers/DoH/Range.
 - Player **HLS (hls.js), MPEG-TS (mpegts.js), DASH (dash.js) e MP4**, com:
   - qualidade, faixa de áudio e legenda;
@@ -164,7 +194,7 @@ Implementado em `api.js`, alinhado ao backend em `backend/app/routes/`:
 - Limite de **2 dispositivos**, com lista e desvincular todos.
 - Assinatura: status, validade, dias restantes, checkout Mercado Pago, cancelamento e “restaurar compras”.
 - Aviso de fim do teste grátis nos últimos `TRIAL_NUDGE_DAYS` (uma vez por dia).
-- Ajustes: conteúdo adulto, modo TV, economia de dados, autoplay, proxy local, passar streams pelo proxy, overscan de TV e limpar cache.
+- Ajustes: modo TV, economia de dados, autoplay, proxy local, passar streams pelo proxy, overscan de TV e limpar cache. A opção de **conteúdo adulto fica escondida**: toque 7 vezes em **Versão do app** (até 1,5 s entre toques) para liberá-la apenas naquela visita, igual ao Android.
 - Instalação PWA (Android/Chrome/Edge e instruções para iPhone/Safari).
 - Deep link `?canal=slug` / `?id=UUID` e retorno de pagamento em `checkout.html`.
 - Login por código para TV (quando o backend expõe `/auth/device-code`).
@@ -188,7 +218,7 @@ Implementado em `api.js`, alinhado ao backend em `backend/app/routes/`:
   - ícones/imagens: cache primeiro;
   - API, vídeo, áudio e range requests: **sem cache**.
 - Instalação: abra o app em HTTPS/localhost e use “Instalar app” (Android/desktop) ou Compartilhar → “Adicionar à Tela de Início” (iOS).
-- Ao publicar uma nova versão, incremente `CACHE` em `sw.js` (`eftv-web-v8` atualmente; histórico `v3` → `v4` → `v5` → `v6` → `v7` → `v8`) para limpar caches antigos. `playlist.js`, `catalog.js` e `source.js` fazem parte do `CORE` do service worker.
+- Ao publicar uma nova versão, incremente `CACHE` em `sw.js` (`eftv-web-v11` atualmente; histórico `v3` → `v4` → `v5` → `v6` → `v7` → `v8` → `v9` → `v10` → `v11`) para limpar caches antigos. `playlist.js`, `catalog.js`, `metadata.js` e `source.js` fazem parte do `CORE` do service worker.
 
 ---
 

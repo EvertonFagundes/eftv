@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -25,8 +26,10 @@ import timber.log.Timber
 /**
  * Tela de configuracoes do app.
  *
- * A opcao de conteudo adulto fica DESLIGADA por padrao.
- * Acessivel pelo menu (⋮ -> Configuracoes) e pelo toque longo no titulo.
+ * A opcao de conteudo adulto fica DESLIGADA por padrao e NAO aparece na lista:
+ * para libera-la, toque 7 vezes seguidas em "Versao do app" (sem aviso na
+ * tela). A liberacao vale so para esta visita as configuracoes; ao sair e
+ * voltar, a opcao volta a ficar escondida.
  */
 class SettingsActivity : AppCompatActivity() {
 
@@ -106,8 +109,16 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     class SettingsFragment : PreferenceFragmentCompat() {
+
+        private var adultUnlocked = false
+        private var versionTaps = 0
+        private var lastVersionTapAt = 0L
+
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.preferences, rootKey)
+            adultUnlocked = savedInstanceState?.getBoolean(
+                SettingsActivity.STATE_ADULT_UNLOCKED,
+            ) ?: false
 
             findPreference<Preference>("pref_version")?.summary = BuildConfig.VERSION_NAME
 
@@ -152,24 +163,15 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
 
-            // O switch nao grava sozinho: a fonte da verdade e o arquivo que o
-            // app le em isAdultContentEnabled(). Antes o PreferenceManager podia
-            // usar outro arquivo e a opcao nunca tinha efeito no catalogo.
-            findPreference<SwitchPreferenceCompat>(SettingsActivity.PREF_SHOW_ADULT)?.apply {
-                isPersistent = false
-                isChecked = SettingsActivity.isAdultContentEnabled(requireContext())
-                setOnPreferenceChangeListener { _, novoValor ->
-                    SettingsActivity.setAdultContentEnabled(
-                        requireContext(),
-                        novoValor == true,
-                    )
-                    true
-                }
-            }
+            // A opcao de conteudo adulto nasce escondida. O gesto secreto
+            // (7 toques na versao) libera o switch apenas nesta visita.
+            setupHiddenAdultOption()
+            setupVersionUnlock()
+        }
 
-            // A opcao so aparece quando a playlist traz algum grupo adulto;
-            // sem conteudo ela so geraria duvida no cliente.
-            hideAdultOptionIfEmpty()
+        override fun onSaveInstanceState(outState: Bundle) {
+            super.onSaveInstanceState(outState)
+            outState.putBoolean(SettingsActivity.STATE_ADULT_UNLOCKED, adultUnlocked)
         }
 
         /** Abre uma pagina oficial no navegador. */
@@ -179,19 +181,90 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-        private fun hideAdultOptionIfEmpty() {
-            val adultPref = findPreference<Preference>(SettingsActivity.PREF_SHOW_ADULT) ?: return
-            val category = findPreference<Preference>(SettingsActivity.CATEGORY_PRIVACY) ?: return
+        /**
+         * Deixa a opcao de conteudo adulto fora da tela por padrao.
+         *
+         * Nao basta a playlist ter canais adultos: o switch so aparece depois
+         * do gesto secreto, para nao chamar a atencao de quem usa o app.
+         */
+        private fun setupHiddenAdultOption() {
+            val adultPref = findPreference<SwitchPreferenceCompat>(
+                SettingsActivity.PREF_SHOW_ADULT,
+            ) ?: return
+            val category = findPreference<Preference>(
+                SettingsActivity.CATEGORY_PRIVACY,
+            ) ?: return
+
+            category.isVisible = adultUnlocked
+            adultPref.isVisible = adultUnlocked
+
+            // O switch nao grava sozinho: a fonte da verdade e o arquivo que o
+            // app le em isAdultContentEnabled(). Antes o PreferenceManager podia
+            // usar outro arquivo e a opcao nunca tinha efeito no catalogo.
+            adultPref.isPersistent = false
+            adultPref.isChecked = SettingsActivity.isAdultContentEnabled(requireContext())
+            adultPref.setOnPreferenceChangeListener { _, novoValor ->
+                SettingsActivity.setAdultContentEnabled(
+                    requireContext(),
+                    novoValor == true,
+                )
+                true
+            }
+        }
+
+        /** Gesto secreto: 7 toques rapidos na versao do app. */
+        private fun setupVersionUnlock() {
+            findPreference<Preference>("pref_version")?.setOnPreferenceClickListener {
+                val agora = SystemClock.elapsedRealtime()
+                if (agora - lastVersionTapAt > SettingsActivity.TAP_WINDOW_MS) versionTaps = 0
+                lastVersionTapAt = agora
+                versionTaps++
+                if (versionTaps >= SettingsActivity.TAPS_TO_UNLOCK) {
+                    versionTaps = 0
+                    revealAdultOption()
+                }
+                true
+            }
+        }
+
+        private fun revealAdultOption() {
+            val adultPref = findPreference<Preference>(
+                SettingsActivity.PREF_SHOW_ADULT,
+            ) ?: return
+            val category = findPreference<Preference>(
+                SettingsActivity.CATEGORY_PRIVACY,
+            ) ?: return
+            val context = requireContext().applicationContext
+
             lifecycleScope.launch {
-                val hasAdult = withContext(Dispatchers.IO) {
+                val canShow = withContext(Dispatchers.IO) {
                     runCatching {
-                        CatalogStore.get(requireContext()).hasAdultGroup()
+                        CatalogStore.get(context).hasAdultGroup() ||
+                            SettingsActivity.isAdultContentEnabled(context)
                     }.getOrDefault(false)
                 }
-                if (!hasAdult && isAdded) {
-                    adultPref.isVisible = false
-                    category.isVisible = false
+                if (!isAdded) return@launch
+                if (!canShow) {
+                    // Playlist sem canais adultos e opcao desligada: nao ha o
+                    // que liberar (e o gesto continua invisivel).
+                    Toast.makeText(
+                        requireContext(),
+                        R.string.adult_no_channels,
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    return@launch
                 }
+                adultUnlocked = true
+                category.isVisible = true
+                adultPref.isVisible = true
+                // A categoria fica acima de "Sobre"; rola ate ela para o
+                // gesto nao parecer que nao fez nada.
+                view?.post { if (isAdded) scrollToPreference(adultPref) }
+                Toast.makeText(
+                    requireContext(),
+                    R.string.settings_advanced_unlocked,
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }
@@ -203,6 +276,11 @@ class SettingsActivity : AppCompatActivity() {
 
         /** Chave da categoria que guarda a opcao de conteudo adulto. */
         private const val CATEGORY_PRIVACY = "category_privacy"
+
+        /** Gesto secreto: toques na versao necessarios para liberar a opcao. */
+        private const val TAPS_TO_UNLOCK = 7
+        private const val TAP_WINDOW_MS = 1_500L
+        private const val STATE_ADULT_UNLOCKED = "state_adult_unlocked"
 
         /** Paginas legais publicadas no site oficial. */
         const val URL_TERMOS =

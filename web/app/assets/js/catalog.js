@@ -563,6 +563,13 @@
       return lista;
     },
 
+    // Usado pelo gesto secreto dos Ajustes: só libera a opção se existir
+    // conteúdo adulto na playlist (ou se ela já estiver ligada).
+    temAdulto() {
+      return (this.categorias || []).some((c) => c.id === "adultos") ||
+        this.canais.some((c) => ehAdulto(c));
+    },
+
     porId(id) {
       return this._mapa.get(String(id)) || null;
     },

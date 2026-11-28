@@ -1,6 +1,9 @@
-# Dados locais: cont�m URLs, usu�rios, senhas e tokens das playlists.
+# Dados locais: contém URLs, usuários, senhas e tokens das playlists.
 data/*.json
 !data/.gitkeep
+
+# Backups locais da playlist (gerados por web/tools/exportar-playlist.js)
+backup-playlist-*/
 
 # Configuracao local (SDK, URLs de API/playlist). Nao versionar.
 local.properties

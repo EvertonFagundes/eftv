@@ -112,6 +112,62 @@
     setTimeout(mostrarBotoes, 1000);
   }
 
+  // Verificação manual usada em Configurações → Atualizar app.
+  async function verificarAtualizacao() {
+    if (!("serviceWorker" in navigator)) {
+      return { atualizacao: false, suportado: false };
+    }
+
+    let registro = await navigator.serviceWorker.getRegistration();
+    if (!registro) {
+      try {
+        registro = await navigator.serviceWorker.ready;
+      } catch (_) {
+        return { atualizacao: false, suportado: false };
+      }
+    }
+    if (!registro) return { atualizacao: false, suportado: false };
+
+    try {
+      await registro.update();
+    } catch (_) {
+      // Sem rede ou sw.js indisponível: segue com o que já está instalado.
+    }
+
+    if (registro.waiting) {
+      mostrarAtualizacao(registro.waiting);
+      return { atualizacao: true, suportado: true };
+    }
+
+    if (registro.installing) {
+      const worker = registro.installing;
+      const instalado = await new Promise((resolve) => {
+        if (worker.state === "installed") return resolve(true);
+        if (worker.state === "redundant") return resolve(false);
+        const aoMudar = () => {
+          if (worker.state === "installed" || worker.state === "redundant") {
+            worker.removeEventListener("statechange", aoMudar);
+            resolve(worker.state === "installed");
+          }
+        };
+        worker.addEventListener("statechange", aoMudar);
+        setTimeout(() => resolve(worker.state === "installed"), 8000);
+      });
+      if (instalado && navigator.serviceWorker.controller) {
+        mostrarAtualizacao(worker);
+        return { atualizacao: true, suportado: true };
+      }
+    }
+
+    return { atualizacao: !!registro.waiting, suportado: true };
+  }
+
+  window.EFTV_PWA = {
+    verificarAtualizacao,
+    estaInstalado,
+    abrirDialogo,
+  };
+
   if (btnFecharAtualizacao) {
     btnFecharAtualizacao.addEventListener("click", esconderAtualizacao);
   }

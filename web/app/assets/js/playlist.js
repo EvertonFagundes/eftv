@@ -169,6 +169,49 @@
     return { attrs, logos };
   }
 
+  /**
+   * Metadados opcionais que alguns provedores colocam no #EXTINF.
+   * Não são obrigatórios: quando faltam, o app busca em fontes públicas.
+   */
+  function metadadosDosAttrs(attrs) {
+    const pegar = (...chaves) => {
+      for (const chave of chaves) {
+        const valor = attrs[chave];
+        if (valor && String(valor).trim()) return String(valor).trim();
+      }
+      return "";
+    };
+    const anoTexto = pegar("tvg-year", "year", "release-year", "releaseyear", "ano");
+    const ano = Number((String(anoTexto).match(/(?:19|20)\d{2}/) || [])[0]) || 0;
+    const duracaoTexto = pegar("tvg-duration", "duration", "duracao", "runtime");
+    const duracaoMinutos = Number((String(duracaoTexto).match(/\d+/) || [])[0]) || 0;
+    return {
+      descricao: pegar("tvg-description", "description", "plot", "sinopse", "descricao"),
+      ano,
+      elenco: pegar("tvg-cast", "cast", "actors", "elenco", "atores"),
+      genero: pegar("tvg-genre", "genre", "genero", "generos"),
+      nota: pegar("tvg-rating", "rating", "nota", "avaliacao"),
+      diretor: pegar("tvg-director", "director", "diretor"),
+      duracaoMinutos,
+    };
+  }
+
+  function aplicarMetadados(destino, origem) {
+    Object.entries(origem || {}).forEach(([chave, valor]) => {
+      if (valor !== "" && valor !== 0 && valor != null) destino[chave] = valor;
+    });
+    return destino;
+  }
+
+  function metadadosDoItem(item) {
+    const meta = {};
+    ["descricao", "ano", "elenco", "genero", "nota", "diretor", "duracaoMinutos"].forEach((chave) => {
+      const valor = item && item[chave];
+      if (valor !== "" && valor !== 0 && valor != null) meta[chave] = valor;
+    });
+    return meta;
+  }
+
   function isAbsoluteLogo(valor) {
     return /^(https?:)?\/\//i.test(valor) || /^data:image\//i.test(valor);
   }
@@ -414,6 +457,7 @@
           tvgId: attrs["tvg-id"] || "",
           headers: {},
           kodiType: "",
+          meta: metadadosDosAttrs(attrs),
         };
         return;
       }
@@ -477,6 +521,7 @@
         tipo: classificar(pending.group, pending.name, separado.url),
         streamType: streamType(separado.url, pending.kodiType),
       };
+      aplicarMetadados(item, pending.meta);
       if (Object.keys(headers).length) item.headers = headers;
       itens.push(item);
       pending = null;
@@ -639,6 +684,7 @@
         logo: item.logo || null,
         url: item.url,
       };
+      aplicarMetadados(base, metadadosDoItem(item));
       if (item.headers && Object.keys(item.headers).length) base.headers = item.headers;
 
       if (tipo !== "serie") {
@@ -671,6 +717,12 @@
         series.set(info.key, serie);
       }
 
+      // Metadados opcionais do provedor: o primeiro episódio que trouxer
+      // cada campo preenche o card da série.
+      Object.entries(metadadosDoItem(item)).forEach(([chave, valor]) => {
+        if (!serie[chave]) serie[chave] = valor;
+      });
+
       const rotuloEpisodio = info.episodeTitle
         ? ` · ${info.episodeTitle}`
         : "";
@@ -689,6 +741,7 @@
         logo: item.logo || serie.logo,
         url: item.url,
       };
+      aplicarMetadados(episodio, metadadosDoItem(item));
       if (item.headers && Object.keys(item.headers).length) episodio.headers = item.headers;
       serie.episodios.push(episodio);
       if (!serie.logo && item.logo) serie.logo = item.logo;

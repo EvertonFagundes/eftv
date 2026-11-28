@@ -102,8 +102,13 @@ pública, deixe vazio e use o backend.
   - falha de rede mantém o catálogo salvo; falha sem cache mostra erro (sem trocar por demo).
 - [x] **Provisionamento automático da playlist**: o app usa `PLAYLIST_URL` embutida (build privado) ou `GET /player/playlist` + download direto; se o CORS bloquear, usa `/player/playlist-text`. Não há tela de importação para o assinante. A grade mostra 240 cards por vez com **Mostrar mais**.
 - [x] Aba Séries com modal de temporadas e episódios.
+- [x] **Detalhes de filmes e séries** com sinopse, ano, elenco, direção, gêneros e duração: atributos opcionais do `#EXTINF` + Wikidata/Wikipédia PT (TVMaze para séries), cache de 30 dias em `localStorage`.
+- [x] **Favoritos de filmes e séries** nos cards e nos modais; a aba Favoritos mostra o card da série e reabre as temporadas.
 - [x] Logos/capas reais nos cards, com fallback para o gradiente e o nome.
 - [x] Busca sem acento, categorias, A-Z, filtro adulto.
+- [x] **Categoria evidente (1.3.1)**: o botão mostra “Categoria: <selecionada>” com seta, igual ao Android.
+- [x] **Continuar assistindo compacto (1.3.1)**: carrossel 16:9 de 168 px com título sobreposto, progresso e minutos restantes.
+- [x] **Conteúdo adulto oculto (1.3.1)**: 7 toques em “Versão do app” liberam “Privacidade e conteúdo” apenas na visita; sem canais adultos, o gesto só avisa.
 - [x] Favoritos, recentes, continuar assistindo (localStorage).
 - [x] Player HLS/TS/DASH/MP4 com qualidade, áudio, legenda, PiP, fullscreen, retry/reconexão, voltar ao vivo.
 - [x] Sessão de player: `/player/play`, heartbeat 45 s, stop, limite de tela (`stream_limit`).
@@ -114,7 +119,7 @@ pública, deixe vazio e use o backend.
 - [x] Media Session API (controles na tela de bloqueio/central de mídia).
 - [x] Testes automatizados:
   - `node web/tools/testar-playlist.js` — parser, agrupamento e categorias;
-  - `node web/tools/testar-app.js` - Chrome headless: demo, provisionamento automático (URL do backend e fallback de texto), paginação, playlist autenticada, série, player, service worker, manifest, instalabilidade PWA e offline.
+  - `node web/tools/testar-app.js` - Chrome headless: demo, provisionamento automático (URL do backend e fallback de texto), paginação, playlist autenticada, série, player, detalhes de filme, favoritos de filme/série, service worker, manifest, instalabilidade PWA e offline.
 - [x] Scripts: servidor local, geração de ícones, captura de prints, layout da OG.
 
 ## O que falta / validar
@@ -170,17 +175,18 @@ pública, deixe vazio e use o backend.
   - `GET /player/playlist` entrega a URL licenciada (mesma rota do Android); `GET /player/playlist-text` pode demorar e o cliente espera até 130 s.
 - `web/app/assets/js/playlist.js` → parser M3U incremental, `MAX_ITENS` (250.000), `#EXTVLCOPT`/`#EXTHTTP`/`#KODIPROP`, headers embutidos na URL, `diagnosticar()` e classificação/agrupamento de séries.
 - `web/app/assets/js/catalog.js` → provisionamento automático (URL embutida → `/player/playlist` → `/playlist-text` → catálogo local → `/channels`), cache versão 3, busca sem acento, categorias (incluindo “Abertos”), A-Z e fontes locais sob demanda.
+- `web/app/assets/js/metadata.js` → sinopse/ano/elenco/direção/gêneros/duração via Wikidata + Wikipédia PT (TVMaze para séries), com cache de 30 dias (`eftv:metadata:v1`) e prioridade para os atributos da playlist.
 - `web/app/assets/js/store.js` → IndexedDB do catálogo (`eftv-web` / store `catalog`); localStorage para sessão, favoritos, progresso, ajustes (`proxyStreams`, `overscan`) e aviso de teste.
 - `web/app/assets/js/player.js` → headers por canal, token HLS via `xhrSetup`, retry com backoff, troca direto↔proxy e HLS↔TS, Wake Lock, Media Session e overscan.
-- `web/app/assets/js/app.js` → router, telas, `LIMITE_GRADE` (240), busca de categorias, carrossel “Continuar assistindo”, aviso de fim de teste, conta, ajustes de proxy/overscan.
-- `web/app/sw.js` → ao publicar, suba `CACHE` (atual `eftv-web-v8`; histórico `v3` → `v4` → `v5` → `v6` → `v7` → `v8`).
+- `web/app/assets/js/app.js` → router, telas, `LIMITE_GRADE` (240), busca de categorias, carrossel “Continuar assistindo”, modais de detalhes/série, favoritos, aviso de fim de teste, conta, ajustes de proxy/overscan.
+- `web/app/sw.js` → ao publicar, suba `CACHE` (atual `eftv-web-v11`; histórico `v3` → `v4` → `v5` → `v6` → `v7` → `v8` → `v9` → `v10` → `v11`).
 - `web/tools/gerar-icones.ps1` → se PNG ficar bloqueado (antivírus/OneDrive), rode de novo; o script usa retentativas.
 - `web/tools/capturar.js` → requer Chrome com `--remote-debugging-port=9333` e o servidor em `4173`.
 
 ## Fluxo de deploy (GitHub Pages)
 
 1. Rode os testes (`testar-playlist.js` e `testar-app.js`).
-2. Se mudar arquivos do app, suba `APP_VERSION` em `config.js`/`index.html` e `CACHE` em `sw.js` (atual `eftv-web-v8`).
+2. Se mudar arquivos do app, suba `APP_VERSION` em `config.js`/`index.html` e `CACHE` em `sw.js` (atual `eftv-web-v11`).
 3. Commit e push da pasta `web/` e de `docs/APP-WEB.md`.
 4. GitHub Pages já serve a raiz; aguarde a publicação e confira `/web/landing/` e `/web/app/`.
 5. Abra o app em HTTPS e valide: versão exibida, cache do SW, login, provisionamento automático da playlist, recarregar e offline.
@@ -188,9 +194,9 @@ pública, deixe vazio e use o backend.
 ## Última validação (28/11/2026)
 
 - `node web/tools/testar-playlist.js`: 9 testes ok, incluindo `#EXTVLCOPT`, `#KODIPROP`, headers na URL e leitura em streaming.
-- `node web/tools/testar-app.js`: todos ok, incluindo provisionamento automático pela URL do backend, fallback pelo texto do backend, catálogo local via proxy, paginação 240/300, service worker, manifest, instalabilidade e offline.
+- `node web/tools/testar-app.js`: todos ok, incluindo provisionamento automático pela URL do backend, fallback pelo texto do backend, catálogo local via proxy, paginação 240/300, service worker, manifest, instalabilidade e offline. Também valida o botão “Categoria: Todos”, o carrossel 16:9 compacto e o gesto de 7 toques que libera a opção adulta só na visita aos Ajustes.
 - Teste sintético de 50.000 itens (6,4 MB) no parser: ~7 s e 240 cards por vez.
-- Live <https://evertonfagundes.github.io/eftv/web/app/>: versão **1.2.0**, SW **`eftv-web-v8`**; o carregamento real depende do backend/cache, de `PLAYLIST_URL` em build privado ou do modo self-hosted com `server.py`.
+- Versão do código validada localmente: **1.3.1**, SW **`eftv-web-v11`**. A publicação em <https://evertonfagundes.github.io/eftv/web/app/> depende de commit/push; o carregamento real depende do backend/cache, de `PLAYLIST_URL` em build privado ou do modo self-hosted com `server.py`.
 - A URL real do provedor (~84 MB) ainda não foi testada; ver pendências acima.
 
 ## Comandos úteis

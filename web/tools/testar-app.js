@@ -196,6 +196,8 @@ function verificar(condicao, mensagem) {
         canais: window.EFTV_CATALOG ? window.EFTV_CATALOG.canais.length : -1,
         bannerAtualizacao: !document.querySelector('#update-banner').classList.contains('hidden'),
         versao: document.querySelector('#app-version').textContent,
+        categoriaLabel: document.querySelector('#categoria-label')?.textContent || "",
+        adultoEscondido: document.querySelector('#settings-privacidade')?.classList.contains('hidden'),
         alertaCatalogo: document.querySelector('#catalog-alert')?.textContent.trim() || "",
         alertaCatalogoVisivel: !document.querySelector('#catalog-alert')?.classList.contains('hidden'),
         source: !!window.EFTV_SOURCE,
@@ -214,11 +216,110 @@ function verificar(condicao, mensagem) {
     verificar(inicial.trialBanner === true, "aviso de fim de teste existe");
     verificar(inicial.proxyCampo === true, "ajuste de proxy local existe");
     verificar(inicial.overscanCampo === true, "ajuste de overscan existe");
-    verificar(inicial.versao.includes("1.2.0"), "versão web exibida");
+    verificar(inicial.versao.includes("1.3.1"), "versão web exibida");
+    verificar(
+      inicial.categoriaLabel.includes("Categoria:") && inicial.categoriaLabel.includes("Todos"),
+      "botão de categoria mostra 'Categoria: Todos'"
+    );
+    verificar(inicial.adultoEscondido === true, "opção adulta começa escondida nos Ajustes");
     verificar(
       inicial.alertaCatalogoVisivel && inicial.alertaCatalogo.includes("Modo demonstração"),
       "aviso de modo demonstração visível"
     );
+
+    // Carrossel compacto: miniatura 16:9, título sobreposto e minutos restantes.
+    const continuarCompacto = await avaliar(
+      cdp,
+      sessionId,
+      `(async () => {
+        const filme = window.EFTV_CATALOG.canais.find((c) => c.tipo === 'filme');
+        if (!filme) return null;
+        window.EFTV_STORE.saveProgress(filme.id, { progresso: 42, atual: 600, duracao: 1800 });
+        location.hash = '#filmes';
+        await new Promise((r) => setTimeout(r, 350));
+        const card = document.querySelector('#continue-rail .continue-card');
+        const thumb = document.querySelector('#continue-rail .continue-thumb');
+        const titulo = document.querySelector('#continue-rail .continue-nome');
+        const restante = document.querySelector('#continue-rail .continue-remaining');
+        const rect = thumb ? thumb.getBoundingClientRect() : null;
+        const resultado = {
+          cards: document.querySelectorAll('#continue-rail .continue-card').length,
+          proporcao: rect ? rect.width / rect.height : 0,
+          largura: card ? card.getBoundingClientRect().width : 0,
+          titulo: titulo ? titulo.textContent : '',
+          restante: restante ? restante.textContent : ''
+        };
+        window.EFTV_STORE.removeProgress(filme.id);
+        return resultado;
+      })()`
+    );
+    verificar(continuarCompacto.cards > 0, "carrossel Continuar assistindo renderizou item");
+    verificar(
+      continuarCompacto.proporcao > 1.6 && continuarCompacto.proporcao < 1.95,
+      "miniatura do carrossel é 16:9"
+    );
+    verificar(
+      Math.abs(continuarCompacto.largura - 168) < 8,
+      "card do carrossel tem largura compacta (168 px)"
+    );
+    verificar(continuarCompacto.titulo === "Ação Total", "título fica sobreposto na miniatura");
+    verificar(
+      continuarCompacto.restante.includes("20 min restantes"),
+      "minutos restantes aparecem no card"
+    );
+
+    // Opção adulta escondida: 7 toques na versão liberam apenas nesta visita.
+    const opcoesAvancadas = await avaliar(
+      cdp,
+      sessionId,
+      `(async () => {
+        const categoriaAdulto = { id: 'adultos', nome: 'Adultos', icone: 'lock' };
+        document.querySelector('.nav-link[data-view="ajustes"]').click();
+        await new Promise((r) => setTimeout(r, 250));
+        const grupo = document.querySelector('#settings-privacidade');
+        const botao = document.querySelector('#btn-version');
+        const escondidoAntes = grupo.classList.contains('hidden');
+        for (let i = 0; i < 7; i++) botao.click();
+        await new Promise((r) => setTimeout(r, 200));
+        const semConteudoVisivel = !grupo.classList.contains('hidden');
+        const toastSemConteudo = document.querySelector('#toast').textContent;
+        window.EFTV_CATALOG.categorias.push(categoriaAdulto);
+        for (let i = 0; i < 7; i++) botao.click();
+        await new Promise((r) => setTimeout(r, 250));
+        const visivelDepois = !grupo.classList.contains('hidden');
+        const toastLiberado = document.querySelector('#toast').textContent;
+        const switchVisivel = !!document.querySelector('#set-adulto');
+        document.querySelector('.nav-link[data-view="ao-vivo"]').click();
+        await new Promise((r) => setTimeout(r, 200));
+        const escondidoAoVoltar = grupo.classList.contains('hidden');
+        const indice = window.EFTV_CATALOG.categorias.indexOf(categoriaAdulto);
+        if (indice >= 0) window.EFTV_CATALOG.categorias.splice(indice, 1);
+        return {
+          escondidoAntes,
+          semConteudoVisivel,
+          toastSemConteudo,
+          visivelDepois,
+          toastLiberado,
+          switchVisivel,
+          escondidoAoVoltar
+        };
+      })()`
+    );
+    verificar(opcoesAvancadas.escondidoAntes === true, "grupo adulto começa escondido");
+    verificar(
+      opcoesAvancadas.semConteudoVisivel === false &&
+        opcoesAvancadas.toastSemConteudo.includes("não tem canais adultos"),
+      "gesto não libera quando a playlist não tem conteúdo adulto"
+    );
+    verificar(
+      opcoesAvancadas.visivelDepois === true && opcoesAvancadas.switchVisivel === true,
+      "7 toques na versão liberam a opção adulta"
+    );
+    verificar(
+      opcoesAvancadas.toastLiberado.includes("Opções avançadas liberadas"),
+      "toast do gesto é neutro"
+    );
+    verificar(opcoesAvancadas.escondidoAoVoltar === true, "opção adulta some ao sair dos Ajustes");
 
     // O catálogo deve ser provisionado automaticamente, como no Android:
     // o backend entrega a URL licenciada e o navegador baixa a lista.
@@ -402,6 +503,132 @@ function verificar(condicao, mensagem) {
 
     await avaliar(cdp, sessionId, `document.querySelector('#btn-fechar-player').click()`);
     await ESPERA(300);
+
+    // Favoritos de série: botão no modal, lista de favoritos e remoção.
+    const serieId = await avaliar(
+      cdp,
+      sessionId,
+      `document.querySelector('#grid-series .item-card')?.dataset.id || ''`
+    );
+    await avaliar(cdp, sessionId, `document.querySelector('#grid-series .item-card').click()`);
+    await ESPERA(300);
+    await avaliar(cdp, sessionId, `document.querySelector('#btn-serie-fav').click()`);
+    await ESPERA(200);
+    const serieFavoritada = await avaliar(
+      cdp,
+      sessionId,
+      `(() => ({
+        ativo: document.querySelector('#btn-serie-fav').classList.contains('active'),
+        texto: document.querySelector('#btn-serie-fav').textContent.trim(),
+        favoritos: [...window.EFTV_STORE.getFavorites()]
+      }))()`
+    );
+    verificar(serieFavoritada.ativo === true, "série pode ser favoritada pelo modal");
+    verificar(
+      serieFavoritada.favoritos.includes(serieId),
+      "série favoritada foi salva na lista"
+    );
+
+    await avaliar(cdp, sessionId, `document.querySelector('#serie-close').click()`);
+    await avaliar(cdp, sessionId, `location.hash = '#favoritos'`);
+    await ESPERA(400);
+    const favoritosView = await avaliar(
+      cdp,
+      sessionId,
+      `(() => ({
+        cards: document.querySelectorAll('#grid-favoritos .item-card').length,
+        nomes: [...document.querySelectorAll('#grid-favoritos .item-nome')].map((e) => e.textContent)
+      }))()`
+    );
+    verificar(
+      favoritosView.cards === 1 && favoritosView.nomes.includes("The Walking Dead"),
+      "aba Favoritos exibiu a série favoritada"
+    );
+
+    await avaliar(cdp, sessionId, `document.querySelector('#grid-favoritos .item-card').click()`);
+    await ESPERA(300);
+    await avaliar(cdp, sessionId, `document.querySelector('#btn-serie-fav').click()`);
+    await ESPERA(200);
+    const serieRemovida = await avaliar(
+      cdp,
+      sessionId,
+      `(() => ({
+        ativo: document.querySelector('#btn-serie-fav').classList.contains('active'),
+        favoritos: [...window.EFTV_STORE.getFavorites()]
+      }))()`
+    );
+    verificar(
+      serieRemovida.ativo === false && !serieRemovida.favoritos.includes(serieId),
+      "série pode ser removida dos favoritos"
+    );
+    await avaliar(cdp, sessionId, `document.querySelector('#serie-close').click()`);
+
+    // Detalhes do filme: card abre o modal com sinopse, ano e elenco.
+    const detalhesFilme = await avaliar(
+      cdp,
+      sessionId,
+      `(async () => {
+        const original = window.EFTV_METADATA.buscar;
+        window.EFTV_METADATA.buscar = async (item) => ({
+          titulo: item.nome,
+          sinopse: 'Sinopse de teste do filme.',
+          ano: 2023,
+          elenco: ['Ator Um', 'Atriz Dois'],
+          generos: ['Ação'],
+          diretor: 'Diretor Teste',
+          duracao: 120,
+          nota: '',
+          fonte: 'Teste'
+        });
+        try {
+          location.hash = '#filmes';
+          await new Promise((r) => setTimeout(r, 300));
+          const card = document.querySelector('#grid-filmes .item-card');
+          const id = card.dataset.id;
+          card.click();
+          await new Promise((r) => setTimeout(r, 400));
+          const btnFav = document.querySelector('#btn-details-fav');
+          btnFav.click();
+          await new Promise((r) => setTimeout(r, 150));
+          const favoritosCom = [...window.EFTV_STORE.getFavorites()];
+          const favoritoAtivo = btnFav.classList.contains('active');
+          btnFav.click();
+          await new Promise((r) => setTimeout(r, 150));
+          const favoritosSem = [...window.EFTV_STORE.getFavorites()];
+          return {
+            id,
+            favoritosCom,
+            favoritoAtivo,
+            favoritosSem,
+            aberto: document.querySelector('#details-modal').open,
+            titulo: document.querySelector('#details-titulo').textContent,
+            sinopse: document.querySelector('#details-sinopse').textContent,
+            chips: [...document.querySelectorAll('#details-chips .details-chip')].map((c) => c.textContent),
+            elenco: document.querySelector('#details-elenco').textContent,
+            carregando: !document.querySelector('#details-loading').classList.contains('hidden')
+          };
+        } finally {
+          window.EFTV_METADATA.buscar = original;
+          document.querySelector('#details-close').click();
+        }
+      })()`
+    );
+    verificar(detalhesFilme.aberto === true, "card de filme abriu o modal de detalhes");
+    verificar(detalhesFilme.titulo === "John Wick 4", "modal de detalhes mostra o filme certo");
+    verificar(
+      detalhesFilme.sinopse.includes("Sinopse de teste") && detalhesFilme.chips.includes("2023"),
+      "modal de detalhes mostra sinopse e ano"
+    );
+    verificar(
+      detalhesFilme.elenco.includes("Ator Um") && detalhesFilme.carregando === false,
+      "modal de detalhes mostra elenco e encerra o carregamento"
+    );
+    verificar(
+      detalhesFilme.favoritoAtivo === true &&
+        detalhesFilme.favoritosCom.includes(detalhesFilme.id) &&
+        !detalhesFilme.favoritosSem.includes(detalhesFilme.id),
+      "filme pode ser favoritado e removido pelo modal"
+    );
 
     const carga = await avaliar(
       cdp,

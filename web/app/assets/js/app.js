@@ -24,6 +24,8 @@
     usuario: null,
     assinatura: null,
     view: "ao-vivo",
+    ultimaAba: "ao-vivo",
+    categoriasOrigem: "ao-vivo",
     termo: "",
     categoriaAtual: "todos",
     demo: false,
@@ -31,12 +33,20 @@
     carregando: false,
     playerItem: null,
     playerSessao: null,
+    detalhesItem: null,
+    serieAtual: null,
+    serieItem: null,
     favoritos: store.getFavorites(),
     settings: store.getSettings(),
     ultimoProgressoSalvo: 0,
     buscaTimer: null,
     limiteGrade: LIMITE_GRADE,
     termoCategoria: "",
+    // Opção adulta escondida: o gesto de 7 toques na versão libera o grupo
+    // apenas nesta visita aos Ajustes, como no app Android.
+    opcoesAvancadasLiberadas: false,
+    versaoTaps: 0,
+    ultimaVersaoTap: 0,
   };
 
   /* ------------------------------------------------------------------
@@ -44,6 +54,11 @@
   ------------------------------------------------------------------ */
   const $ = (sel, raiz = document) => raiz.querySelector(sel);
   const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
+  const icone = window.EFTV_ICONE || ((nome) => `<span aria-hidden="true">${nome}</span>`);
+
+  function definirIcone(el, nome) {
+    if (el) el.innerHTML = icone(nome);
+  }
 
   function fmtTempo(seg) {
     if (!Number.isFinite(seg) || seg < 0) return "0:00";
@@ -99,41 +114,114 @@
     return "hls";
   }
 
+  function qualidadeDoItem(item) {
+    const texto = normalizar((item.nome || "") + " " + (item.grupo || ""));
+    if (/\b4k\b|\buhd\b|\b2160p?\b/.test(texto)) return { label: "4K", classe: "q-4k" };
+    if (/\bfhd\b|\bfull\s*hd\b|\b1080p?\b/.test(texto)) return { label: "FHD", classe: "q-hd" };
+    if (/\bhd\b|\b720p?\b/.test(texto)) return { label: "HD", classe: "q-hd" };
+    if (/\bsd\b|\b480p?\b/.test(texto)) return { label: "SD", classe: "q-sd" };
+    return null;
+  }
+
+  function ehCanal(item) {
+    return !!(item.aoVivo || item.tipo === "canal");
+  }
+  function ehFilme(item) {
+    return item.tipo === "filme" || item.categoria === "filmes";
+  }
+  function ehSerie(item) {
+    return item.tipo === "serie" || item.categoria === "series";
+  }
+  function predicadoDoKind(kind) {
+    if (kind === "filmes") return ehFilme;
+    if (kind === "series") return ehSerie;
+    return ehCanal;
+  }
+  function nomeDoKind(kind, total) {
+    const termos = {
+      "ao-vivo": total === 1 ? "canal" : "canais",
+      filmes: total === 1 ? "filme" : "filmes",
+      series: total === 1 ? "série" : "séries",
+    };
+    return termos[kind] || "itens";
+  }
+
+  function atualizarBotaoCategoria() {
+    const label = $("#categoria-label");
+    if (!label) return;
+    let nome = "Todos";
+    if (state.categoriaAtual !== "todos") {
+      const cat = (catalog.categorias || []).find((c) => c.id === state.categoriaAtual);
+      if (cat) nome = cat.nome;
+    }
+    // Mesmo texto do Android: deixa claro que o botão abre a lista de categorias.
+    label.textContent = `Categoria: ${nome}`;
+  }
+
+  function atualizarContagemCatalogo(total, kind) {
+    const texto = typeof total === "number"
+      ? `${total.toLocaleString("pt-BR")} ${nomeDoKind(kind, total)}`
+      : "";
+    const contagem = $("#catalog-count");
+    if (contagem) contagem.textContent = texto;
+    const sub = $("#appbar-subtitle");
+    if (sub && ["ao-vivo", "filmes", "series"].includes(state.view)) sub.textContent = texto;
+  }
+
   /* ------------------------------------------------------------------
      Router
   ------------------------------------------------------------------ */
   const rotas = [
-    "ao-vivo", "filmes", "series", "categorias", "categoria",
+    "ao-vivo", "filmes", "series", "categorias",
     "favoritos", "continuar", "recentes", "conta", "ajustes", "ajuda", "busca",
   ];
+  const abas = ["ao-vivo", "filmes", "series"];
+  const titulos = {
+    "ao-vivo": "EFTV",
+    filmes: "EFTV",
+    series: "EFTV",
+    categorias: "Categorias",
+    favoritos: "Favoritos",
+    continuar: "Continuar assistindo",
+    recentes: "Recentes",
+    conta: "Minha assinatura",
+    ajustes: "Configurações",
+    ajuda: "Ajuda",
+    busca: "Busca",
+  };
 
-  function navegar(view, opcoes = {}) {
-    if (!rotas.includes(view)) view = "ao-vivo";
-
-    $$(".view").forEach((v) => v.classList.add("hidden"));
-    const alvo = $(`#view-${view}`);
-    if (alvo) alvo.classList.remove("hidden");
-
-    $$(".nav-link").forEach((l) => {
-      l.classList.toggle("active", l.dataset.view === view);
-    });
-
-    const viewAnterior = state.view;
-    state.view = view;
-    if (viewAnterior !== view) state.limiteGrade = LIMITE_GRADE;
-    fecharSidebar();
-
-    if (opcoes.hash !== false) {
-      const hash = view === "categoria" ? "categorias" : view;
-      try {
-        if (location.hash !== "#" + hash) history.replaceState(null, "", "#" + hash);
-      } catch (_) {
-        location.hash = hash;
+  function atualizarAppBar(view, total) {
+    const titulo = $("#appbar-title");
+    const sub = $("#appbar-subtitle");
+    const principal = abas.includes(view);
+    const topbar = $("#top-app-bar");
+    if (topbar) topbar.classList.toggle("secondary", !principal);
+    if (titulo) titulo.textContent = principal ? "EFTV" : (titulos[view] || "EFTV");
+    if (sub) {
+      if (principal) {
+        sub.textContent = typeof total === "number"
+          ? `${total.toLocaleString("pt-BR")} ${nomeDoKind(view, total)}`
+          : "Canais, filmes e séries";
+      } else {
+        sub.textContent = "";
       }
     }
+    document.title = principal ? "EFTV — Canais, filmes e séries" : `${titulos[view] || "EFTV"} — EFTV`;
+  }
 
-    // Renderiza a view
-    switch (view) {
+  function atualizarChrome(view) {
+    const principal = abas.includes(view);
+    const mostraBusca = principal || view === "busca";
+    $("#form-busca")?.classList.toggle("hidden", !mostraBusca);
+    $("#kind-tabs")?.classList.toggle("hidden", !principal);
+    $("#catalog-chrome")?.classList.toggle("hidden", !principal);
+    $("#btn-voltar-view")?.classList.toggle("hidden", principal);
+    atualizarAppBar(view);
+    atualizarBotaoCategoria();
+  }
+
+  function renderViewAtual() {
+    switch (state.view) {
       case "ao-vivo": renderAoVivo(); break;
       case "filmes": renderFilmes(); break;
       case "series": renderSeries(); break;
@@ -148,54 +236,141 @@
     }
   }
 
+  function navegar(view, opcoes = {}) {
+    if (!rotas.includes(view)) view = "ao-vivo";
+
+    $$(".view").forEach((v) => v.classList.add("hidden"));
+    const alvo = $(`#view-${view}`);
+    if (alvo) alvo.classList.remove("hidden");
+
+    $$(".nav-link").forEach((l) => {
+      l.classList.toggle("active", l.dataset.view === view);
+      if (l.getAttribute("role") === "tab") {
+        l.setAttribute("aria-selected", l.dataset.view === view ? "true" : "false");
+      }
+    });
+
+    const viewAnterior = state.view;
+    state.view = view;
+    if (viewAnterior === "ajustes" && view !== "ajustes") {
+      // A opção adulta só fica visível durante a visita em que foi liberada.
+      state.opcoesAvancadasLiberadas = false;
+      state.versaoTaps = 0;
+      $("#settings-privacidade")?.classList.add("hidden");
+    }
+    if (abas.includes(view)) state.ultimaAba = view;
+    if (viewAnterior !== view) state.limiteGrade = LIMITE_GRADE;
+    fecharMenu();
+    atualizarChrome(view);
+
+    if (opcoes.hash !== false) {
+      try {
+        if (location.hash !== "#" + view) history.replaceState(null, "", "#" + view);
+      } catch (_) {
+        location.hash = view;
+      }
+    }
+
+    renderViewAtual();
+    if (opcoes.scroll !== false) window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
   function rotaDoHash() {
     const h = (location.hash || "#ao-vivo").slice(1);
     return rotas.includes(h) ? h : "ao-vivo";
+  }
+
+  function abrirCategorias() {
+    state.categoriasOrigem = abas.includes(state.view) ? state.view : state.ultimaAba;
+    navegar("categorias");
+  }
+
+  function voltarView() {
+    if (state.view === "categorias") {
+      navegar(state.categoriasOrigem || state.ultimaAba);
+      return;
+    }
+    if (state.view === "busca") {
+      limparBusca();
+      return;
+    }
+    navegar(state.ultimaAba);
   }
 
   /* ------------------------------------------------------------------
      Cards
   ------------------------------------------------------------------ */
   function criarCard(item, opcoes = {}) {
+    const layout = opcoes.layout || (ehCanal(item) ? "list" : "poster");
+    const lista = layout === "list";
     const el = document.createElement("article");
-    el.className = "item-card";
+    el.className = "item-card " + (lista ? "item-card--list" : "item-card--poster");
     el.dataset.id = item.id;
     el.dataset.letra = (normalizar(item.nome).charAt(0) || "").toUpperCase();
     el.tabIndex = 0;
     el.title = item.nome + (item.grupo ? " — " + item.grupo : "");
 
     const fav = state.favoritos.has(String(item.id));
-    const progresso = opcoes.progresso || 0;
-    const hue = hueDoNome(item.nome);
+    const progresso = Math.max(0, Math.min(100, Number(opcoes.progresso) || 0));
+    const hue = hueDoNome(item.nome || "EFTV");
+    const qualidade = qualidadeDoItem(item);
+    const episodios = Array.isArray(item.episodios) ? item.episodios.length : 0;
+    const inicial = (item.nome || "?").charAt(0).toUpperCase();
+    const logo = item.logo
+      ? `<img class="item-logo" src="${escapeHtml(item.logo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+      : "";
+    const badgeQualidade = qualidade
+      ? `<span class="item-badge-quality ${qualidade.classe}">${qualidade.label}</span>`
+      : "";
+    const restante = item.duracao && item.posicao != null
+      ? Math.max(0, Math.round((Number(item.duracao) - Number(item.posicao)) / 60))
+      : null;
 
-    el.innerHTML = `
-      <div class="item-thumb" style="--hue:${hue}" data-name="${escapeHtml(item.nome)}">
-        ${item.aoVivo ? '<span class="item-badge-live">AO VIVO</span>' : ""}
-        ${fav ? '<span class="item-badge-fav">★</span>' : ""}
-        ${progresso > 0 ? `<span class="item-progress"><i style="width:${Math.min(100, progresso)}%"></i></span>` : ""}
-      </div>
-      <div class="item-footer">
-        <div class="item-info">
-          <span class="item-nome">${escapeHtml(item.nome)}</span>
-          <span class="item-grupo">${escapeHtml(item.grupo || "Canal")}</span>
+    if (lista) {
+      el.innerHTML = `
+        <div class="item-thumb" style="--hue:${hue}">
+          <span class="item-initial">${escapeHtml(inicial)}</span>
+          ${logo}
+          ${ehCanal(item) ? '<span class="item-badge-live">Ao Vivo</span>' : ""}
+          ${badgeQualidade}
+          ${ehSerie(item) && episodios ? `<span class="item-badge-eps">${episodios} eps</span>` : ""}
         </div>
-        <button class="btn-fav-small ${fav ? "active" : ""}" data-fav="${item.id}" aria-label="Favoritar">${fav ? "★" : "☆"}</button>
-      </div>
-    `;
-
-    // Logo/capa real do provedor; se falhar, fica o gradiente com o nome.
-    if (item.logo) {
-      const thumb = el.querySelector(".item-thumb");
-      const img = document.createElement("img");
-      img.className = "item-logo";
-      img.src = item.logo;
-      img.alt = "";
-      img.loading = "lazy";
-      img.decoding = "async";
-      img.referrerPolicy = "no-referrer";
-      img.addEventListener("error", () => img.remove(), { once: true });
-      thumb.appendChild(img);
+        <div class="item-info">
+          <div class="item-title-row">
+            <span class="item-nome">${escapeHtml(item.nome)}</span>
+            ${ehCanal(item) ? '<span class="item-type-live">Ao Vivo</span>' : ""}
+          </div>
+          <span class="item-grupo">${escapeHtml(item.grupo || "Canal")}</span>
+          ${ehSerie(item) && episodios ? `<span class="item-eps">${episodios} episódios</span>` : ""}
+        </div>
+        <button class="btn-fav-small ${fav ? "active" : ""}" data-fav="${item.id}" aria-label="${fav ? "Remover dos favoritos" : "Adicionar aos favoritos"}">
+          ${icone(fav ? "star" : "star-outline")}
+        </button>
+      `;
+    } else {
+      el.innerHTML = `
+        <div class="item-thumb" style="--hue:${hue}">
+          <span class="item-initial">${escapeHtml(inicial)}</span>
+          ${logo}
+          ${ehSerie(item) ? '<span class="item-badge-kind">Série</span>' : (ehFilme(item) ? '<span class="item-badge-kind">Filme</span>' : "")}
+          ${badgeQualidade}
+          <button class="btn-fav-small ${fav ? "active" : ""}" data-fav="${item.id}" aria-label="${fav ? "Remover dos favoritos" : "Adicionar aos favoritos"}">
+            ${icone(fav ? "star" : "star-outline")}
+          </button>
+          ${progresso > 0 ? `<span class="item-progress"><i style="width:${progresso}%"></i></span>` : ""}
+          ${progresso > 0 && restante != null ? `<span class="item-remaining">${restante} min restantes</span>` : ""}
+        </div>
+        <div class="item-footer">
+          <span class="item-nome">${escapeHtml(item.nome)}</span>
+          <span class="item-grupo">${escapeHtml(item.grupo || (ehSerie(item) ? "Série" : "Filme"))}</span>
+        </div>
+      `;
+      if (progresso > 0) el.classList.add("has-progress");
     }
+
+    // Logo/capa real do provedor; se falhar, fica o gradiente com a inicial.
+    const img = el.querySelector(".item-logo");
+    if (img) img.addEventListener("error", () => img.remove(), { once: true });
 
     el.addEventListener("click", (e) => {
       if (e.target.closest(".btn-fav-small")) return;
@@ -209,22 +384,16 @@
     });
 
     const btnFav = el.querySelector(".btn-fav-small");
-    btnFav.addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleFavorito(item.id);
-      const agora = state.favoritos.has(String(item.id));
-      btnFav.textContent = agora ? "★" : "☆";
-      btnFav.classList.toggle("active", agora);
-      const badge = el.querySelector(".item-badge-fav");
-      if (agora && !badge) {
-        const span = document.createElement("span");
-        span.className = "item-badge-fav";
-        span.textContent = "★";
-        el.querySelector(".item-thumb").appendChild(span);
-      } else if (!agora && badge) {
-        badge.remove();
-      }
-    });
+    if (btnFav) {
+      btnFav.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleFavorito(item.id);
+        const agora = state.favoritos.has(String(item.id));
+        btnFav.classList.toggle("active", agora);
+        btnFav.innerHTML = icone(agora ? "star" : "star-outline");
+        btnFav.setAttribute("aria-label", agora ? "Remover dos favoritos" : "Adicionar aos favoritos");
+      });
+    }
 
     return el;
   }
@@ -259,6 +428,18 @@
     if (state.favoritos.has(chave)) state.favoritos.delete(chave);
     else state.favoritos.add(chave);
     store.setFavorites(state.favoritos);
+
+    // Mantém as estrelas dos cards sincronizadas sem redesenhar a grade.
+    const ativo = state.favoritos.has(chave);
+    $$(`.btn-fav-small[data-fav="${chave.replace(/"/g, '\\"')}"]`).forEach((btn) => {
+      btn.classList.toggle("active", ativo);
+      btn.innerHTML = icone(ativo ? "star" : "star-outline");
+      btn.setAttribute(
+        "aria-label",
+        ativo ? "Remover dos favoritos" : "Adicionar aos favoritos"
+      );
+    });
+
     if (state.view === "favoritos") renderFavoritos();
   }
 
@@ -277,23 +458,30 @@
   }
 
   // Trilho compacto de "Continuar assistindo" na home, como no Android.
+  // Aparece somente nas abas Filmes/Séries e quando não há busca ativa.
   function renderContinueRail() {
     const secao = $("#continue-section");
     const rail = $("#continue-rail");
     if (!secao || !rail) return;
 
+    const mostrar = ["filmes", "series"].includes(state.view) && !state.termo.trim();
     const lista = store.getContinueWatching();
     const itens = lista
       .map((p) => {
         const item = catalog.porId(p.id);
         if (!item || !podeMostrar(item)) return null;
-        return { ...item, progresso: Number(p.progresso) || 0, posicao: p.atual };
+        return {
+          ...item,
+          progresso: Number(p.progresso) || 0,
+          posicao: p.atual,
+          duracao: p.duracao,
+        };
       })
       .filter(Boolean)
       .slice(0, 12);
 
     rail.innerHTML = "";
-    if (!itens.length) {
+    if (!itens.length || !mostrar) {
       secao.classList.add("hidden");
       return;
     }
@@ -304,14 +492,17 @@
       card.className = "continue-card";
       card.title = item.nome;
       const pct = Math.min(100, Math.max(0, item.progresso));
+      const restante = item.duracao && item.posicao != null
+        ? Math.max(0, Math.round((Number(item.duracao) - Number(item.posicao)) / 60))
+        : null;
+      const restanteHtml = restante != null
+        ? `<span class="continue-remaining">${restante} min restantes</span>`
+        : "";
       card.innerHTML = `
-        <span class="continue-thumb" style="--hue:${hueDoNome(item.nome)}">
-          <span class="continue-play">▶</span>
-          <span class="continue-progress"><i style="width:${pct}%"></i></span>
-        </span>
-        <span class="continue-info">
+        <span class="continue-thumb" style="--hue:${hueDoNome(item.nome || "EFTV")}">
+          ${restanteHtml}
           <span class="continue-nome">${escapeHtml(item.nome)}</span>
-          <span class="continue-meta">${Math.round(pct)}% assistido</span>
+          <span class="continue-progress"><i style="width:${pct}%"></i></span>
         </span>
       `;
       if (item.logo) {
@@ -329,41 +520,74 @@
     secao.classList.remove("hidden");
   }
 
+  function categoriasComItens(kind) {
+    const pred = predicadoDoKind(kind);
+    return (catalog.categorias || []).filter((cat) => {
+      if (cat.id === "todos") return false;
+      if (cat.id === "adultos" && !state.settings.adulto) return false;
+      return catalog.porCategoria(cat.id).some((item) => pred(item) && podeMostrar(item));
+    });
+  }
+
+  function renderChips(container, kind) {
+    if (!container) return;
+    container.innerHTML = "";
+    const cats = kind === "ao-vivo"
+      ? (catalog.categorias || []).filter((c) => c.id !== "todos" && (c.id !== "adultos" || state.settings.adulto))
+      : categoriasComItens(kind);
+
+    const todos = document.createElement("button");
+    todos.type = "button";
+    todos.className = "chip" + (state.categoriaAtual === "todos" ? " active" : "");
+    todos.textContent = "Todos";
+    todos.addEventListener("click", () => {
+      state.categoriaAtual = "todos";
+      state.limiteGrade = LIMITE_GRADE;
+      renderViewAtual();
+    });
+    container.appendChild(todos);
+
+    cats.forEach((cat) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip" + (state.categoriaAtual === cat.id ? " active" : "");
+      b.textContent = cat.nome;
+      b.addEventListener("click", () => {
+        state.categoriaAtual = cat.id;
+        state.limiteGrade = LIMITE_GRADE;
+        renderViewAtual();
+      });
+      container.appendChild(b);
+    });
+  }
+
   function renderAoVivo() {
     const grid = $("#grid-ao-vivo");
-    const chips = $("#chips-ao-vivo");
     const vazio = $("#empty-ao-vivo");
+    if (!grid) return;
 
     renderContinueRail();
 
-    // Chips: usa as categorias que realmente vieram na playlist do provedor,
-    // em vez de uma lista fixa que esconderia parte do catálogo real.
-    chips.innerHTML = "";
     const categorias = (catalog.categorias || []).filter(
       (c) => c.id !== "adultos" || state.settings.adulto
     );
     if (state.categoriaAtual !== "todos" && !categorias.some((c) => c.id === state.categoriaAtual)) {
       state.categoriaAtual = "todos";
     }
-    categorias.forEach((cat) => {
-      const b = document.createElement("button");
-      b.className = "chip" + (state.categoriaAtual === cat.id ? " active" : "");
-      b.textContent = `${cat.icone || "📺"} ${cat.nome}`;
-      b.addEventListener("click", () => {
-        state.categoriaAtual = cat.id;
-        state.limiteGrade = LIMITE_GRADE;
-        renderAoVivo();
-      });
-      chips.appendChild(b);
-    });
+    renderChips($("#chips-ao-vivo"), "ao-vivo");
 
-    let itens = canaisFiltrados().filter((c) => c.aoVivo || c.tipo === "canal");
+    let itens = canaisFiltrados().filter(ehCanal).filter(podeMostrar);
     itens.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-    preencherGrid(grid, itens, { aoMais: renderAoVivo });
+    preencherGrid(grid, itens, { layout: "list", aoMais: renderAoVivo });
     renderCatalogoAviso(itens);
     vazio.classList.toggle("hidden", itens.length > 0 || !!state.catalogError);
 
     renderAZ(itens.slice(0, state.limiteGrade));
+    if (state.view === "ao-vivo") {
+      atualizarAppBar("ao-vivo", itens.length);
+      atualizarContagemCatalogo(itens.length, "ao-vivo");
+      atualizarBotaoCategoria();
+    }
   }
 
   function renderCatalogoAviso(itens) {
@@ -415,6 +639,7 @@
     barra.classList.remove("hidden");
     letras.forEach((letra) => {
       const b = document.createElement("button");
+      b.type = "button";
       b.textContent = letra;
       b.addEventListener("click", () => {
         const card = $(`#grid-ao-vivo .item-card[data-letra="${letra}"]`);
@@ -427,43 +652,159 @@
   function renderFilmes() {
     const grid = $("#grid-filmes");
     const vazio = $("#empty-filmes");
-    const itens = catalog.filtrar({ incluirAdulto: state.settings.adulto })
-      .filter((c) => c.tipo === "filme" || c.categoria === "filmes");
-    preencherGrid(grid, itens, { aoMais: renderFilmes });
+    if (!grid) return;
+
+    const disponiveis = categoriasComItens("filmes");
+    if (state.categoriaAtual !== "todos" && !disponiveis.some((c) => c.id === state.categoriaAtual)) {
+      state.categoriaAtual = "todos";
+    }
+    renderChips($("#chips-filmes"), "filmes");
+
+    const itens = catalog
+      .filtrar({ categoria: state.categoriaAtual, incluirAdulto: state.settings.adulto })
+      .filter(ehFilme)
+      .filter(podeMostrar)
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    preencherGrid(grid, itens, { layout: "poster", aoMais: renderFilmes });
     vazio.classList.toggle("hidden", itens.length > 0);
+
+    if (state.view === "filmes") {
+      renderContinueRail();
+      atualizarAppBar("filmes", itens.length);
+      atualizarContagemCatalogo(itens.length, "filmes");
+      atualizarBotaoCategoria();
+    }
   }
 
   function renderSeries() {
     const grid = $("#grid-series");
     const vazio = $("#empty-series");
-    const itens = catalog.filtrar({ incluirAdulto: state.settings.adulto })
-      .filter((c) => c.tipo === "serie" || c.categoria === "series");
-    preencherGrid(grid, itens, { aoMais: renderSeries });
+    if (!grid) return;
+
+    const disponiveis = categoriasComItens("series");
+    if (state.categoriaAtual !== "todos" && !disponiveis.some((c) => c.id === state.categoriaAtual)) {
+      state.categoriaAtual = "todos";
+    }
+    renderChips($("#chips-series"), "series");
+
+    const itens = catalog
+      .filtrar({ categoria: state.categoriaAtual, incluirAdulto: state.settings.adulto })
+      .filter(ehSerie)
+      .filter(podeMostrar)
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    preencherGrid(grid, itens, { layout: "poster", aoMais: renderSeries });
     vazio.classList.toggle("hidden", itens.length > 0);
+
+    if (state.view === "series") {
+      renderContinueRail();
+      atualizarAppBar("series", itens.length);
+      atualizarContagemCatalogo(itens.length, "series");
+      atualizarBotaoCategoria();
+    }
+  }
+
+  const ICONES_CATEGORIA = {
+    todos: "category",
+    abertos: "tv",
+    tv: "tv",
+    noticias: "news",
+    esportes: "sports",
+    filmes: "film",
+    series: "series",
+    novelas: "series",
+    infantil: "kids",
+    documentarios: "doc",
+    musica: "music",
+    religiosos: "religion",
+    adultos: "lock",
+    outros: "folder",
+    animes: "series",
+    anime: "series",
+    variedades: "category",
+    "24h": "clock",
+    streaming: "cast",
+  };
+  const CORES_CATEGORIA = {
+    todos: "#2f9bff",
+    abertos: "#1abc9c",
+    tv: "#2f9bff",
+    noticias: "#3498db",
+    esportes: "#27ae60",
+    filmes: "#e74c3c",
+    series: "#9b59b6",
+    novelas: "#e91e63",
+    infantil: "#f39c12",
+    documentarios: "#90a4ae",
+    musica: "#00c853",
+    religiosos: "#b8860b",
+    adultos: "#8ba7c7",
+    outros: "#607d8b",
+    animes: "#9b59b6",
+    anime: "#9b59b6",
+    variedades: "#607d8b",
+    "24h": "#e67e22",
+    streaming: "#009688",
+  };
+
+  function iconeCategoria(id) {
+    return ICONES_CATEGORIA[id] || "category";
+  }
+  function estiloCategoria(id) {
+    const cor = CORES_CATEGORIA[id] || "#2f9bff";
+    return `--cat-color:${cor};--cat-bg:${cor}22`;
   }
 
   function renderCategorias() {
     const grid = $("#grid-categorias");
+    if (!grid) return;
     const busca = $("#busca-categorias");
     if (busca && busca.value !== state.termoCategoria) busca.value = state.termoCategoria;
+
+    const kind = state.categoriasOrigem || state.ultimaAba || "ao-vivo";
+    const pred = predicadoDoKind(kind);
     const termo = normalizar(state.termoCategoria);
-    grid.innerHTML = "";
-    catalog.categorias.forEach((cat) => {
+    const categorias = [];
+
+    const total = catalog.porCategoria("todos").filter(pred).filter(podeMostrar).length;
+    if ((!termo || "todos".includes(termo)) && total > 0) {
+      categorias.push({ id: "todos", nome: "Todos", total });
+    }
+
+    (catalog.categorias || []).forEach((cat) => {
       if (cat.id === "todos") return;
       if (cat.id === "adultos" && !state.settings.adulto) return;
       if (termo && !normalizar(cat.nome).includes(termo)) return;
-      const qtd = catalog.contagemCategoria(cat.id);
-      if (qtd === 0) return;
+      const qtd = catalog.porCategoria(cat.id).filter(pred).filter(podeMostrar).length;
+      if (!qtd) return;
+      categorias.push({ ...cat, total: qtd });
+    });
+
+    grid.innerHTML = "";
+    categorias.forEach((cat) => {
       const el = document.createElement("button");
-      el.className = "categoria-card";
+      el.type = "button";
+      el.className = "categoria-card" + (state.categoriaAtual === cat.id ? " active" : "");
+      el.style.cssText = estiloCategoria(cat.id);
       el.innerHTML = `
-        <span class="cat-icone">${cat.icone || "📺"}</span>
-        <span class="cat-nome">${escapeHtml(cat.nome)}</span>
-        <span class="cat-qtd">${qtd} ${qtd === 1 ? "item" : "itens"}</span>
+        <span class="cat-icone">${icone(iconeCategoria(cat.id))}</span>
+        <span class="cat-info">
+          <span class="cat-nome">${escapeHtml(cat.nome)}</span>
+          <span class="cat-qtd">${cat.total.toLocaleString("pt-BR")} ${nomeDoKind(kind, cat.total)}</span>
+        </span>
+        <span class="cat-arrow">${icone("chevron-right")}</span>
       `;
       el.addEventListener("click", () => abrirCategoria(cat));
       grid.appendChild(el);
     });
+
+    const vazio = $("#empty-categorias");
+    if (vazio) vazio.classList.toggle("hidden", categorias.length > 0);
+    const sub = $("#categorias-subtitulo");
+    if (sub) {
+      const rotulo = { "ao-vivo": "canais", filmes: "filmes", series: "séries" }[kind] || "itens";
+      sub.textContent = `${categorias.length} ${categorias.length === 1 ? "categoria" : "categorias"} de ${rotulo}.`;
+    }
+    if (state.view === "categorias") atualizarAppBar("categorias");
   }
 
   function configurarCategorias() {
@@ -479,14 +820,10 @@
   }
 
   function abrirCategoria(cat) {
-    const grid = $("#grid-categoria");
-    const titulo = $("#titulo-categoria");
-    titulo.textContent = `${cat.icone || "📺"} ${cat.nome}`;
-    const itens = catalog.filtrar({ categoria: cat.id, incluirAdulto: state.settings.adulto });
-    const mesmaView = state.view === "categoria";
-    navegar("categoria");
-    if (!mesmaView) state.limiteGrade = LIMITE_GRADE;
-    preencherGrid(grid, itens, { aoMais: () => abrirCategoria(cat) });
+    state.categoriaAtual = cat.id || "todos";
+    state.limiteGrade = LIMITE_GRADE;
+    const origem = state.categoriasOrigem || state.ultimaAba;
+    navegar(abas.includes(origem) ? origem : "ao-vivo");
   }
 
   function renderFavoritos() {
@@ -494,9 +831,11 @@
     const vazio = $("#empty-favoritos");
     const itens = catalog.todos()
       .filter((c) => state.favoritos.has(String(c.id)))
-      .filter(podeMostrar);
-    preencherGrid(grid, itens, { aoMais: renderFavoritos });
+      .filter(podeMostrar)
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    preencherGrid(grid, itens, { layout: "auto", aoMais: renderFavoritos });
     vazio.classList.toggle("hidden", itens.length > 0);
+    if (state.view === "favoritos") atualizarAppBar("favoritos");
   }
 
   function renderContinuar() {
@@ -507,15 +846,16 @@
       .map((p) => {
         const item = catalog.porId(p.id);
         if (!item || !podeMostrar(item)) return null;
-        return { ...item, progresso: p.progresso, posicao: p.atual };
+        return { ...item, progresso: p.progresso, posicao: p.atual, duracao: p.duracao };
       })
       .filter(Boolean);
 
     grid.innerHTML = "";
     itens.forEach((item) => {
-      grid.appendChild(criarCard(item, { progresso: item.progresso }));
+      grid.appendChild(criarCard(item, { layout: "poster", progresso: item.progresso }));
     });
     vazio.classList.toggle("hidden", itens.length > 0);
+    if (state.view === "continuar") atualizarAppBar("continuar");
   }
 
   function renderRecentes() {
@@ -526,8 +866,9 @@
       .map((r) => catalog.porId(r.id))
       .filter(Boolean)
       .filter(podeMostrar);
-    preencherGrid(grid, itens, { aoMais: renderRecentes });
+    preencherGrid(grid, itens, { layout: "auto", aoMais: renderRecentes });
     vazio.classList.toggle("hidden", itens.length > 0);
+    if (state.view === "recentes") atualizarAppBar("recentes");
   }
 
   function renderBusca(termo) {
@@ -539,20 +880,32 @@
       grid.innerHTML = "";
       vazio.classList.remove("hidden");
       titulo.textContent = "Resultados";
+      if (state.view === "busca") atualizarAppBar("busca");
       return;
     }
     const itens = catalog.filtrar({ termo: q, incluirAdulto: state.settings.adulto });
     titulo.textContent = `Resultados para “${q}” (${itens.length})`;
-    preencherGrid(grid, itens, { aoMais: () => renderBusca(termo) });
+    preencherGrid(grid, itens, { layout: "auto", aoMais: () => renderBusca(termo) });
     vazio.classList.toggle("hidden", itens.length > 0);
+    if (state.view === "busca") atualizarAppBar("busca");
   }
 
   /* ------------------------------------------------------------------
      Busca com debounce (250ms, igual ao Android)
   ------------------------------------------------------------------ */
+  function limparBusca() {
+    const input = $("#busca");
+    if (input) input.value = "";
+    state.termo = "";
+    state.limiteGrade = LIMITE_GRADE;
+    $("#btn-limpar-busca")?.classList.add("hidden");
+    navegar(state.ultimaAba);
+  }
+
   function configurarBusca() {
     const input = $("#busca");
     const limpar = $("#btn-limpar-busca");
+    if (!input || !limpar) return;
 
     input.addEventListener("input", () => {
       const valor = input.value;
@@ -562,7 +915,7 @@
         state.termo = valor;
         state.limiteGrade = LIMITE_GRADE;
         if (valor.trim()) navegar("busca");
-        else navegar("ao-vivo");
+        else navegar(state.ultimaAba);
       }, 250);
     });
 
@@ -572,27 +925,32 @@
         clearTimeout(state.buscaTimer);
         state.termo = input.value;
         state.limiteGrade = LIMITE_GRADE;
-        navegar(state.termo.trim() ? "busca" : "ao-vivo");
+        navegar(state.termo.trim() ? "busca" : state.ultimaAba);
       }
     });
 
-    limpar.addEventListener("click", () => {
-      input.value = "";
-      state.termo = "";
-      state.limiteGrade = LIMITE_GRADE;
-      limpar.classList.add("hidden");
-      navegar("ao-vivo");
-    });
+    limpar.addEventListener("click", limparBusca);
   }
 
   /* ------------------------------------------------------------------
      Série — temporadas e episódios
   ------------------------------------------------------------------ */
+  function atualizarFavoritoSerie(serie) {
+    const btn = $("#btn-serie-fav");
+    if (!btn || !serie) return;
+    const favorita = state.favoritos.has(String(serie.id));
+    btn.classList.toggle("active", favorita);
+    btn.innerHTML = `${icone(favorita ? "star" : "star-outline")} ${favorita ? "Favoritada" : "Favoritar"}`;
+    btn.setAttribute("aria-pressed", favorita ? "true" : "false");
+  }
+
   function abrirSerie(serie) {
     const modal = $("#serie-modal");
     if (!modal) return;
 
+    state.serieItem = serie;
     $("#serie-titulo").textContent = serie.nome;
+    atualizarFavoritoSerie(serie);
     const totalTemporadas = serie.temporadas || new Set(serie.episodios.map((e) => e.temporada)).size;
     $("#serie-meta").textContent =
       `${totalTemporadas} ${totalTemporadas === 1 ? "temporada" : "temporadas"} · ` +
@@ -613,17 +971,25 @@
       porTemporada.get(t).push(ep);
     });
 
-    [...porTemporada.keys()].sort((a, b) => a - b).forEach((temporada, indice) => {
-      const detalhes = document.createElement("details");
-      detalhes.className = "serie-temporada";
-      detalhes.open = indice === 0;
+    const tabs = document.createElement("div");
+    tabs.className = "serie-season-tabs";
+    const paineis = document.createElement("div");
+    paineis.className = "serie-paineis";
 
-      const resumo = document.createElement("summary");
-      resumo.textContent = `Temporada ${temporada}`;
-      detalhes.appendChild(resumo);
+    const temporadas = [...porTemporada.keys()].sort((a, b) => a - b);
+    temporadas.forEach((temporada, indice) => {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "serie-season-tab" + (indice === 0 ? " active" : "");
+      tab.textContent = `Temporada ${temporada}`;
+      tab.addEventListener("click", () => {
+        $$(".serie-season-tab", container).forEach((t) => t.classList.toggle("active", t === tab));
+        $$(".serie-panel", container).forEach((p, i) => p.classList.toggle("active", i === indice));
+      });
+      tabs.appendChild(tab);
 
-      const lista = document.createElement("div");
-      lista.className = "serie-episodios";
+      const painel = document.createElement("div");
+      painel.className = "serie-panel" + (indice === 0 ? " active" : "");
       porTemporada.get(temporada)
         .sort((a, b) => a.episodio - b.episodio)
         .forEach((ep) => {
@@ -634,25 +1000,31 @@
           botao.innerHTML = `
             <span class="ep-num">T${ep.temporada} E${ep.episodio}</span>
             <span class="ep-nome">${escapeHtml(titulo)}</span>
+            <span class="ep-play">${icone("play")}</span>
           `;
           botao.addEventListener("click", () => {
             fecharSerie();
             abrirPlayer(ep);
           });
-          lista.appendChild(botao);
+          painel.appendChild(botao);
         });
-
-      detalhes.appendChild(lista);
-      container.appendChild(detalhes);
+      paineis.appendChild(painel);
     });
+
+    container.appendChild(tabs);
+    container.appendChild(paineis);
 
     if (typeof modal.showModal === "function") modal.showModal();
     else modal.hidden = false;
+
+    carregarDetalhesSerie(serie);
   }
 
   function fecharSerie() {
     const modal = $("#serie-modal");
     if (!modal) return;
+    state.serieAtual = null;
+    state.serieItem = null;
     if (typeof modal.close === "function") modal.close();
     else modal.hidden = true;
   }
@@ -662,6 +1034,12 @@
     const modal = $("#serie-modal");
     modal.addEventListener("click", (e) => {
       if (e.target === modal) fecharSerie();
+    });
+    $("#btn-serie-fav")?.addEventListener("click", () => {
+      const serie = state.serieItem;
+      if (!serie) return;
+      toggleFavorito(serie.id);
+      atualizarFavoritoSerie(serie);
     });
   }
 
@@ -704,12 +1082,192 @@
     return lista;
   }
 
-  async function abrirPlayer(item) {
+  /* ------------------------------------------------------------------
+     Detalhes de filmes e séries (sinopse, ano, elenco…)
+  ------------------------------------------------------------------ */
+  function chipsDeDetalhes(meta, item) {
+    const chips = [];
+    if (meta && meta.ano) chips.push(String(meta.ano));
+    if (item && item.grupo) chips.push(item.grupo);
+    if (meta && meta.duracao) chips.push(`${meta.duracao} min`);
+    if (meta && meta.nota) chips.push(`★ ${meta.nota}`);
+    const qualidade = item ? qualidadeDoItem(item) : null;
+    if (qualidade) chips.push(qualidade.label);
+    return chips
+      .map((texto) => `<span class="details-chip">${escapeHtml(texto)}</span>`)
+      .join("");
+  }
+
+  function desenharPosterDetalhes(elemento, item) {
+    if (!elemento) return;
+    const inicial = (item.nome || "?").charAt(0).toUpperCase();
+    elemento.innerHTML = `<span class="details-initial">${escapeHtml(inicial)}</span>`;
+    if (item.logo) {
+      const img = document.createElement("img");
+      img.src = item.logo;
+      img.alt = "";
+      img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
+      img.addEventListener("error", () => img.remove(), { once: true });
+      elemento.prepend(img);
+    }
+  }
+
+  function renderDetalhes(item, meta) {
+    const modal = $("#details-modal");
+    if (!modal || !state.detalhesItem || state.detalhesItem.id !== item.id) return;
+
+    $("#details-titulo").textContent = meta.titulo || item.nome;
+    $("#details-kind").textContent = ehSerie(item) ? "Série" : "Filme";
+    $("#details-chips").innerHTML = chipsDeDetalhes(meta, item);
+    desenharPosterDetalhes($("#details-poster"), item);
+
+    const progresso = store.getProgress()[String(item.id)];
+    $("#btn-details-play").innerHTML =
+      `${icone("play")} ${progresso && progresso.progresso > 0 ? "Continuar assistindo" : "Assistir"}`;
+
+    const favorito = state.favoritos.has(String(item.id));
+    $("#btn-details-fav").classList.toggle("active", favorito);
+    $("#btn-details-fav").innerHTML =
+      `${icone(favorito ? "star" : "star-outline")} ${favorito ? "Favoritado" : "Favoritar"}`;
+
+    $("#details-sinopse").textContent = meta.sinopse || "Sinopse não disponível para este título.";
+    $("#details-elenco").textContent = (meta.elenco || []).join(" · ");
+    $("#details-diretor").textContent = meta.diretor || "";
+    $("#details-genero").textContent = (meta.generos || []).join(" · ");
+    $("#details-elenco-secao").classList.toggle("hidden", !(meta.elenco || []).length);
+    $("#details-diretor-secao").classList.toggle("hidden", !meta.diretor);
+    $("#details-genero-secao").classList.toggle("hidden", !(meta.generos || []).length);
+    $("#details-fonte").textContent = meta.fonte ? `Informações: ${meta.fonte}` : "";
+    $("#details-loading").classList.add("hidden");
+    $("#details-body").classList.remove("hidden");
+  }
+
+  async function abrirDetalhes(item) {
+    state.detalhesItem = item;
+    const modal = $("#details-modal");
+    if (!modal) return;
+
+    $("#details-titulo").textContent = item.nome;
+    $("#details-kind").textContent = ehSerie(item) ? "Série" : "Filme";
+    $("#details-chips").innerHTML = chipsDeDetalhes(
+      { ano: Number(item.ano) || 0, duracao: Number(item.duracaoMinutos) || 0, nota: item.nota || "" },
+      item
+    );
+    desenharPosterDetalhes($("#details-poster"), item);
+    $("#details-body").classList.add("hidden");
+    $("#details-fonte").textContent = "";
+    $("#details-loading").classList.remove("hidden");
+    $("#details-sinopse").textContent = "";
+    $("#details-elenco").textContent = "";
+    $("#details-diretor").textContent = "";
+    $("#details-genero").textContent = "";
+
+    const favorito = state.favoritos.has(String(item.id));
+    $("#btn-details-fav").classList.toggle("active", favorito);
+    $("#btn-details-fav").innerHTML =
+      `${icone(favorito ? "star" : "star-outline")} ${favorito ? "Favoritado" : "Favoritar"}`;
+
+    if (typeof modal.showModal === "function") modal.showModal();
+    else modal.hidden = false;
+
+    try {
+      const meta = window.EFTV_METADATA
+        ? await window.EFTV_METADATA.buscar(item)
+        : { titulo: item.nome, sinopse: "", ano: Number(item.ano) || 0, elenco: [], generos: [], diretor: "", fonte: "" };
+      renderDetalhes(item, meta);
+    } catch (_) {
+      renderDetalhes(item, {
+        titulo: item.nome,
+        sinopse: "",
+        ano: Number(item.ano) || 0,
+        elenco: [],
+        generos: [],
+        diretor: "",
+        fonte: "",
+      });
+    }
+  }
+
+  function fecharDetalhes() {
+    const modal = $("#details-modal");
+    if (!modal) return;
+    state.detalhesItem = null;
+    if (typeof modal.close === "function") modal.close();
+    else modal.hidden = true;
+  }
+
+  function configurarDetalhes() {
+    const modal = $("#details-modal");
+    if (!modal) return;
+    $("#details-close").addEventListener("click", fecharDetalhes);
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) fecharDetalhes();
+    });
+    $("#btn-details-play").addEventListener("click", () => {
+      const item = state.detalhesItem;
+      if (!item) return;
+      fecharDetalhes();
+      iniciarReproducao(item);
+    });
+    $("#btn-details-fav").addEventListener("click", () => {
+      const item = state.detalhesItem;
+      if (!item) return;
+      toggleFavorito(item.id);
+      const favorito = state.favoritos.has(String(item.id));
+      $("#btn-details-fav").classList.toggle("active", favorito);
+      $("#btn-details-fav").innerHTML =
+        `${icone(favorito ? "star" : "star-outline")} ${favorito ? "Favoritado" : "Favoritar"}`;
+    });
+  }
+
+  async function carregarDetalhesSerie(serie) {
+    state.serieAtual = serie.id;
+    const chips = $("#serie-chips");
+    const sinopse = $("#serie-sinopse");
+    const elenco = $("#serie-elenco");
+    if (!chips || !sinopse || !elenco) return;
+
+    chips.innerHTML = chipsDeDetalhes(
+      { ano: Number(serie.ano) || 0, genero: serie.genero, nota: serie.nota },
+      serie
+    );
+    sinopse.textContent = "Buscando informações…";
+    elenco.textContent = "";
+
+    if (!window.EFTV_METADATA) {
+      sinopse.textContent = "";
+      return;
+    }
+
+    try {
+      const meta = await window.EFTV_METADATA.buscar({ ...serie, tipo: "serie", categoria: "series" });
+      if (state.serieAtual !== serie.id) return;
+      chips.innerHTML = chipsDeDetalhes(meta, serie);
+      sinopse.textContent = meta.sinopse || "Sinopse não disponível para esta série.";
+      const partes = [];
+      if (meta.diretor) partes.push(`Direção: ${meta.diretor}`);
+      if ((meta.elenco || []).length) partes.push(`Elenco: ${meta.elenco.slice(0, 8).join(" · ")}`);
+      elenco.textContent = partes.join(" · ");
+    } catch (_) {
+      if (state.serieAtual !== serie.id) return;
+      sinopse.textContent = "";
+    }
+  }
+
+  function abrirPlayer(item) {
     if (item.tipo === "serie" && Array.isArray(item.episodios) && item.episodios.length) {
       abrirSerie(item);
       return;
     }
+    if (ehFilme(item) && !item.aoVivo) {
+      abrirDetalhes(item);
+      return;
+    }
+    iniciarReproducao(item);
+  }
 
+  async function iniciarReproducao(item) {
     const modoLocal = !!(catalog.local || catalog.fonte === "local" || item.local);
     if (!state.usuario && !state.demo && !modoLocal) {
       abrirAuth("login");
@@ -723,12 +1281,25 @@
     // UI do player
     $("#player-wrap").classList.remove("hidden");
     $("#player-titulo").textContent = item.nome;
-    $("#btn-favorito-player").textContent = state.favoritos.has(String(item.id)) ? "★" : "☆";
+    const favorito = state.favoritos.has(String(item.id));
+    $("#btn-favorito-player").classList.toggle("active", favorito);
+    definirIcone($("#btn-favorito-player"), favorito ? "star" : "star-outline");
+    $("#btn-favorito-player").setAttribute("aria-label", favorito ? "Remover dos favoritos" : "Adicionar aos favoritos");
     $("#player-error").classList.add("hidden");
     $("#stream-limit").classList.add("hidden");
     $("#player-controls").classList.remove("hidden");
     $("#player-status").textContent = "Carregando…";
     $("#btn-ao-vivo").classList.toggle("hidden", !item.aoVivo);
+    $("#player-live-badge").classList.toggle("hidden", !item.aoVivo);
+    const qualidade = qualidadeDoItem(item);
+    const badgeQualidade = $("#player-quality-badge");
+    if (badgeQualidade) {
+      badgeQualidade.className = "badge badge-quality" + (qualidade ? " " + qualidade.classe : "");
+      badgeQualidade.textContent = qualidade ? qualidade.label : "";
+      badgeQualidade.classList.toggle("hidden", !qualidade);
+    }
+    definirIcone($("#btn-play-pause"), "play");
+    definirIcone($("#btn-mudo"), "volume");
     $("#time-current").textContent = "0:00";
     $("#time-duration").textContent = "0:00";
     $("#progress-filled").style.width = "0%";
@@ -822,7 +1393,7 @@
 
       if (state.settings.autoplay) {
         player.play().catch(() => {
-          $("#btn-play-pause").textContent = "▶";
+          definirIcone($("#btn-play-pause"), "play");
         });
       }
     } catch (erro) {
@@ -857,8 +1428,8 @@
   function atualizarBotoesPlayer() {
     const v = player.video;
     if (!v) return;
-    $("#btn-play-pause").textContent = v.paused ? "▶" : "⏸";
-    $("#btn-mudo").textContent = v.muted ? "🔇" : "🔊";
+    definirIcone($("#btn-play-pause"), v.paused ? "play" : "pause");
+    definirIcone($("#btn-mudo"), v.muted ? "volume-off" : "volume");
   }
 
   function configurarPlayerUI() {
@@ -872,11 +1443,11 @@
           break;
         case "playing":
           $("#player-status").textContent = state.playerItem?.aoVivo ? "Ao vivo" : "Reproduzindo";
-          $("#btn-play-pause").textContent = "⏸";
+          definirIcone($("#btn-play-pause"), "pause");
           $("#player-error").classList.add("hidden");
           break;
         case "pause":
-          $("#btn-play-pause").textContent = "▶";
+          definirIcone($("#btn-play-pause"), "play");
           break;
         case "waiting":
           $("#player-status").textContent = "Carregando…";
@@ -957,7 +1528,10 @@
     $("#btn-favorito-player").addEventListener("click", () => {
       if (!state.playerItem) return;
       toggleFavorito(state.playerItem.id);
-      $("#btn-favorito-player").textContent = state.favoritos.has(String(state.playerItem.id)) ? "★" : "☆";
+      const favorito = state.favoritos.has(String(state.playerItem.id));
+      $("#btn-favorito-player").classList.toggle("active", favorito);
+      definirIcone($("#btn-favorito-player"), favorito ? "star" : "star-outline");
+      $("#btn-favorito-player").setAttribute("aria-label", favorito ? "Remover dos favoritos" : "Adicionar aos favoritos");
     });
 
     // Menus de faixas
@@ -1088,9 +1662,9 @@
     if (!state.usuario) {
       card.innerHTML = `
         <div class="account-empty">
-          <div class="empty-icon">🔒</div>
+          <div class="empty-icon">${icone("lock")}</div>
           <h3>Entre para ver sua assinatura</h3>
-          <p>Acesse planos, pagamentos e dispositivos.</p>
+          <p>Acesse planos, pagamentos e aparelhos.</p>
           <button class="btn btn-primary btn-block" id="btn-login-conta">Entrar ou criar conta</button>
         </div>
       `;
@@ -1121,7 +1695,7 @@
       if (!state.demo) {
         card.innerHTML = `
           <div class="account-empty">
-            <div class="empty-icon">⚠️</div>
+            <div class="empty-icon">${icone("warning")}</div>
             <h3>Não foi possível carregar sua assinatura</h3>
             <p>Verifique sua conexão e tente novamente. Seus canais continuam disponíveis no catálogo salvo.</p>
             <button class="btn btn-outline btn-block" id="btn-recarregar-conta">Tentar novamente</button>
@@ -1183,25 +1757,55 @@
     state.assinatura = assinatura;
     verificarAvisoTeste(assinatura);
 
-    const statusLabel = {
-      active: "● Ativo",
-      trial: "● Teste grátis",
-      trialing: "● Teste grátis",
-      pending: "● Aguardando pagamento",
-      past_due: "● Pagamento pendente",
-      cancelled: "● Cancelado",
-      canceled: "● Cancelado",
-      expired: "● Expirado",
-      none: "● Sem assinatura",
-    }[assinatura.status] || "● " + assinatura.status;
+    const status = assinatura.status;
+    const dias = assinatura.dias_restantes;
+    let statusTitulo = "Assinatura ativa";
+    let statusDetalhe = `Plano ${assinatura.plano || "Mensal"} · renova em ${assinatura.valido_ate || "—"}`;
+
+    if (["trial", "trialing"].includes(status)) {
+      statusTitulo = "Período de teste";
+      statusDetalhe = dias != null && Number(dias) > 0
+        ? `${dias} ${Number(dias) === 1 ? "dia grátis restante" : "dias grátis restantes"} · termina em ${assinatura.valido_ate || "—"}`
+        : `Teste encerrado · assine para continuar assistindo`;
+    } else if (["pending", "past_due"].includes(status)) {
+      statusTitulo = "Pagamento em análise";
+      statusDetalhe = "Estamos aguardando a confirmação do Mercado Pago. Toque em Atualizar status.";
+    } else if (["cancelled", "canceled"].includes(status)) {
+      statusTitulo = "Assinatura cancelada";
+      statusDetalhe = `Seu acesso continua até ${assinatura.valido_ate || "—"}.`;
+    } else if (["expired", "none", "unknown"].includes(status)) {
+      statusTitulo = "Assinatura inativa";
+      statusDetalhe = "Assine o plano mensal para liberar o catálogo completo.";
+    }
+
+    const precoCompleto = state.planoPadrao ? formatarPreco(state.planoPadrao) : "R$ 19,90/mês";
+    const partesPreco = String(precoCompleto).split("/");
+    const precoValor = partesPreco[0] || "R$ 19,90";
+    const precoPeriodo = partesPreco[1] || "mês";
+    const maxAparelhos = assinatura.max_dispositivos ?? 2;
+    const maxTelas = assinatura.max_telas ?? 1;
+    const beneficios = [
+      `${maxAparelhos} ${Number(maxAparelhos) === 1 ? "aparelho" : "aparelhos"} por conta`,
+      `${maxTelas} ${Number(maxTelas) === 1 ? "tela" : "telas"} por vez`,
+      "HD e Full HD incluídos",
+    ];
+    const pagamento = assinatura.pagamento && assinatura.pagamento !== "—"
+      ? `<span>Pagamento: ${escapeHtml(assinatura.pagamento)}</span>`
+      : "";
 
     card.innerHTML = `
-      <div class="conta-linha"><span>E-mail</span><strong>${escapeHtml(state.usuario.email)}</strong></div>
-      <div class="conta-linha"><span>Plano</span><strong>${escapeHtml(assinatura.plano || "—")}</strong></div>
-      <div class="conta-linha"><span>Status</span><strong class="status-${assinatura.status}">${statusLabel}</strong></div>
-      <div class="conta-linha"><span>Válido até</span><strong>${escapeHtml(assinatura.valido_ate || "—")}</strong></div>
-      <div class="conta-linha"><span>Pagamento</span><strong>${escapeHtml(assinatura.pagamento || "—")}</strong></div>
-      ${assinatura.dias_restantes != null ? `<div class="conta-linha"><span>Dias restantes</span><strong>${assinatura.dias_restantes}</strong></div>` : ""}
+      <div class="account-status">${escapeHtml(statusTitulo)}</div>
+      <div class="account-detail">${escapeHtml(statusDetalhe)}</div>
+      <div class="account-price">${escapeHtml(precoValor)}</div>
+      <div class="account-price-caption">por ${escapeHtml(precoPeriodo)} · cobrança recorrente</div>
+      <div class="account-divider"></div>
+      <div class="account-benefits">
+        ${beneficios.map((b) => `<span>${icone("check-circle")} ${escapeHtml(b)}</span>`).join("")}
+      </div>
+      <div class="account-payment">
+        ${pagamento}
+        <span>Conta: ${escapeHtml(state.usuario.email)}</span>
+      </div>
     `;
 
     acoes.hidden = false;
@@ -1426,15 +2030,16 @@
   }
 
   async function iniciarPosLogin() {
-    $("#sidebar-user").textContent = state.usuario.email.split("@")[0];
+    atualizarUsuarioUI();
     // Recarrega o catálogo real (playlist autenticada).
     state.demo = false;
     await carregarCatalogo(true);
-    renderAoVivo();
+    renderViewAtual();
     if (state.view === "conta") carregarConta();
   }
 
   async function sair() {
+    fecharMenu();
     await api.logout();
     store.clearSession();
     await store.clearCatalogCacheAsync();
@@ -1442,7 +2047,7 @@
     state.assinatura = null;
     state.demo = true;
     state.catalogError = null;
-    $("#sidebar-user").textContent = "Convidado";
+    atualizarUsuarioUI();
     mostrarToast("Você saiu da conta");
     await carregarCatalogo(true);
     navegar("ao-vivo");
@@ -1452,6 +2057,10 @@
      Ajustes
   ------------------------------------------------------------------ */
   function renderAjustes() {
+    const grupoPrivacidade = $("#settings-privacidade");
+    if (grupoPrivacidade) {
+      grupoPrivacidade.classList.toggle("hidden", !state.opcoesAvancadasLiberadas);
+    }
     $("#set-adulto").checked = !!state.settings.adulto;
     $("#set-tv").checked = !!state.settings.modoTV;
     $("#set-economia").checked = !!state.settings.economizarDados;
@@ -1479,7 +2088,39 @@
       `API: ${cfg.API_URL} · Versão: ${cfg.APP_VERSION} · Catálogo: ${fonte} (${catalog.canais.length} itens)${erro} · ${statusProxy}`;
   }
 
+  function revelarOpcoesAvancadas() {
+    const grupo = $("#settings-privacidade");
+    if (!grupo) return;
+    // Mesma regra do Android: não adianta liberar se a playlist não tem
+    // conteúdo adulto e a opção nunca foi ligada.
+    if (!state.settings.adulto && !catalog.temAdulto()) {
+      mostrarToast("Sua playlist não tem canais adultos no momento.");
+      return;
+    }
+    state.opcoesAvancadasLiberadas = true;
+    grupo.classList.remove("hidden");
+    mostrarToast("Opções avançadas liberadas");
+    grupo.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  /** Gesto secreto: 7 toques rápidos em "Versão do app". */
+  function configurarVersaoAvancada() {
+    const botao = $("#btn-version");
+    if (!botao) return;
+    botao.addEventListener("click", () => {
+      const agora = Date.now();
+      if (agora - state.ultimaVersaoTap > 1500) state.versaoTaps = 0;
+      state.ultimaVersaoTap = agora;
+      state.versaoTaps += 1;
+      if (state.versaoTaps >= 7) {
+        state.versaoTaps = 0;
+        revelarOpcoesAvancadas();
+      }
+    });
+  }
+
   function configurarAjustes() {
+    configurarVersaoAvancada();
     $("#set-adulto").addEventListener("change", (e) => {
       state.settings.adulto = e.target.checked;
       store.saveSettings({ adulto: e.target.checked });
@@ -1565,6 +2206,28 @@
       if (typeof dialog.showModal === "function") dialog.showModal();
       else dialog.hidden = false;
     });
+
+    const btnAtualizarApp = $("#btn-verificar-atualizacao");
+    if (btnAtualizarApp) {
+      btnAtualizarApp.addEventListener("click", async () => {
+        const pwa = window.EFTV_PWA;
+        if (!pwa || typeof pwa.verificarAtualizacao !== "function") {
+          mostrarToast("Atualização disponível ao reabrir o app.");
+          return;
+        }
+        mostrarToast("Verificando atualização…");
+        try {
+          const resultado = await pwa.verificarAtualizacao();
+          if (resultado && resultado.atualizacao) {
+            mostrarToast("Nova versão encontrada. Use o aviso no topo para atualizar.");
+          } else {
+            mostrarToast("Você já está na última versão do EFTV.");
+          }
+        } catch (_) {
+          mostrarToast("Não foi possível verificar agora. Confira sua conexão.");
+        }
+      });
+    }
 
     $("#btn-tv-code").addEventListener("click", abrirCodigoTV);
   }
@@ -1704,31 +2367,66 @@
   }
 
   /* ------------------------------------------------------------------
-     Sidebar
+     Menu de opções / navegação
   ------------------------------------------------------------------ */
-  function abrirSidebar() {
-    $("#sidebar").classList.add("open");
-    $("#overlay").classList.add("visible");
-  }
-  function fecharSidebar() {
-    $("#sidebar").classList.remove("open");
-    $("#overlay").classList.remove("visible");
+  function atualizarUsuarioUI() {
+    const nome = state.usuario ? state.usuario.email.split("@")[0] : "Convidado";
+    $$("#sidebar-user").forEach((el) => (el.textContent = nome));
+    $("#btn-logout")?.classList.toggle("hidden", !state.usuario);
+    const itemConta = $('.menu-item.nav-link[data-view="conta"]');
+    if (itemConta) itemConta.classList.toggle("hidden", !state.usuario);
   }
 
-  function configurarSidebar() {
-    $("#btn-menu").addEventListener("click", abrirSidebar);
-    $("#overlay").addEventListener("click", fecharSidebar);
+  function abrirMenu() {
+    $("#menu-overflow")?.classList.remove("hidden");
+    $("#overlay")?.classList.remove("hidden");
+    $("#btn-menu")?.setAttribute("aria-expanded", "true");
+  }
+
+  function fecharMenu() {
+    $("#menu-overflow")?.classList.add("hidden");
+    $("#overlay")?.classList.add("hidden");
+    $("#btn-menu")?.setAttribute("aria-expanded", "false");
+  }
+
+  function configurarNavegacao() {
+    $("#btn-menu")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const menu = $("#menu-overflow");
+      if (menu && !menu.classList.contains("hidden")) fecharMenu();
+      else abrirMenu();
+    });
+    $("#overlay")?.addEventListener("click", fecharMenu);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") fecharMenu();
+    });
+
     $$(".nav-link").forEach((link) => {
       link.addEventListener("click", (e) => {
         e.preventDefault();
         navegar(link.dataset.view);
       });
     });
-    $("#btn-logout").addEventListener("click", sair);
-    $("#btn-perfil").addEventListener("click", () => {
-      if (state.usuario) navegar("conta");
-      else abrirAuth("login");
+
+    $("#btn-voltar-view")?.addEventListener("click", voltarView);
+    $("#brand-home")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      navegar(state.ultimaAba || "ao-vivo");
     });
+    $("#btn-categorias")?.addEventListener("click", abrirCategorias);
+
+    $("#btn-menu-tv-code")?.addEventListener("click", () => {
+      fecharMenu();
+      abrirCodigoTV();
+    });
+    $("#btn-menu-instalar")?.addEventListener("click", () => {
+      fecharMenu();
+      const dialog = $("#install-dialog");
+      if (dialog && typeof dialog.showModal === "function") dialog.showModal();
+      else if (dialog) dialog.hidden = false;
+    });
+
+    $("#btn-logout")?.addEventListener("click", sair);
   }
 
   /* ------------------------------------------------------------------
@@ -1746,15 +2444,18 @@
     const sessao = store.getSession();
     if (sessao && sessao.email) {
       state.usuario = { email: sessao.email };
-      $("#sidebar-user").textContent = sessao.email.split("@")[0];
       if (sessao.access === "demo-access") state.demo = true;
     }
+    atualizarUsuarioUI();
 
-    $("#app-version").textContent = `Web PWA · v${cfg.APP_VERSION}`;
+    const versao = `Web PWA · v${cfg.APP_VERSION}`;
+    const versaoEl = $("#app-version");
+    if (versaoEl) versaoEl.textContent = versao;
+    $$("[data-app-version]").forEach((el) => (el.textContent = cfg.APP_VERSION));
     document.body.classList.toggle("modo-tv", !!state.settings.modoTV);
     if (player.setOverscan) player.setOverscan(state.settings.overscan || 0);
 
-    configurarSidebar();
+    configurarNavegacao();
     configurarBusca();
     configurarPlayerUI();
     configurarConta();
@@ -1762,6 +2463,7 @@
     configurarAjustes();
     configurarTV();
     configurarSerie();
+    configurarDetalhes();
     configurarCategorias();
     configurarTrial();
     configurarErros();
@@ -1769,16 +2471,15 @@
     $("#btn-atualizar-catalogo").addEventListener("click", async () => {
       mostrarToast("Atualizando catálogo…");
       await carregarCatalogo(true);
-      renderAoVivo();
+      renderViewAtual();
       mostrarToast("Catálogo atualizado");
     });
-
-    $("#btn-voltar-categoria").addEventListener("click", () => navegar("categorias"));
 
     window.addEventListener("hashchange", () => navegar(rotaDoHash(), { hash: false }));
 
     await carregarCatalogo(false);
     navegar(rotaDoHash(), { hash: false });
+    atualizarChrome(state.view);
 
     if (store.getSession() && !state.demo) {
       verificarAvisoTeste().catch(() => {});

@@ -38,6 +38,7 @@ class ChannelAdapter(
 
     private val pages = LinkedHashMap<Int, List<Channel>>()
     private val favoriteUrls = HashSet<String>()
+    private val favoriteSeriesKeys = HashSet<String>()
     private var total = 0
     private var kind: ChannelKind = ChannelKind.LIVE
 
@@ -54,9 +55,11 @@ class ChannelAdapter(
         notifyDataSetChanged()
     }
 
-    fun setFavorites(urls: Set<String>) {
+    fun setFavorites(urls: Set<String>, seriesKeys: Set<String> = emptySet()) {
         favoriteUrls.clear()
         favoriteUrls.addAll(urls)
+        favoriteSeriesKeys.clear()
+        favoriteSeriesKeys.addAll(seriesKeys)
         notifyDataSetChanged()
     }
 
@@ -271,11 +274,7 @@ class ChannelAdapter(
                 setBackgroundResource(getQualityBackground(quality))
             }
 
-            if (channel.isSeriesCard) {
-                binding.favoriteButton.visibility = View.GONE
-            } else {
-                bindFavorite(binding.favoriteButton, channel)
-            }
+            bindFavorite(binding.favoriteButton, channel)
 
             binding.vodProgress.isVisible = channel.hasProgress
             binding.remainingText.isVisible = channel.hasProgress
@@ -290,13 +289,9 @@ class ChannelAdapter(
             }
 
             binding.root.setOnClickListener { onClick(channel) }
-            if (channel.isSeriesCard) {
-                binding.root.setOnLongClickListener(null)
-            } else {
-                binding.root.setOnLongClickListener {
-                    onToggleFavorite(channel)
-                    true
-                }
+            binding.root.setOnLongClickListener {
+                onToggleFavorite(channel)
+                true
             }
         }
 
@@ -359,7 +354,11 @@ class ChannelAdapter(
     }
 
     private fun bindFavorite(button: ImageButton, channel: Channel) {
-        val favorite = favoriteUrls.contains(channel.url)
+        val favorite = if (channel.isSeriesCard) {
+            favoriteSeriesKeys.contains(channel.seriesKey)
+        } else {
+            favoriteUrls.contains(channel.url)
+        }
         button.visibility = View.VISIBLE
         button.isSelected = favorite
         button.setImageResource(if (favorite) R.drawable.ic_star else R.drawable.ic_star_outline)
