@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 28/11/2026, ~18:10 (America/Sao_Paulo).
+Última atualização: 28/11/2026, ~18:40 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -11,9 +11,10 @@ contexto. Leia junto com `TODO.md`.
 
 | Item | Valor |
 | --- | --- |
-| App Android | **1.5.31 (`versionCode 56`)** — release em publicação pelo GitHub Actions |
-| Última tag/release | `v1.5.31` (após o workflow) |
+| App Android | **1.5.31 (`versionCode 56`)** — release publicada pelo GitHub Actions |
+| Última tag/release | `v1.5.31` |
 | APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.31/eftv-v1.5.31.apk |
+| SHA-256 do APK | `75e568eed88d6b9e9917c9e544283371fe4c38a3d0726c389e293bf00db8c71a` (40.028.128 bytes) |
 | Backend | Render, `https://eftv.onrender.com` |
 | PWA web | **1.4.0** — SW `eftv-web-v12` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
@@ -21,9 +22,9 @@ contexto. Leia junto com `TODO.md`.
 Commits recentes:
 
 ```
+073e77e feat(android): remove transmissao de tela e publica 1.5.31 (56)
+b6c8412 docs: registra release Android 1.5.30 (55)
 c48f174 feat: perfis por conta, legendas e correcao das logos (1.5.30)
-b28999c docs: registra release Android 1.5.29 (54)
-5eebb79 fix(android): conta series por titulo nas categorias e adiciona atalho de favoritos (1.5.29)
 ```
 
 ---

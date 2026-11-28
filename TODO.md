@@ -149,8 +149,12 @@ Android e APK de release assinado OK.
   `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION` e
   `CHANGE_WIFI_MULTICAST_STATE`; a feature opcional de microfone também saiu.
 - [x] **Versão 1.5.31 (`versionCode 56`)** compilada e testada localmente.
-- [ ] **Publicar a release** `v1.5.31` pelo workflow do GitHub Actions e
-  conferir a assinatura `b23096e6...` no asset.
+- [x] **Release `v1.5.31` publicada** pelo workflow do GitHub Actions:
+  https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.31
+  - SHA-256 `75e568eed88d6b9e9917c9e544283371fe4c38a3d0726c389e293bf00db8c71a`
+    (40.028.128 bytes), conferido no asset baixado do GitHub.
+  - Assinatura SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d`,
+    a mesma da 1.5.30: instala por cima sem desinstalar.
 - [ ] **Atualizar o Render** para 56/1.5.31 e a URL da release (o dashboard
   ainda responde 53/1.5.28; `render.yaml` já está em 56/1.5.31).
 - [ ] **Testar no aparelho:** confirmar que o app instala por cima da 1.5.30,
