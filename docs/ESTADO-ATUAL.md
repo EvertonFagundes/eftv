@@ -119,8 +119,9 @@ O endpoint do backend está implementado e deployado:
 - Validado em 27/11/2026 no Chrome headless: URL do backend, fallback de texto,
   cache e offline. Em 28/11/2026 o PWA 1.4.0 foi validado no navegador com SW
   `eftv-web-v12`: seletor de perfis, favoritos por perfil, legendas/estilo,
-  faixas HLS e logos sem iniciais. A 1.4.1 (SW `eftv-web-v13`) adiciona o Pix e
-  ainda precisa ser validada no navegador após o deploy.
+  faixas HLS e logos sem iniciais. A 1.4.1 (SW `eftv-web-v13`) foi publicada e
+  validada visualmente no navegador (botões de cartão/Pix e aviso de pagamento
+  único); falta o pagamento Pix real com conta de teste.
 - Testes: `node web/tools/testar-app.js` e `node web/tools/testar-playlist.js`.
 - Documentação: `web/CONTINUAR.md`, `web/README.md` e `docs/APP-WEB.md`.
 
@@ -397,8 +398,9 @@ repositório. Não commitar credenciais.
 4. [ ] Testar o Pix no aparelho: **Pagar com Pix · 30 dias** → confirmar aviso →
    pagar o QR → conferir `active`, `auto_renew=false`, sem botão de cancelar.
    Confirmar que o cartão continua abrindo o checkout recorrente.
-5. [ ] Validar o PWA 1.4.1 (SW `eftv-web-v13`) no navegador: botões de cartão e
-   Pix, status de 30 dias, cancelamento escondido e checkout do cartão intacto.
+5. [x] PWA 1.4.1 (SW `eftv-web-v13`) publicado e validado visualmente no
+   navegador: cartão e Pix na tela de conta e aviso de pagamento único. Falta
+   testar o pagamento Pix real com conta de teste.
 6. [ ] No aparelho que ficava com tela preta, validar série, filme e canal ao
    vivo em Wi-Fi e 4G. Se persistir, anotar modelo/Android e o texto de
    diagnóstico exibido (código do erro e codec).

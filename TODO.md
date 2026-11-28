@@ -204,8 +204,10 @@ via Checkout Pro, mantendo o cartão recorrente como está.
 - [ ] **Testar no aparelho**: instalar 1.5.32 por cima da 1.5.31, abrir
   **Pagar com Pix**, pagar o QR e conferir 30 dias sem renovação; confirmar que
   o cartão continua funcionando.
-- [ ] **Validar o PWA 1.4.1** no navegador: cartão e Pix, status de 30 dias e
-  cancelamento escondido.
+- [x] **Validar o PWA 1.4.1** publicado: versão `1.4.1`, botões
+  **Assinar com cartão** e **Pagar com Pix · 30 dias**, aviso de pagamento
+  único e cancelamento escondido no modo demonstração. Falta testar o pagamento
+  Pix real com conta de teste.
 
 ## Atualização imediata ao abrir o app (1.5.28)
 
