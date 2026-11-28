@@ -20,8 +20,14 @@
   `SeriesActivity` mostram a ficha, o pôster da API e o link da fonte clicável.
 - [x] **Testes**: `testar-metadados.js` 14/14, `testar-playlist.js` 9/9,
   `testar-app.js` completo, `:app:testDebugUnitTest` e `assembleRelease` OK.
-- [ ] **Publicar a release `v1.5.33`** pelo workflow Android Release e atualizar
-  o Render para 58/1.5.33 + URL do APK.
+- [x] **Release `v1.5.33` publicada** pelo workflow Android Release (3m42s):
+  <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.33>. APK com
+  40.066.952 bytes, SHA-256
+  `8530ecc9706f20cfa94fb21d772c05ac5eac855142bd6a095da2c6f22c1a162b`,
+  assinatura SHA-256 `b23096e6…` (a mesma das versões anteriores), `versionCode
+  58` e `versionName 1.5.33`.
+- [ ] **Atualizar o Render** para 58/1.5.33 + URL do APK e conferir
+  `GET https://eftv.onrender.com/app/version`.
 - [ ] **Validar no aparelho** a ficha completa, o pôster da API e o link da
   fonte em um filme e em uma série reais.
 
