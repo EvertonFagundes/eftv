@@ -23,7 +23,7 @@ contexto. Leia junto com `TODO.md`.
 Commits recentes:
 
 ```
-b05de4d feat: adiciona metadados completos de filmes e series e publica 1.5.33 (58)
+eb84ecd feat: adiciona metadados completos de filmes e series e publica 1.5.33 (58)
 8c00938 feat: adiciona Pix de 30 dias no checkout e publica 1.5.32 (57)
 073e77e feat(android): remove transmissao de tela e publica 1.5.31 (56)
 ```
