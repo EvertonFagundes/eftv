@@ -25,9 +25,10 @@ público pronto para deploy.
   `/api/canal`, manifesto HLS reescrito e CORS em `/api/status`,
   `/api/catalogo.json`, `/api/canal` e `/api/proxy`.
 - [x] **CORS e segurança do servidor**: `/api/catalogo.json` libera CORS para o
-  PWA remoto; `/data/`, `/android/`, `/backend/` e caminhos com ponto são
-  bloqueados no servidor estático para não expor `playlists.json`, `.git` ou
-  `local.properties` pelo túnel.
+  PWA remoto; `/data/`, `/android/`, `/backend/`, caminhos com ponto, backups
+  (`*.m3u`, `*.jks`, `*.enc`, `*.log`) e versões codificadas ou com ponto/espaço
+  final do Windows (`%2e`, `data.`) são bloqueados no servidor estático para não
+  expor `playlists.json`, `.git` ou `local.properties` pelo túnel.
 - [x] **Documentação**: `proxy/README.md`, `web/README.md` e
   `web/CONTINUAR.md`.
 - [ ] **Publicar o Worker** (Cloudflare): `cd proxy`, `npx wrangler login`,
@@ -231,7 +232,10 @@ via Checkout Pro, mantendo o cartão recorrente como está.
   antes de criar a preferência, então uma resposta perdida não impede o
   crédito de um pagamento real.
 - [x] **Testes**: `backend/tests/test_pix_checkout.py` (13 testes). Suíte
-  completa: **275 passed**; ruff, black e mypy verdes.
+  completa: **279 passed**; ruff, black e mypy verdes.
+- [x] **Backend em produção**: o `/openapi.json` do Render já expõe
+  `payment_method` com `pix|credit_card|boleto`, então o código do Pix está
+  publicado; faltam apenas as env vars de versão do app no dashboard.
 - [x] **Web 1.4.1** (SW `eftv-web-v13`): botões **Assinar com cartão** e
   **Pagar com Pix · 30 dias**, aviso de pagamento único, status sem renovação
   e cancelamento escondido.

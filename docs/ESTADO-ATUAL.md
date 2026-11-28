@@ -435,7 +435,10 @@ repositório. Não commitar credenciais.
    `APP_LATEST_VERSION_NAME=1.5.32` e a URL da release `v1.5.32` (o dashboard
    ainda responde 53/1.5.28; `render.yaml` já está em 57/1.5.32). O job
    `deploy-render` do CI foi pulado porque o secret `RENDER_DEPLOY_HOOK` está
-   vazio: publique manualmente pelo dashboard ou configure o secret.
+   vazio: publique manualmente pelo dashboard ou configure o secret. O código
+   do Pix **já está no Render**: o `/openapi.json` de produção expõe
+   `payment_method` com `pix|credit_card|boleto`; faltam só as env vars de
+   versão do app.
 3. [ ] Instalar a 1.5.32 no aparelho e testar o ciclo de atualização pelo
    próprio app (abrir o app e ver o aviso na hora; depois download → autorizar →
    instalar por cima). Login, assinatura e dispositivos devem permanecer.
