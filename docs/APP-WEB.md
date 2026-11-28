@@ -208,7 +208,7 @@ release, `PlaylistConfig.PLAYLIST_URL` fica vazio e o app busca
 `local.properties`. O PWA segue o mesmo modelo: sem `PLAYLIST_URL` no build
 público, depende do backend, de um build privado ou do modo self-hosted. O
 catálogo fica no IndexedDB local (cache versão 3) e é apagado no logout. Versão
-atual do código: **1.4.1**, service worker **`eftv-web-v13`**. Hoje o Render recebe uma
+atual do código: **1.4.2**, service worker **`eftv-web-v15`**. Hoje o Render recebe uma
 página do nginx do provedor; para o live funcionar sem build privado, configure
 o Worker de `proxy/` no PWA (ele baixa a playlist e os streams por HTTPS) ou
 popule o cache da playlist no backend

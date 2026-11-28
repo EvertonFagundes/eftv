@@ -123,7 +123,7 @@ Edite `web/app/assets/js/config.js`:
 ```js
 window.EFTV_CONFIG = {
   API_URL: "https://eftv.onrender.com", // troque por https://api.eftv.com.br em produção
-  APP_VERSION: "1.4.1",
+  APP_VERSION: "1.4.2",
   PLAYLIST_URL: "",     // opcional: só em build privado; nunca comite credenciais
   PROXY_URL: "",        // opcional: Worker HTTPS (proxy/) ou server.py local
   TRIAL_NUDGE_DAYS: 3,  // aviso de fim de teste nos últimos N dias
@@ -237,7 +237,7 @@ Implementado em `api.js`, alinhado ao backend em `backend/app/routes/`:
   - ícones/imagens: cache primeiro;
   - API, vídeo, áudio e range requests: **sem cache**.
 - Instalação: abra o app em HTTPS/localhost e use “Instalar app” (Android/desktop) ou Compartilhar → “Adicionar à Tela de Início” (iOS).
-- Ao publicar uma nova versão, incremente `CACHE` em `sw.js` (`eftv-web-v13` atualmente; histórico `v3` → … → `v13`) para limpar caches antigos. `playlist.js`, `catalog.js`, `metadata.js` e `source.js` fazem parte do `CORE` do service worker.
+- Ao publicar uma nova versão, incremente `CACHE` em `sw.js` (`eftv-web-v15` atualmente; histórico `v3` → … → `v15`) para limpar caches antigos. `playlist.js`, `catalog.js`, `metadata.js` e `source.js` fazem parte do `CORE` do service worker.
 
 ---
 
