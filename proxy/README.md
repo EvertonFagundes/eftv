@@ -132,9 +132,11 @@ ligado enquanto o app estiver sendo usado. O Quick Tunnel troca de URL a cada
 reinício; para uma URL fixa, configure um túnel nomeado no Cloudflare com um
 domínio próprio.
 
-**Segurança:** o `server.py` bloqueia `/data/`, `/android/`, `/backend/` e
-qualquer caminho que comece com ponto (`.git`, `.env`). Assim a URL da
-playlist e credenciais locais não são servidas pelo túnel. Não compartilhe a
+**Segurança:** o `server.py` bloqueia `/data/`, `/android/`, `/backend/`,
+caminhos que comecem com ponto (`.git`, `.env`), backups (`*.m3u`, `*.jks`,
+`*.enc`, `*.log` etc.) e as versões codificadas ou com ponto/espaço final do
+Windows (`%2e`, `data.`). Assim a URL da playlist e credenciais locais não são
+servidas pelo túnel. Não compartilhe a
 URL do Quick Tunnel; use `--readonly` quando não estiver configurando a
 playlist.
 

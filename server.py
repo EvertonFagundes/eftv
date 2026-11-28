@@ -1186,18 +1186,68 @@ def caminho_estatico_bloqueado(route: str) -> bool:
     build. O app usa apenas ``/``, ``/assets`` e ``/web``; os caminhos com
     dados locais e credenciais ficam bloqueados quando o servidor esta exposto
     por um tunel.
+
+    O caminho chega codificado (``%2e``, ``%64ata``) e, no Windows, pastas como
+    ``data.`` ou ``DATA~1`` apontam para a mesma pasta. Por isso a comparacao e
+    feita depois de decodificar e de remover pontos/espaços finais.
     """
-    partes = [parte for parte in (route or "").split("/") if parte]
-    if any(parte.startswith(".") for parte in partes):
-        return True
+    caminho = route or ""
+    for _ in range(3):
+        decodificado = unquote(caminho)
+        if decodificado == caminho:
+            break
+        caminho = decodificado
+    caminho = caminho.replace("\\", "/")
+    partes = [
+        parte.rstrip(" .")
+        for parte in caminho.split("/")
+        if parte not in ("", ".", "..")
+    ]
     if not partes:
         return False
-    return partes[0].lower() in ("data", "android", "backend")
+    if any(parte.startswith(".") for parte in partes):
+        return True
+    if partes[0].lower() in ("data", "android", "backend"):
+        return True
+    if any(parte.lower().startswith("backup-playlist") for parte in partes):
+        return True
+    nome = partes[-1].lower()
+    if nome in ("local.properties", "playlists.json"):
+        return True
+    return nome.endswith(
+        (
+            ".m3u",
+            ".m3u8",
+            ".jks",
+            ".keystore",
+            ".enc",
+            ".dump",
+            ".gpg",
+            ".log",
+            ".tmp",
+            ".db",
+            ".sqlite",
+            ".sqlite3",
+            ".pem",
+            ".key",
+            ".p12",
+            ".pfx",
+        )
+    )
 
 
 class Handler(SimpleHTTPRequestHandler):
     server_version = "EFTV/1.0"
     protocol_version = "HTTP/1.1"
+
+    def _negar_estatico(self):
+        """Resposta 404 sem corpo para arquivos locais sensiveis."""
+        self.send_response(404)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        return None
 
     def send_head(self):
         """Nao serve arquivos locais sensiveis quando exposto por tunel."""
@@ -1206,12 +1256,27 @@ class Handler(SimpleHTTPRequestHandler):
         except ValueError:
             route = "/"
         if caminho_estatico_bloqueado(route):
-            self.send_response(404)
-            self.send_header("Content-Type", "text/plain; charset=utf-8")
-            self.send_header("Content-Length", "0")
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            return None
+            return self._negar_estatico()
+        # Confere o caminho real: no Windows, "data." e "DATA~1" podem abrir a
+        # mesma pasta, e links simbolicos podem apontar para fora da raiz.
+        try:
+            alvo = os.path.realpath(self.translate_path(self.path))
+            raiz = os.path.realpath(getattr(self, "directory", None) or os.getcwd())
+            for sensivel in (
+                os.path.realpath(DATA_DIR),
+                os.path.join(raiz, "android"),
+                os.path.join(raiz, "backend"),
+            ):
+                sensivel = os.path.realpath(sensivel)
+                if alvo == sensivel or alvo.startswith(sensivel + os.sep):
+                    return self._negar_estatico()
+            relativo = os.path.relpath(alvo, raiz)
+            if relativo not in (".", "") and any(
+                parte.startswith(".") for parte in relativo.split(os.sep)
+            ):
+                return self._negar_estatico()
+        except (OSError, ValueError):
+            pass
         return super().send_head()
 
     # ------------------------------------------------------------------ util

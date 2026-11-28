@@ -303,8 +303,10 @@ provedor falso: `web/tools/tunel.js` sobe os dois, espera `/api/status` local e
 público, e o teste confirmou catálogo, `/api/canal`, manifesto HLS reescrito e
 CORS em `/api/status`, `/api/catalogo.json`, `/api/canal` e `/api/proxy`. O
 `/api/catalogo.json` passou a enviar CORS para o PWA remoto, e o servidor
-estático bloqueia `/data/`, `/android/`, `/backend/` e caminhos com ponto
-(`.git`, `.env`) para não expor a URL da playlist pelo túnel.
+estático bloqueia `/data/`, `/android/`, `/backend/`, caminhos com ponto
+(`.git`, `.env`), backups (`*.m3u`, `*.jks`, `*.enc`, `*.log`) e versões
+codificadas ou com ponto/espaço final do Windows (`%2e`, `data.`) para não
+expor a URL da playlist pelo túnel.
 
 Passos pendentes:
 

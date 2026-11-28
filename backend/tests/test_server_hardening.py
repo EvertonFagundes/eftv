@@ -78,8 +78,23 @@ def test_proxy_rejects_non_http_schemes(url):
 
 def test_arquivos_locais_sensiveis_nao_sao_servidos(monkeypatch, tmp_path):
     """Um tunel publico nao pode entregar playlists.json nem .git/local.properties."""
-    monkeypatch.setattr(server, "DATA_DIR", str(tmp_path))
-    monkeypatch.setattr(server, "STORE_PATH", str(tmp_path / "playlists.json"))
+    dados = tmp_path / "data"
+    dados.mkdir()
+    (dados / "playlists.json").write_text('{"url": "http://user:pass@example/x"}', encoding="utf-8")
+    android = tmp_path / "android"
+    android.mkdir()
+    (android / "local.properties").write_text("sdk.dir=C:\\Android\n", encoding="utf-8")
+    backend = tmp_path / "backend"
+    backend.mkdir()
+    (backend / ".env").write_text("SECRET=1\n", encoding="utf-8")
+    git = tmp_path / ".git"
+    git.mkdir()
+    (git / "config").write_text("[remote]\n", encoding="utf-8")
+    (tmp_path / "index.html").write_text("<!doctype html><title>EFTV</title>", encoding="utf-8")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(server, "DATA_DIR", str(dados))
+    monkeypatch.setattr(server, "STORE_PATH", str(dados / "playlists.json"))
 
     servidor = server.Servidor(("127.0.0.1", 0), server.Handler)
     thread = threading.Thread(target=servidor.serve_forever, daemon=True)
@@ -88,8 +103,13 @@ def test_arquivos_locais_sensiveis_nao_sao_servidos(monkeypatch, tmp_path):
         porta = servidor.server_address[1]
         for caminho in (
             "/data/playlists.json",
+            "/%64ata/playlists.json",
+            "/data./playlists.json",
             "/.git/config",
+            "/%2egit/config",
+            "/%2Egit/config",
             "/android/local.properties",
+            "/%61ndroid/local.properties",
             "/backend/.env",
         ):
             conexao = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
@@ -113,6 +133,14 @@ def test_arquivos_locais_sensiveis_nao_sao_servidos(monkeypatch, tmp_path):
     finally:
         servidor.shutdown()
         servidor.server_close()
+
+
+def test_caminho_estatico_bloqueado_decodifica_e_normaliza():
+    """Codificacao e nomes do Windows nao podem driblar a lista de bloqueio."""
+    assert server.caminho_estatico_bloqueado("/%252egit/config") is True
+    assert server.caminho_estatico_bloqueado("/DATA./playlists.json") is True
+    assert server.caminho_estatico_bloqueado("/backup-playlist-2026/lista.m3u") is True
+    assert server.caminho_estatico_bloqueado("/web/app/assets/media/demo.mp4") is False
 
 
 def test_catalogo_json_tem_cors_para_o_pwa(monkeypatch, tmp_path):

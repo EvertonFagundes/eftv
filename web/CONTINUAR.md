@@ -140,8 +140,9 @@ O teste ponta a ponta com um provedor falso validou playlist, catálogo,
 `/api/canal`, manifesto HLS reescrito e CORS em `/api/status`,
 `/api/catalogo.json`, `/api/canal` e `/api/proxy` pela URL pública. O
 `server.py` agora envia CORS no catálogo e bloqueia `/data/`, `/android/`,
-`/backend/` e caminhos com ponto (`.git`, `.env`) para não expor a URL da
-playlist pelo túnel. O computador precisa ficar ligado e a URL do Quick Tunnel
+`/backend/`, caminhos com ponto (`.git`, `.env`), backups (`*.m3u`, `*.jks`,
+`*.enc`, `*.log`) e versões codificadas ou com ponto/espaço final do Windows
+(`%2e`, `data.`) para não expor a URL da playlist pelo túnel. O computador precisa ficar ligado e a URL do Quick Tunnel
 muda a cada reinício.
 
 ## O que já está pronto
