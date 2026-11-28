@@ -193,8 +193,12 @@ via Checkout Pro, mantendo o cartão recorrente como está.
   `payment_method`.
 - [x] **Docs**: `PAGAMENTOS.md`, `docs/APP-ANDROID.md`, `docs/APP-WEB.md`,
   `docs/MONETIZACAO-ANDROID.md`, `render.yaml` e `docs/ESTADO-ATUAL.md`.
-- [ ] **Commit/push** das mudanças e **tag `v1.5.32`**; acompanhar o workflow
-  Android Release e conferir SHA-256, tamanho e assinatura do APK.
+- [x] **Commit/push** das mudanças e **tag `v1.5.32`**; workflow Android
+  Release concluído em 2m54s.
+- [x] **APK conferido**: 40.031.524 bytes, SHA-256
+  `bfb06c0a7928aeaad76de495db2ff8cb821899ac0e757e6b8552e79ef01b82b7`,
+  assinatura SHA-256 `b23096e6…` (a mesma da 1.5.31), `versionCode 57` e
+  `versionName 1.5.32`.
 - [ ] **Atualizar o Render** para 57/1.5.32 e a URL da release; conferir
   `GET https://eftv.onrender.com/app/version`.
 - [ ] **Testar no aparelho**: instalar 1.5.32 por cima da 1.5.31, abrir

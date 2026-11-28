@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 28/11/2026, ~16:10 (America/Sao_Paulo).
+Última atualização: 28/11/2026, ~16:15 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -11,10 +11,10 @@ contexto. Leia junto com `TODO.md`.
 
 | Item | Valor |
 | --- | --- |
-| App Android | **1.5.32 (`versionCode 57`)** — release em preparação |
-| Última tag/release | `v1.5.32` (em preparação) |
+| App Android | **1.5.32 (`versionCode 57`)** — release publicada pelo GitHub Actions |
+| Última tag/release | `v1.5.32` |
 | APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.32/eftv-v1.5.32.apk |
-| SHA-256 do APK | a confirmar após o build do GitHub Actions |
+| SHA-256 do APK | `bfb06c0a7928aeaad76de495db2ff8cb821899ac0e757e6b8552e79ef01b82b7` (40.031.524 bytes) |
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma da 1.5.30/1.5.31) |
 | Backend | Render, `https://eftv.onrender.com` |
 | PWA web | **1.4.1** — SW `eftv-web-v13` (<https://evertonfagundes.github.io/eftv/web/app/>) |
@@ -23,9 +23,9 @@ contexto. Leia junto com `TODO.md`.
 Commits recentes:
 
 ```
+8c00938 feat: adiciona Pix de 30 dias no checkout e publica 1.5.32 (57)
 073e77e feat(android): remove transmissao de tela e publica 1.5.31 (56)
 b6c8412 docs: registra release Android 1.5.30 (55)
-c48f174 feat: perfis por conta, legendas e correcao das logos (1.5.30)
 ```
 
 ---

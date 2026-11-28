@@ -12,8 +12,8 @@ EFTV.
 | Versão | `1.5.32` (`versionCode 57`) |
 | Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.32> |
 | APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.32/eftv-v1.5.32.apk> |
-| SHA-256 | a confirmar após o build do GitHub Actions |
-| Tamanho | a confirmar após o build do GitHub Actions |
+| SHA-256 | `bfb06c0a7928aeaad76de495db2ff8cb821899ac0e757e6b8552e79ef01b82b7` |
+| Tamanho | 40.031.524 bytes |
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma da 1.5.30/1.5.31) |
 
 O APK publicado é baixado de volta do GitHub, verificado com `apksigner` e
