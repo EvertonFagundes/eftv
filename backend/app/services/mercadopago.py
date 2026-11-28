@@ -917,8 +917,14 @@ async def _find_pix_payment(db, data: dict) -> Payment | None:
         if payment is not None:
             return cast(Payment | None, payment)
 
-    # Ultimo recurso: um unico checkout Pix pendente do usuario.
-    if external_reference:
+    # Ultimo recurso: um unico checkout Pix pendente do usuario. So aceita
+    # metodo Pix/transferencia: um evento de cartao sem preference_id nao pode
+    # creditar por engano um Pix pendente do mesmo usuario.
+    is_pix_method = (
+        str(data.get("payment_method_id") or "") == "pix"
+        or str(data.get("payment_type_id") or "") == "bank_transfer"
+    )
+    if external_reference and is_pix_method:
         try:
             fallback_user_id = UUID(external_reference.partition(":")[0])
         except ValueError:

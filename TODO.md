@@ -183,8 +183,8 @@ via Checkout Pro, mantendo o cartão recorrente como está.
 - [x] **Linha de pagamento antes do link**: o `Payment` pendente é commitado
   antes de criar a preferência, então uma resposta perdida não impede o
   crédito de um pagamento real.
-- [x] **Testes**: `backend/tests/test_pix_checkout.py` (12 testes). Suíte
-  completa: **274 passed**; ruff, black e mypy verdes.
+- [x] **Testes**: `backend/tests/test_pix_checkout.py` (13 testes). Suíte
+  completa: **275 passed**; ruff, black e mypy verdes.
 - [x] **Web 1.4.1** (SW `eftv-web-v13`): botões **Assinar com cartão** e
   **Pagar com Pix · 30 dias**, aviso de pagamento único, status sem renovação
   e cancelamento escondido.

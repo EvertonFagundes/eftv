@@ -247,6 +247,30 @@ async def test_pix_pending_webhook_preserves_checkout_reference(monkeypatch):
     assert payment.extra_metadata["preference_id"] == "pref-1"
 
 
+async def test_card_payment_event_does_not_credit_pending_pix(monkeypatch):
+    subscription = make_subscription()
+    payment = make_payment(subscription)
+    session = FakeSession()
+
+    async def fake_get_payment(payment_id: str) -> dict:
+        return pix_payment_payload(
+            payment,
+            id=payment_id,
+            status="approved",
+            payment_method_id="credit_card",
+            payment_type_id="credit_card",
+            preference_id=None,
+            external_reference=str(subscription.user_id),
+        )
+
+    monkeypatch.setattr(mercadopago, "get_payment", fake_get_payment)
+
+    await mercadopago.process_webhook({"type": "payment", "data": {"id": "mp-card"}}, session)
+
+    assert payment.status == "pending"
+    assert subscription.status == "pending"
+
+
 async def test_pix_rejected_keeps_subscription_pending(monkeypatch):
     subscription = make_subscription()
     payment = make_payment(subscription)
