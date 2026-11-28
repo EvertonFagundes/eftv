@@ -1177,9 +1177,42 @@ def host_local_permitido(nome: str) -> bool:
     return ip.is_loopback or ip.is_private or ip.is_link_local
 
 
+def caminho_estatico_bloqueado(route: str) -> bool:
+    """Impede que o tunel publico sirva arquivos locais sensiveis.
+
+    O server.py e um servidor de arquivos da raiz do repositorio. Sem esta
+    lista, ``/data/playlists.json`` entregaria a URL do provedor (com usuario e
+    senha), e ``/android/local.properties`` poderia entregar credenciais de
+    build. O app usa apenas ``/``, ``/assets`` e ``/web``; os caminhos com
+    dados locais e credenciais ficam bloqueados quando o servidor esta exposto
+    por um tunel.
+    """
+    partes = [parte for parte in (route or "").split("/") if parte]
+    if any(parte.startswith(".") for parte in partes):
+        return True
+    if not partes:
+        return False
+    return partes[0].lower() in ("data", "android", "backend")
+
+
 class Handler(SimpleHTTPRequestHandler):
     server_version = "EFTV/1.0"
     protocol_version = "HTTP/1.1"
+
+    def send_head(self):
+        """Nao serve arquivos locais sensiveis quando exposto por tunel."""
+        try:
+            route = urlsplit(self.path).path
+        except ValueError:
+            route = "/"
+        if caminho_estatico_bloqueado(route):
+            self.send_response(404)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", "0")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return None
+        return super().send_head()
 
     # ------------------------------------------------------------------ util
     def _send_json(self, payload, status: int = 200, cors: str = "") -> None:
@@ -1356,6 +1389,9 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_header("Content-Encoding", "gzip")
             self.send_header("Content-Length", str(len(corpo)))
             self.send_header("Cache-Control", "no-store")
+            # O PWA publicado no GitHub Pages pode usar este servidor por um
+            # tunel HTTPS; sem CORS o catalogo local nao carrega no navegador.
+            self._cors_publico()
             self.end_headers()
             self.wfile.write(corpo)
             return

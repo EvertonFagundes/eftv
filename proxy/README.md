@@ -102,29 +102,46 @@ O diagnóstico nunca imprime a URL completa nem as credenciais.
 
 ## Se o provedor bloquear a Cloudflare
 
-Alguns provedores bloqueiam IPs de datacenter. Nesse caso, use um túnel para
-uma máquina na sua rede (IP residencial):
+Alguns provedores bloqueiam IPs de datacenter. Nesse caso, use o `server.py`
+numa máquina da sua rede (IP residencial) e um Quick Tunnel:
 
-```powershell
-# terminal 1 — na raiz do repositório
-python server.py
+1. Instale o `cloudflared` uma vez:
 
-# terminal 2 — instale o cloudflared e abra o túnel
-cloudflared tunnel --url http://127.0.0.1:8124
-```
+   ```powershell
+   winget install --id Cloudflare.cloudflared --exact
+   ```
 
-O `cloudflared` mostra uma URL `https://....trycloudflare.com`. Libere esse
-host no `server.py` antes de subir:
+2. Na raiz do repositório, suba o servidor e o túnel:
 
-```powershell
-$env:EFTV_ALLOWED_HOSTS = "SEU-TUNEL.trycloudflare.com"
-python server.py
-```
+   ```powershell
+   node web/tools/tunel.js
+   # se o provedor só responder por um proxy HTTP local:
+   node web/tools/tunel.js --proxy http://127.0.0.1:PORTA
+   ```
 
-Depois use essa URL em **Ajustes → Servidor/proxy** (ou em `PROXY_URL`). O
-computador precisa ficar ligado enquanto o PWA estiver assistindo. O Quick
-Tunnel troca de URL a cada reinício; para uma URL fixa, configure um túnel
-nomeado no Cloudflare com um domínio próprio.
+3. O comando imprime a URL pública. Abra `<url>/` no navegador, use
+   **Adicionar playlist** e confira os canais.
+4. Para o PWA, abra `<url>/web/app/` ou cole a URL em
+   **Ajustes → Servidor/proxy**.
+5. Depois de adicionar a playlist, reinicie com `--readonly` para impedir
+   alterações pelo túnel.
+
+O helper sobe o `server.py`, libera o Host do túnel e só mostra a URL depois
+que `/api/status` responde local e publicamente. O computador precisa ficar
+ligado enquanto o app estiver sendo usado. O Quick Tunnel troca de URL a cada
+reinício; para uma URL fixa, configure um túnel nomeado no Cloudflare com um
+domínio próprio.
+
+**Segurança:** o `server.py` bloqueia `/data/`, `/android/`, `/backend/` e
+qualquer caminho que comece com ponto (`.git`, `.env`). Assim a URL da
+playlist e credenciais locais não são servidas pelo túnel. Não compartilhe a
+URL do Quick Tunnel; use `--readonly` quando não estiver configurando a
+playlist.
+
+Se preferir o caminho manual, rode `python server.py` com
+`EFTV_ALLOWED_HOSTS=<host-do-tunel>` e depois
+`cloudflared tunnel --url http://127.0.0.1:8124`; o helper apenas automatiza
+esses passos.
 
 ## Limitações
 

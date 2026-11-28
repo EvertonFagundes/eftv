@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 28/11/2026, ~16:20 (America/Sao_Paulo).
+Última atualização: 28/11/2026, ~18:30 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -298,6 +298,14 @@ URL nem as credenciais. No `server.py`, `EFTV_ALLOWED_HOSTS` libera o Host de
 um Cloudflare Tunnel (alternativa com IP residencial quando a Cloudflare for
 bloqueada pelo provedor).
 
+O caminho `server.py` + Cloudflare Tunnel foi validado de ponta a ponta com um
+provedor falso: `web/tools/tunel.js` sobe os dois, espera `/api/status` local e
+público, e o teste confirmou catálogo, `/api/canal`, manifesto HLS reescrito e
+CORS em `/api/status`, `/api/catalogo.json`, `/api/canal` e `/api/proxy`. O
+`/api/catalogo.json` passou a enviar CORS para o PWA remoto, e o servidor
+estático bloqueia `/data/`, `/android/`, `/backend/` e caminhos com ponto
+(`.git`, `.env`) para não expor a URL da playlist pelo túnel.
+
 Passos pendentes:
 
 1. Publicar o Worker (`cd proxy`, `npx wrangler login`, ajustar
@@ -309,8 +317,10 @@ Passos pendentes:
    `Playlist: OK` e `Stream: OK · manifesto sim · reescrito sim`.
 3. Colar a URL em **Ajustes → Servidor/proxy** no PWA (ou em `PROXY_URL`) e
    testar catálogo/player em um navegador real.
-4. Se o provedor bloquear a Cloudflare, usar `server.py` + Cloudflare Tunnel
-   (`EFTV_ALLOWED_HOSTS=<host-do-tunel>`) ou popular o cache do backend.
+4. Se o provedor bloquear a Cloudflare, usar `node web/tools/tunel.js`
+   (o helper libera o Host do túnel) ou popular o cache do backend.
+5. Testar o túnel com a URL real: abrir `<url>/`, adicionar a playlist e
+   validar live/filme/série; reiniciar com `--readonly`.
 
 ### Outras hipóteses, em ordem
 

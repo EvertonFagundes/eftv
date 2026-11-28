@@ -118,7 +118,8 @@ Detalhes, cancelamento e diagnóstico: `PAGAMENTOS.md`.
 - A SPA não substitui o app: sem download offline de catálogo, sem servidor local
   (proxy), sem limite de telas por sessão de player.
 - Player web depende do CORS/HLS do provedor; canais que exigem headers
-  específicos só tocam pelo app (proxy embutido).
+  específicos precisam do modo self-hosted/túnel (`server.py`) ou do Worker de
+  `proxy/`.
 - GitHub Pages é estático: nenhuma lógica secreta pode morar ali.
 
 ---
@@ -178,14 +179,18 @@ independente em [`web/`](../web/), com paridade com o app Android:
 - **Modo self-hosted**: `source.js` detecta o `server.py` na mesma origem ou em
   `PROXY_URL`, carrega o catálogo magro (`/api/catalogo.json`), resolve a fonte
   sob demanda (`/api/canal?slug=`) e usa o proxy com headers/DoH/Range. O player
-  tenta proxy↔direto, HLS derivado de `.ts` e backoff exponencial;
+  tenta proxy↔direto, HLS derivado de `.ts` e backoff exponencial. Sem conta
+  Cloudflare, `node web/tools/tunel.js` expõe o `server.py` por HTTPS e espera
+  `/api/status` local e público;
 - **Proxy HTTPS público (28/11/2026)**: o Worker em `proxy/` implementa
   `/api/status`, `/api/playlist-remote` e `/api/proxy`, reescreve HLS/DASH e
   libera CORS para o domínio do PWA. Configure a URL em Ajustes ou em
   `PROXY_URL`; o diagnóstico `web/tools/diagnostico-provedor.js` valida
   playlist, CORS, HTTPS e o proxy sem imprimir credenciais. Se o provedor
-  bloquear a Cloudflare, o `server.py` aceita `EFTV_ALLOWED_HOSTS` para uso com
-  Cloudflare Tunnel;
+  bloquear a Cloudflare, use o túnel (`tunel.js`) ou o `server.py` com
+  `EFTV_ALLOWED_HOSTS`. O `/api/catalogo.json` libera CORS e o servidor bloqueia
+  `/data/`, `/android/`, `/backend/` e caminhos com ponto para não expor
+  credenciais pelo túnel;
 - aviso de fim do teste grátis (`TRIAL_NUDGE_DAYS`, uma vez por dia) e ajuste de
   overscan de TV (aplicado à interface, não ao player em tela cheia);
 - checkout Mercado Pago com retorno em `web/app/checkout.html`;

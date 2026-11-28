@@ -19,9 +19,15 @@ público pronto para deploy.
 - [x] **Diagnóstico seguro** em `web/tools/diagnostico-provedor.js`: baixa a
   playlist, testa CORS/HTTPS do primeiro stream e valida o proxy sem imprimir
   URL/credenciais.
-- [x] **Túnel residencial**: `server.py` aceita `EFTV_ALLOWED_HOSTS` para o
-  Host público de um Cloudflare Tunnel; teste em
-  `backend/tests/test_server_hardening.py`.
+- [x] **Túnel residencial validado**: `node web/tools/tunel.js` sobe o
+  `server.py` e um Quick Tunnel, libera o Host e espera `/api/status` local e
+  público. Teste ponta a ponta com provedor falso confirmou catálogo,
+  `/api/canal`, manifesto HLS reescrito e CORS em `/api/status`,
+  `/api/catalogo.json`, `/api/canal` e `/api/proxy`.
+- [x] **CORS e segurança do servidor**: `/api/catalogo.json` libera CORS para o
+  PWA remoto; `/data/`, `/android/`, `/backend/` e caminhos com ponto são
+  bloqueados no servidor estático para não expor `playlists.json`, `.git` ou
+  `local.properties` pelo túnel.
 - [x] **Documentação**: `proxy/README.md`, `web/README.md` e
   `web/CONTINUAR.md`.
 - [ ] **Publicar o Worker** (Cloudflare): `cd proxy`, `npx wrangler login`,
@@ -32,6 +38,9 @@ público pronto para deploy.
 - [ ] **Rodar o diagnóstico na rede do provedor** com a URL real e `--proxy`;
   guardar apenas o resumo (sem URL). Se o provedor bloquear a Cloudflare, usar
   `server.py` + Cloudflare Tunnel.
+- [ ] **Testar o túnel com a URL real**: `node web/tools/tunel.js` (ou
+  `--proxy <proxy-da-rede>` se o provedor exigir), abrir `<url>/`, adicionar a
+  playlist e validar live/filme/série; depois reiniciar com `--readonly`.
 - [ ] **Configurar o proxy no PWA**: Ajustes → Servidor/proxy → colar a URL →
   Testar; para fixar em todas as instalações, preencher `PROXY_URL` em
   `web/app/assets/js/config.js` e publicar nova versão do PWA.

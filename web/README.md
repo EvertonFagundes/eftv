@@ -37,6 +37,7 @@ web/
     ├── testar-app.js            # Smoke test do app via Chrome headless/CDP
     ├── exportar-playlist.js     # Backup do catálogo em CSV/JSON (Node, sem dependências)
     ├── diagnostico-provedor.js  # Testa playlist/CORS/HTTPS e o proxy, sem expor credenciais
+    ├── tunel.js                 # server.py + Cloudflare Quick Tunnel para qualquer navegador
     ├── gerar-icones.ps1         # Gera ícones PNG + OG image
     ├── og.html                  # Layout da imagem OG (1200x630)
     └── capturar.js              # Prints reais via Chrome DevTools Protocol
@@ -73,6 +74,22 @@ node web/tools/testar-app.js
 ```
 
 O teste do app sobe o servidor estático e o Chrome sozinho; requer Chrome ou Edge instalado (ou `EFTV_CHROME` apontando para o executável).
+
+### Túnel HTTPS sem conta Cloudflare
+
+Se o provedor bloquear o Render e você não quiser publicar o Worker, o
+`server.py` pode ser exposto por um Quick Tunnel:
+
+```powershell
+winget install --id Cloudflare.cloudflared --exact
+node web/tools/tunel.js
+```
+
+Abra a URL impressa em `<url>/` (app da raiz, com **Adicionar playlist**) ou
+`<url>/web/app/` (PWA). O servidor baixa a playlist e faz proxy dos streams,
+então o navegador não depende do CORS do provedor. Depois de configurar,
+reinicie com `--readonly`. O computador precisa ficar ligado e a URL muda a
+cada reinício; o passo a passo completo está em `proxy/README.md`.
 
 ### Backup do catálogo
 
@@ -185,7 +202,7 @@ Implementado em `api.js`, alinhado ao backend em `backend/app/routes/`:
 - Catálogo com busca **sem acento**, busca de categorias, categorias com contagem e filtro de conteúdo adulto. O botão mostra sempre **“Categoria: <selecionada>”** com seta, como no Android.
 - Índice **A-Z** nos canais ao vivo.
 - Favoritos, recentes e **continuar assistindo** com carrossel compacto 16:9 (título sobreposto, barra de progresso e minutos restantes).
-- **Modo self-hosted**: detecta o `server.py` na mesma origem ou em `PROXY_URL`, carrega o catálogo magro (`/api/catalogo.json`), resolve fontes em `/api/canal?slug=` e usa o proxy com headers/DoH/Range.
+- **Modo self-hosted**: detecta o `server.py` na mesma origem ou em `PROXY_URL`, carrega o catálogo magro (`/api/catalogo.json`), resolve fontes em `/api/canal?slug=` e usa o proxy com headers/DoH/Range. Para usar fora da rede local sem conta Cloudflare, `node web/tools/tunel.js` expõe o `server.py` por HTTPS.
 - **Proxy HTTPS público (opcional)**: o Worker em `proxy/` expõe `/api/status`, `/api/playlist-remote` e `/api/proxy`, reescreve HLS/DASH e libera CORS. Configure a URL em Ajustes ou em `PROXY_URL`; veja `proxy/README.md`.
 - Player **HLS (hls.js), MPEG-TS (mpegts.js), DASH (dash.js) e MP4**, com:
   - qualidade, faixa de áudio e legenda;
@@ -205,7 +222,7 @@ Implementado em `api.js`, alinhado ao backend em `backend/app/routes/`:
 ### Diferenças inevitáveis em relação ao Android
 
 - **Downloads offline de vídeo** não são possíveis no navegador (o PWA guarda apenas a casca/interface).
-- **Canais que exigem headers/User-Agent específicos ou proxy local** funcionam pelo modo self-hosted (`server.py`) ou por um proxy HTTPS próprio; no modo direto dependem do CORS e dos headers que o navegador/hls.js consegue enviar.
+- **Canais que exigem headers/User-Agent específicos ou proxy local** funcionam pelo modo self-hosted (`server.py`) ou por um proxy HTTPS próprio; no modo direto dependem do CORS e dos headers que o navegador/hls.js consegue enviar. Sem conta Cloudflare, `node web/tools/tunel.js` publica o `server.py` por HTTPS.
 - **DRM Widevine** depende do navegador/dispositivo; o app não implementa licenciamento próprio.
 - **Reprodução em segundo plano** é limitada pelo sistema (Media Session/PiP ajudam, mas não é igual ao serviço nativo).
 - **Android TV / Fire TV** continuam exclusivos do app nativo.
@@ -220,7 +237,7 @@ Implementado em `api.js`, alinhado ao backend em `backend/app/routes/`:
   - ícones/imagens: cache primeiro;
   - API, vídeo, áudio e range requests: **sem cache**.
 - Instalação: abra o app em HTTPS/localhost e use “Instalar app” (Android/desktop) ou Compartilhar → “Adicionar à Tela de Início” (iOS).
-- Ao publicar uma nova versão, incremente `CACHE` em `sw.js` (`eftv-web-v11` atualmente; histórico `v3` → `v4` → `v5` → `v6` → `v7` → `v8` → `v9` → `v10` → `v11`) para limpar caches antigos. `playlist.js`, `catalog.js`, `metadata.js` e `source.js` fazem parte do `CORE` do service worker.
+- Ao publicar uma nova versão, incremente `CACHE` em `sw.js` (`eftv-web-v13` atualmente; histórico `v3` → … → `v13`) para limpar caches antigos. `playlist.js`, `catalog.js`, `metadata.js` e `source.js` fazem parte do `CORE` do service worker.
 
 ---
 

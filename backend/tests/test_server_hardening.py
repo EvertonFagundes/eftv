@@ -1,6 +1,8 @@
 # tests/test_server_hardening.py - Proxy local e mascaramento de URLs
+import http.client
 import importlib.util
 import socket
+import threading
 from pathlib import Path
 
 import pytest
@@ -72,3 +74,73 @@ def test_proxy_allows_a_public_host(monkeypatch):
 )
 def test_proxy_rejects_non_http_schemes(url):
     assert server.proxy_alvo_permitido(url) is False
+
+
+def test_arquivos_locais_sensiveis_nao_sao_servidos(monkeypatch, tmp_path):
+    """Um tunel publico nao pode entregar playlists.json nem .git/local.properties."""
+    monkeypatch.setattr(server, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(server, "STORE_PATH", str(tmp_path / "playlists.json"))
+
+    servidor = server.Servidor(("127.0.0.1", 0), server.Handler)
+    thread = threading.Thread(target=servidor.serve_forever, daemon=True)
+    thread.start()
+    try:
+        porta = servidor.server_address[1]
+        for caminho in (
+            "/data/playlists.json",
+            "/.git/config",
+            "/android/local.properties",
+            "/backend/.env",
+        ):
+            conexao = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+            conexao.request("GET", caminho)
+            resposta = conexao.getresponse()
+            try:
+                assert resposta.status == 404, caminho
+                resposta.read()
+            finally:
+                conexao.close()
+
+        # A raiz do app continua acessivel.
+        conexao = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+        conexao.request("GET", "/")
+        resposta = conexao.getresponse()
+        try:
+            assert resposta.status == 200
+            resposta.read()
+        finally:
+            conexao.close()
+    finally:
+        servidor.shutdown()
+        servidor.server_close()
+
+
+def test_catalogo_json_tem_cors_para_o_pwa(monkeypatch, tmp_path):
+    """O PWA remoto (GitHub Pages) le o catalogo por um tunel HTTPS."""
+    monkeypatch.setattr(server, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(server, "STORE_PATH", str(tmp_path / "playlists.json"))
+
+    servidor = server.Servidor(("127.0.0.1", 0), server.Handler)
+    thread = threading.Thread(target=servidor.serve_forever, daemon=True)
+    thread.start()
+    try:
+        porta = servidor.server_address[1]
+        conexao = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+        conexao.request(
+            "GET",
+            "/api/catalogo.json",
+            headers={"Origin": "https://evertonfagundes.github.io"},
+        )
+        resposta = conexao.getresponse()
+        try:
+            assert resposta.status == 200
+            assert (
+                resposta.getheader("Access-Control-Allow-Origin")
+                == "https://evertonfagundes.github.io"
+            )
+            resposta.read()
+        finally:
+            conexao.close()
+    finally:
+        servidor.shutdown()
+        servidor.server_close()

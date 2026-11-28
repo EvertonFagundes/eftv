@@ -120,6 +120,30 @@ se o primeiro stream tem CORS e se o proxy alcança os dois. Se o provedor
 bloquear a Cloudflare, o README do proxy traz o caminho alternativo com
 `server.py` + Cloudflare Tunnel (IP residencial).
 
+### Caminho alternativo: server.py + túnel (validado em 28/11)
+
+Sem conta Cloudflare, o app da raiz + `server.py` funcionam por um Quick
+Tunnel:
+
+```powershell
+winget install --id Cloudflare.cloudflared --exact
+node web/tools/tunel.js
+```
+
+O helper imprime `https://....trycloudflare.com`. Abra `<url>/` para o app da
+raiz (painel **Adicionar playlist**) ou `<url>/web/app/` para o PWA. O servidor
+baixa a playlist e faz proxy dos streams; o navegador não depende do CORS do
+provedor. Depois de configurar, reinicie com `--readonly` para impedir
+alterações pelo túnel.
+
+O teste ponta a ponta com um provedor falso validou playlist, catálogo,
+`/api/canal`, manifesto HLS reescrito e CORS em `/api/status`,
+`/api/catalogo.json`, `/api/canal` e `/api/proxy` pela URL pública. O
+`server.py` agora envia CORS no catálogo e bloqueia `/data/`, `/android/`,
+`/backend/` e caminhos com ponto (`.git`, `.env`) para não expor a URL da
+playlist pelo túnel. O computador precisa ficar ligado e a URL do Quick Tunnel
+muda a cada reinício.
+
 ## O que já está pronto
 
 - [x] Landing page PT-BR premium (hero cinematográfico, bento de experiência, pilares Ao Vivo/Filmes/Séries, catálogo filtrável, planos R$ 19,90, PWA e CTA), com animações de entrada, menu mobile e OG image atualizada.
