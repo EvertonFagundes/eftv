@@ -100,7 +100,12 @@ Android e APK de release assinado OK.
   tentada de novo.
 - [x] **Menu e diálogo usam a mesma tela** (`openUpdateScreen`), com download
   automático quando veio do aviso.
-- [x] **Versão 1.5.28 (`versionCode 53`)** compilada localmente.
+- [x] **Versão 1.5.28 (`versionCode 53`)** compilada, testada e publicada:
+  https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.28
+  - SHA-256 `58377fc92f11eb7dc543e9e0d8bc357266b38bea067bff92d16477304b056816`
+    (40.018.175 bytes), conferido no asset baixado do GitHub.
+  - Assinatura SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d`,
+    a mesma da 1.5.27: instala por cima sem desinstalar.
 - [ ] **Atualizar o Render** para `APP_LATEST_VERSION_CODE=53`,
   `APP_LATEST_VERSION_NAME=1.5.28` e a URL da release `v1.5.28`
   (`render.yaml` já atualizado; falta o sync das env vars).
