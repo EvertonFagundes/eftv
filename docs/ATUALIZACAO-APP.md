@@ -9,14 +9,14 @@ EFTV.
 
 | Item | Valor |
 | --- | --- |
-| Versão | `1.5.27` (`versionCode 52`) |
-| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.27> |
-| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.27/eftv-v1.5.27.apk> |
-| SHA-256 | `b3730905d3cbc0c9fce70fe6457f8537aa928f90637665e4d0a8062c19c700f9` |
-| Tamanho | 40.018.175 bytes |
-| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma da 1.5.25) |
+| Versão | `1.5.28` (`versionCode 53`) |
+| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.28> |
+| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.28/eftv-v1.5.28.apk> |
+| SHA-256 | a confirmar após o GitHub Actions publicar o asset |
+| Tamanho | a confirmar |
+| Assinatura | a confirmar |
 
-O APK publicado foi baixado de volta do GitHub, verificado com `apksigner` e
+O APK publicado é baixado de volta do GitHub, verificado com `apksigner` e
 conferido contra o SHA-256 acima. O DEX contém `UpdateActivity` e
 `UpdateInstaller`; `minSdk 24`, `targetSdk 34`.
 
@@ -24,9 +24,12 @@ conferido contra o SHA-256 acima. O DEX contém `UpdateActivity` e
 
 - Menu ⋮ → **Atualizar app**.
 - Configurações → Sobre → **Atualizar app**.
-- Aviso automático: na abertura do app, no máximo uma vez por dia, quando o
-  servidor anuncia uma versão mais nova. O aviso tem **Atualizar** e **Depois**;
-  quando `APP_UPDATE_MANDATORY=true`, só tem **Atualizar**.
+- Aviso automático: **assim que o app abre**, sem esperar 24 h. Se o cliente
+  deixar o app em segundo plano por 15 minutos ou mais, a versão é consultada
+  de novo ao voltar. O aviso tem **Atualizar** e **Depois**; quando
+  `APP_UPDATE_MANDATORY=true`, só tem **Atualizar**.
+- Para não incomodar, a mesma versão é oferecida uma vez por execução do app e
+  o diálogo nunca aparece por cima de outro.
 
 A tela de atualização mostra:
 
@@ -47,9 +50,9 @@ concedida, o download continua sozinho.
 
    ```json
    {
-     "version_code": 52,
-     "version_name": "1.5.27",
-     "apk_url": "https://github.com/.../eftv-v1.5.27.apk",
+     "version_code": 53,
+     "version_name": "1.5.28",
+     "apk_url": "https://github.com/.../eftv-v1.5.28.apk",
      "notes": "novidades desta versao",
      "mandatory": false,
      "update_available_from": true
@@ -78,7 +81,7 @@ Arquivos principais:
 | --- | --- |
 | `UpdateActivity.kt` | Tela, estados, download e retomada após permissão |
 | `UpdateInstaller.kt` | Download com validação, verificação do APK e instalação |
-| `MainActivity.kt` | Aviso automático diário e item do menu |
+| `MainActivity.kt` | Aviso automático ao abrir/voltar do background e item do menu |
 | `SettingsActivity.kt` / `res/xml/preferences.xml` | Entrada em Configurações |
 | `backend/app/routes/app_client.py` | `GET /app/version` e `/app/apk` |
 | `backend/app/core/config.py` | Variáveis `APP_LATEST_*` / `APP_UPDATE_*` |
@@ -91,12 +94,12 @@ Arquivos principais:
 >
 > ```powershell
 > git push origin main
-> git tag -a v1.5.27 -m "EFTV 1.5.27 (versionCode 52)"
-> git push origin v1.5.27
+> git tag -a v1.5.28 -m "EFTV 1.5.28 (versionCode 53)"
+> git push origin v1.5.28
 > ```
 >
 > O asset fica em
-> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.27/eftv-v1.5.27.apk`.
+> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.28/eftv-v1.5.28.apk`.
 > Acompanhe em **Actions → Android Release**. O build local abaixo é apenas
 > para validar antes de publicar.
 

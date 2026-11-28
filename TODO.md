@@ -89,6 +89,24 @@ Android e APK de release assinado OK.
   Assim, uma linha própria quebrada não bloqueia mais o 4G quando a playlist
   compartilhada está correta.
 
+## Atualização imediata ao abrir o app (1.5.28)
+
+- [x] **Consulta na abertura, sem esperar 24 h.** `MainActivity` consulta
+  `GET /app/version` assim que o app abre e mostra o diálogo na hora.
+- [x] **Nova consulta ao voltar do segundo plano.** Se o app ficou 15 minutos
+  ou mais parado, `onResume` consulta de novo.
+- [x] **Sem aviso repetido na mesma execução.** A mesma versão é oferecida uma
+  vez por execução; o diálogo não se sobrepõe e uma falha de rede pode ser
+  tentada de novo.
+- [x] **Menu e diálogo usam a mesma tela** (`openUpdateScreen`), com download
+  automático quando veio do aviso.
+- [x] **Versão 1.5.28 (`versionCode 53`)** compilada localmente.
+- [ ] **Atualizar o Render** para `APP_LATEST_VERSION_CODE=53`,
+  `APP_LATEST_VERSION_NAME=1.5.28` e a URL da release `v1.5.28`
+  (`render.yaml` já atualizado; falta o sync das env vars).
+- [ ] **Testar no aparelho:** abrir o app e confirmar que o aviso da 1.5.28
+  aparece imediatamente; depois atualizar pelo próprio app.
+
 ## Correção de 27/11/2026 — atualização pelo próprio app (1.5.25)
 
 - [x] **Tela "Atualizar app"** acessível pelo menu ⋮ e por Configurações → Sobre.
@@ -110,9 +128,8 @@ Android e APK de release assinado OK.
   - Assinatura SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d`,
     a mesma da 1.5.25: instala por cima sem desinstalar.
   - Documentação do fluxo e checklist: `docs/ATUALIZACAO-APP.md`.
-- [ ] **Atualizar o Render** para `APP_LATEST_VERSION_CODE=52`,
-  `APP_LATEST_VERSION_NAME=1.5.27` e a URL da release (`render.yaml` já
-  atualizado; falta o sync das env vars).
+- [x] **Render atualizado para 52/1.5.27** — confirmado pelo aviso de
+  atualização aparecendo no app.
 - [ ] **Testar o ciclo completo no aparelho:** menu → Atualizar app → download →
   autorizar instalação → instalar por cima, mantendo login e dispositivos.
 - [ ] **Validar no aparelho que falhava** (herdado da 1.5.24): série, filme e

@@ -129,6 +129,13 @@ class MainActivity : AppCompatActivity() {
     private val loadingPages = HashSet<Int>()
     private var queryGeneration = 0
 
+    // Atualizacao do app: evita consultas e dialogos repetidos na mesma execucao.
+    private var updateDialogShowing = false
+    private var updateCheckInFlight = false
+    private var promptedUpdateVersionCode = 0
+    private var lastUpdateCheckAt = 0L
+    private var lastStoppedAt = 0L
+
     private val isTelevision: Boolean by lazy {
         packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
             packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
@@ -189,35 +196,41 @@ class MainActivity : AppCompatActivity() {
     /**
      * Atualizacao do app distribuido por APK.
      *
-     * Sem isso cada correcao exigia reinstalar aparelho por aparelho. A
-     * consulta e feita no maximo uma vez por dia e some quando o servidor
-     * ainda nao tem APK publicado.
+     * A consulta acontece assim que o app abre e, depois, quando ele volta do
+     * segundo plano apos um bom tempo. O aviso e imediato: nao espera mais
+     * 24 h para descobrir uma versao nova. Para nao incomodar, a mesma versao
+     * so e oferecida uma vez por execucao e o dialogo nunca se sobrepoe.
      */
     private fun checkForUpdates() {
-        val prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE)
-        val lastCheck = prefs.getLong(UPDATE_LAST_CHECK, 0L)
-        val now = System.currentTimeMillis()
-        if (now - lastCheck < UPDATE_CHECK_INTERVAL_MS) return
+        if (updateCheckInFlight || updateDialogShowing) return
+        if (System.currentTimeMillis() - lastUpdateCheckAt < UPDATE_CHECK_MIN_INTERVAL_MS) return
 
+        updateCheckInFlight = true
         lifecycleScope.launch {
-            val info = runCatching { api.appVersion() }.getOrNull() ?: return@launch
-            // Só marca como consultado quando o servidor respondeu; uma falha
-            // passageira de rede nao deve esconder a atualizacao por 24 h.
-            prefs.edit().putLong(UPDATE_LAST_CHECK, now).apply()
-            if (!info.configured || info.apkUrl.isBlank()) return@launch
-            if (info.versionCode <= BuildConfig.VERSION_CODE) return@launch
-            // O link vem do backend: só abre HTTPS em host público. Sem isso,
-            // uma resposta adulterada poderia mandar o cliente baixar um APK
-            // por HTTP (ou de um endereço local) sem qualquer aviso.
-            if (!LogUtils.isSafeUpdateUrl(info.apkUrl)) {
-                Timber.w(
-                    "Atualizacao ignorada: URL nao segura (%s)",
-                    LogUtils.redactUrl(info.apkUrl),
-                )
-                return@launch
+            try {
+                val info = runCatching { api.appVersion() }.getOrNull() ?: return@launch
+                // Só marca a consulta quando o servidor respondeu; uma falha
+                // passageira de rede pode ser tentada de novo no proximo resume.
+                lastUpdateCheckAt = System.currentTimeMillis()
+                if (!info.configured || info.apkUrl.isBlank()) return@launch
+                if (info.versionCode <= BuildConfig.VERSION_CODE) return@launch
+                if (info.versionCode <= promptedUpdateVersionCode) return@launch
+                // O link vem do backend: só abre HTTPS em host público. Sem isso,
+                // uma resposta adulterada poderia mandar o cliente baixar um APK
+                // por HTTP (ou de um endereço local) sem qualquer aviso.
+                if (!LogUtils.isSafeUpdateUrl(info.apkUrl)) {
+                    Timber.w(
+                        "Atualizacao ignorada: URL nao segura (%s)",
+                        LogUtils.redactUrl(info.apkUrl),
+                    )
+                    return@launch
+                }
+                if (isFinishing || isDestroyed || updateDialogShowing) return@launch
+                promptedUpdateVersionCode = info.versionCode
+                showUpdateDialog(info)
+            } finally {
+                updateCheckInFlight = false
             }
-            if (isFinishing || isDestroyed) return@launch
-            showUpdateDialog(info)
         }
     }
 
@@ -234,20 +247,39 @@ class MainActivity : AppCompatActivity() {
             .setMessage(message)
             .setCancelable(!info.mandatory)
             .setPositiveButton(R.string.update_now) { _, _ ->
-                startActivity(
-                    Intent(this@MainActivity, UpdateActivity::class.java)
-                        .putExtra(UpdateActivity.EXTRA_START_DOWNLOAD, true),
-                )
+                openUpdateScreen(startDownload = true)
             }
+            .setOnDismissListener { updateDialogShowing = false }
         if (!info.mandatory) {
             dialog.setNegativeButton(R.string.update_later, null)
         }
+        updateDialogShowing = true
         dialog.show()
+    }
+
+    /** Abre a tela de atualizacao; o download automatico e opcional. */
+    private fun openUpdateScreen(startDownload: Boolean = false) {
+        val intent = Intent(this, UpdateActivity::class.java)
+        if (startDownload) {
+            intent.putExtra(UpdateActivity.EXTRA_START_DOWNLOAD, true)
+        }
+        startActivity(intent)
     }
 
     override fun onResume() {
         super.onResume()
         TvScreen.apply(this)
+
+        // O aviso da abertura ja foi feito no onCreate. Ao voltar de um
+        // periodo longo em segundo plano, consulta de novo: pode ter saido
+        // versao nova enquanto o app estava parado.
+        val stoppedAt = lastStoppedAt
+        lastStoppedAt = 0L
+        if (stoppedAt > 0L &&
+            System.currentTimeMillis() - stoppedAt >= UPDATE_RESUME_CHECK_INTERVAL_MS
+        ) {
+            checkForUpdates()
+        }
 
         // Voltou da tela de assinatura: se pagou, o catalogo precisa carregar
         // sem o usuario reiniciar o app.
@@ -295,6 +327,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Marca quando o app saiu de cena. Se ficar tempo suficiente em
+        // segundo plano, o onResume consulta a versao de novo.
+        lastStoppedAt = System.currentTimeMillis()
+    }
+
     /** Atualiza o progresso das capas de filmes/series ja carregadas. */
     private fun refreshProgress() {
         refreshContinueWatching()
@@ -330,7 +369,7 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 R.id.action_update -> {
-                    startActivity(Intent(this@MainActivity, UpdateActivity::class.java))
+                    openUpdateScreen()
                     true
                 }
 
@@ -1797,10 +1836,9 @@ class MainActivity : AppCompatActivity() {
         /** Abaixo disso a barra A-Z so atrapalha (a lista ja cabe na tela). */
         private const val ALPHABET_MIN_ITEMS = 80
 
-        /** Atualizacao do app: consulta no maximo uma vez por dia. */
-        private const val UPDATE_PREFS = "eftv_updates"
-        private const val UPDATE_LAST_CHECK = "last_check"
-        private const val UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
+        /** Atualizacao do app: consulta imediata ao abrir e ao voltar do background. */
+        private const val UPDATE_CHECK_MIN_INTERVAL_MS = 60 * 1000L
+        private const val UPDATE_RESUME_CHECK_INTERVAL_MS = 15 * 60 * 1000L
 
         /** No maximo um relato de falha do catalogo por hora. */
         private const val CATALOG_REPORT_INTERVAL_MS = 60 * 60 * 1000L

@@ -1,7 +1,7 @@
 # EFTV Android — documentação técnica
 
 App do assinante para celular, tablet e **Android TV / TV box** (o mesmo APK).
-Versão atual: **1.5.27** (`versionCode 52`) · `minSdk 24` · `targetSdk 34` ·
+Versão atual: **1.5.28** (`versionCode 53`) · `minSdk 24` · `targetSdk 34` ·
 Media3/ExoPlayer 1.3.1 · Kotlin.
 
 > Regra do projeto: o usuário **não** cadastra playlist no app. O catálogo vem
@@ -136,6 +136,10 @@ de TV pedir o código. Ver `docs/TV.md`.
   “Mostrar conteúdo adulto” aparece apenas naquela visita e some ao sair da
   tela. Enquanto desligado, grupos e itens adultos são filtrados no SQL e nas
   categorias (`ChannelKind.ADULT_GROUP_KEYWORDS`).
+- **Aviso de atualização imediato (1.5.28)**: a versão publicada é consultada
+  assim que o app abre, sem o limite de uma vez por dia. Ao voltar de 15 minutos
+  ou mais em segundo plano, consulta de novo. A mesma versão é oferecida uma
+  vez por execução e o diálogo não se sobrepõe a outro.
 
 ---
 
@@ -184,10 +188,11 @@ Ver `PAGAMENTOS.md` para o runbook completo.
 
 ## 6. Atualização e telemetria
 
-**Atualização (fora da Play Store):** `GET /app/version` é consultado no máximo
-1×/dia (SharedPreferences `eftv_updates`). Se `APP_APK_URL` estiver configurado no
-Render e o `versionCode` for maior, aparece o diálogo (obrigatório ou com
-"Depois"). Sem `APP_APK_URL` o app não pergunta nada.
+**Atualização (fora da Play Store):** `GET /app/version` é consultado assim que
+o app abre e, depois, ao voltar de 15 minutos ou mais em segundo plano. Se
+`APP_APK_URL` estiver configurado no Render e o `versionCode` for maior, aparece
+o diálogo (obrigatório ou com "Depois"). A mesma versão é oferecida uma vez por
+execução; sem `APP_APK_URL` o app não pergunta nada.
 
 **Erros/travamentos:** handler global em `EftvApplication` envia
 `POST /app/crashes` (versão, aparelho, Android, stacktrace; espera máx. 2 s).
