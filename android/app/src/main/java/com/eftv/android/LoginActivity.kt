@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.eftv.android.data.DeviceIdentity
+import com.eftv.android.data.ProfileStore
 import com.eftv.android.data.SessionStore
 import com.eftv.android.data.api.EftvApi
 import com.eftv.android.databinding.ActivityLoginBinding
@@ -270,6 +271,7 @@ class LoginActivity : AppCompatActivity() {
                         poll.email ?: session.email().orEmpty(),
                         emailVerified = true,
                     )
+                    ProfileStore(this@LoginActivity).clear()
                     deviceCodeActive = false
                     dialog.dismiss()
                     Toast.makeText(this@LoginActivity, R.string.tv_login_success, Toast.LENGTH_SHORT).show()
@@ -461,6 +463,9 @@ class LoginActivity : AppCompatActivity() {
                     }
                     session.save(tokens, email, emailVerified = verified)
                 }
+                // Conta nova/outro login: não herda o perfil selecionado da
+                // sessão anterior neste aparelho.
+                ProfileStore(this@LoginActivity).clear()
 
                 // Redireciona conforme status de verificação
                 if (session.isEmailVerified()) {

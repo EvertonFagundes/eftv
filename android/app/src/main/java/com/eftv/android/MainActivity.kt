@@ -37,6 +37,7 @@ import com.eftv.android.data.LogUtils
 import com.eftv.android.data.NetworkInfo
 import com.eftv.android.data.PlaylistRepository
 import com.eftv.android.data.PlaylistSource
+import com.eftv.android.data.ProfileStore
 import com.eftv.android.data.SessionStore
 import com.eftv.android.data.api.EftvApi
 import com.eftv.android.data.normalizedForSearch
@@ -64,6 +65,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val session by lazy { SessionStore(this) }
+    private val profileStore by lazy { ProfileStore(this) }
     private val device by lazy { DeviceIdentity(this) }
     private val api by lazy {
         EftvApi(deviceId = device.id, deviceName = device.name)
@@ -82,6 +84,18 @@ class MainActivity : AppCompatActivity() {
     private var selectedMode = ChannelMode.ALL
     private var selectedGroup: String? = null
     private var catalogMetadata: CatalogStore.Metadata? = null
+
+    /** Perfil aplicado no banco local; troca detectada no onResume. */
+    private var activeProfileId: String? = null
+    private var profilePickerShown = false
+
+    private val profilePicker = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            applySelectedProfile(forceRefresh = true)
+        }
+    }
 
     /** Tela de categorias: devolve a escolha (grupo/modo) para a lista. */
     private val categoryPicker = registerForActivityResult(
@@ -153,6 +167,12 @@ class MainActivity : AppCompatActivity() {
         setupLists()
         setupSearch()
         setupRefresh()
+
+        // O perfil escolhido define o escopo de favoritos/histórico/progresso.
+        // Com mais de um perfil, a tela "Quem está assistindo?" aparece na
+        // abertura (como na Netflix); a escolha fica salva por aparelho.
+        applySelectedProfile()
+        if (savedInstanceState == null) maybeOpenProfilePicker()
 
         // O servidor embutido (proxy de streams com DNS over HTTPS) sobe junto
         // com o app. Assim que ele responder, o player passa a abrir os canais
@@ -270,6 +290,14 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         TvScreen.apply(this)
 
+        // Voltou da tela de perfis/configurações: aplica a troca e recarrega
+        // favoritos/progresso sem reiniciar o app.
+        if (!localMode && session.hasSession() &&
+            profileStore.selectedId() != activeProfileId
+        ) {
+            applySelectedProfile(forceRefresh = true)
+        }
+
         // O aviso da abertura ja foi feito no onCreate. Ao voltar de um
         // periodo longo em segundo plano, consulta de novo: pode ter saido
         // versao nova enquanto o app estava parado.
@@ -334,6 +362,78 @@ class MainActivity : AppCompatActivity() {
         lastStoppedAt = System.currentTimeMillis()
     }
 
+    // ------------------------------------------------------------------
+    // Perfis
+    // ------------------------------------------------------------------
+
+    /**
+     * Aplica o perfil salvo no banco local. Sem seleção ainda, usa o primeiro
+     * perfil em cache (o primeiro cadastrado é o perfil principal da conta).
+     */
+    private fun applySelectedProfile(forceRefresh: Boolean = false): Boolean {
+        if (localMode || !session.hasSession()) return false
+        val selected = profileStore.selected()
+            ?: profileStore.cachedProfiles().firstOrNull()?.also {
+                profileStore.select(it.id)
+            }
+            ?: run {
+                activeProfileId = null
+                CatalogStore.get(this).setActiveProfile("")
+                return false
+            }
+
+        val changed = selected.id != activeProfileId
+        activeProfileId = selected.id
+        val catalog = CatalogStore.get(this)
+        catalog.setActiveProfile(selected.id)
+        catalog.adoptLegacyPersonalData(selected.id)
+        if (changed && forceRefresh) refreshAfterProfileChange()
+        return true
+    }
+
+    private fun refreshAfterProfileChange() {
+        if (!::repository.isInitialized || !hasCatalog) return
+        lifecycleScope.launch {
+            applyFavorites()
+            when (selectedMode) {
+                ChannelMode.FAVORITES, ChannelMode.RECENTS -> filterChannels(debounce = 0)
+                ChannelMode.ALL -> refreshProgress()
+            }
+            refreshContinueWatching()
+        }
+    }
+
+    /** Abre a grade de perfis; o resultado é tratado no launcher. */
+    private fun openProfilePicker() {
+        if (localMode) return
+        profilePickerShown = true
+        profilePicker.launch(Intent(this, ProfilesActivity::class.java))
+    }
+
+    /**
+     * Na primeira abertura, mostra "Quem está assistindo?" quando a conta tem
+     * mais de um perfil. Se o cache estiver vazio, busca a lista no servidor
+     * sem bloquear o catálogo.
+     */
+    private fun maybeOpenProfilePicker() {
+        if (localMode || !session.hasSession() || profilePickerShown) return
+        val cached = profileStore.cachedProfiles()
+        if (cached.size > 1) {
+            openProfilePicker()
+            return
+        }
+
+        // Mesmo com um perfil em cache, consulta o servidor: outro aparelho
+        // pode ter criado um segundo perfil desde a ultima abertura.
+        lifecycleScope.launch {
+            val token = validToken() ?: return@launch
+            val result = runCatching { api.profiles(token) }.getOrNull() ?: return@launch
+            profileStore.saveProfiles(result.profiles, result.maxProfiles)
+            applySelectedProfile(forceRefresh = true)
+            if (result.profiles.size > 1 && !isFinishing) openProfilePicker()
+        }
+    }
+
     /** Atualiza o progresso das capas de filmes/series ja carregadas. */
     private fun refreshProgress() {
         refreshContinueWatching()
@@ -355,6 +455,7 @@ class MainActivity : AppCompatActivity() {
         binding.toolbar.menu.findItem(R.id.action_authorize_tv)?.isVisible = !localMode
         binding.toolbar.menu.findItem(R.id.action_install_tv)?.isVisible = !localMode
         binding.toolbar.menu.findItem(R.id.action_logout)?.isVisible = !localMode
+        binding.toolbar.menu.findItem(R.id.action_profiles)?.isVisible = !localMode
 
         binding.toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
@@ -380,6 +481,11 @@ class MainActivity : AppCompatActivity() {
 
                 R.id.action_settings -> {
                     startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+                    true
+                }
+
+                R.id.action_profiles -> {
+                    openProfilePicker()
                     true
                 }
 
@@ -1025,6 +1131,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun logout() {
         session.clear()
+        profileStore.clear()
+        CatalogStore.get(this).setActiveProfile("")
         goToLogin()
     }
 

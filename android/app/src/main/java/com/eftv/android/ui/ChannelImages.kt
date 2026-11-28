@@ -56,13 +56,14 @@ fun ImageView.loadChannelArt(channel: Channel, fallbackRes: Int) {
     // O RecyclerView reaproveita as views: sem trocar a chave, uma busca de
     // capa ainda em andamento podia terminar e pintar o item errado.
     setTag(R.id.series_cover_key, null)
-    // A capa fica no fundo da ImageView. O Coil troca apenas o src; se o
-    // download falhar, limpar o src ou carregar uma imagem transparente, a
-    // capa continua aparecendo atras. Antes o card ficava vazio nesses casos.
-    background = CoverPlaceholder.drawable(context, channel.name, channel.kind, fallbackRes)
+    // Limpa a arte do item anterior. O placeholder com iniciais só entra se
+    // nao houver logo ou se o download falhar: assim ele nunca fica por baixo
+    // de uma logo real com transparencia.
+    background = null
     setImageDrawable(null)
 
     if (logo.isBlank()) {
+        background = CoverPlaceholder.drawable(context, channel.name, channel.kind, fallbackRes)
         return
     }
 
@@ -164,8 +165,9 @@ private fun ImageView.loadArtwork(
         ?.takeIf { it.isNotBlank() }
         ?: PlaylistConfig.USER_AGENT
 
-    // Reforca o fundo ao trocar para a segunda URL (proxy/direta).
-    background = CoverPlaceholder.drawable(context, channel.name, channel.kind, fallbackRes)
+    // Troca de URL (proxy/direta): nao deixa a arte anterior nem o placeholder
+    // aparecendo atras da proxima imagem.
+    background = null
     setImageDrawable(null)
 
     // Coil 2.6: `ImageView.load(data) { ... }` cria o request com target na
@@ -177,6 +179,10 @@ private fun ImageView.loadArtwork(
             ?.takeIf { it.isNotBlank() }
             ?.let { addHeader("Referer", it) }
         listener(
+            // A arte real carregou: remove o fundo gerado com as iniciais.
+            // Sem isso, logos com transparência deixavam as letras aparecendo
+            // por baixo da imagem do canal.
+            onSuccess = { _, _ -> background = null },
             onError = { _, _ ->
                 if (!fallbackData.isNullOrBlank() && fallbackData != data) {
                     loadArtwork(fallbackData, null, channel, fallbackRes, onFinalError)

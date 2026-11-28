@@ -2,16 +2,21 @@ package com.eftv.android
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Color
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.ArrayAdapter
+import android.widget.Spinner
 import android.widget.Toast
+import android.widget.AdapterView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -25,6 +30,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -43,8 +49,10 @@ import com.eftv.android.data.NetworkInfo
 import com.eftv.android.data.AppScope
 import com.eftv.android.data.PlaybackSupport
 import com.eftv.android.data.SessionStore
+import com.eftv.android.data.SubtitleStyle
 import com.eftv.android.data.api.EftvApi
 import com.eftv.android.databinding.ActivityPlayerBinding
+import com.eftv.android.databinding.DialogSubtitleStyleBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.slider.Slider
 import kotlinx.coroutines.Dispatchers
@@ -185,6 +193,7 @@ class PlayerActivity : AppCompatActivity() {
                 R.string.player_no_audio_options,
             )
         }
+        binding.btnSubtitle.setOnClickListener { showSubtitleDialog() }
         binding.btnQuality.setOnClickListener {
             showTrackSelectionDialog(
                 C.TRACK_TYPE_VIDEO,
@@ -512,6 +521,8 @@ class PlayerActivity : AppCompatActivity() {
         })
 
         binding.playerView.player = exoPlayer
+        // Aplica tamanho/cor/fundo/contorno escolhidos para as legendas.
+        SubtitleStyle.load(this).applyTo(binding.playerView)
         val mediaItem = MediaItem.Builder()
             .setUri(mediaUrl)
             .setMediaMetadata(metadata)
@@ -612,6 +623,188 @@ class PlayerActivity : AppCompatActivity() {
             .build()
             .show()
     }
+
+    /**
+     * Seletor de legendas: lista as faixas de texto do stream, permite
+     * desligar e abre o ajuste de aparência. Diferente do áudio/vídeo, a
+     * legenda precisa de uma opção explícita "Desligadas" e do estilo.
+     */
+    private fun showSubtitleDialog() {
+        val current = player ?: return
+        val choices = ArrayList<SubtitleChoice>()
+
+        current.currentTracks.groups.forEach { group ->
+            if (group.type != C.TRACK_TYPE_TEXT || !group.isSupported) return@forEach
+            for (index in 0 until group.length) {
+                val format = group.getTrackFormat(index)
+                val label = format.label?.takeIf { it.isNotBlank() }
+                    ?: format.language?.takeIf { it.isNotBlank() }
+                    ?: getString(R.string.player_subtitle_track, choices.size + 1)
+                choices.add(SubtitleChoice(group, index, label))
+            }
+        }
+
+        val labels = ArrayList<String>(choices.size + 1)
+        labels.add(getString(R.string.player_subtitle_off))
+        choices.forEach { labels.add(it.label) }
+        val selected = choices.indexOfFirst { it.group.isTrackSelected(it.index) }
+        val checked = if (selected >= 0) selected + 1 else 0
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.player_subtitles)
+            .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
+                if (which == 0) {
+                    disableSubtitles()
+                } else {
+                    applySubtitle(choices[which - 1])
+                }
+                dialog.dismiss()
+            }
+            .setNeutralButton(R.string.player_subtitle_style) { _, _ ->
+                showSubtitleStyleDialog()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Liga só a faixa de legenda escolhida. */
+    private fun applySubtitle(choice: SubtitleChoice) {
+        val current = player ?: return
+        if (!current.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) return
+        val parameters = current.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        parameters.addOverride(
+            TrackSelectionOverride(choice.group.mediaTrackGroup, choice.index),
+        )
+        current.trackSelectionParameters = parameters.build()
+    }
+
+    /** Desliga todas as legendas do stream. */
+    private fun disableSubtitles() {
+        val current = player ?: return
+        if (!current.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) return
+        val parameters = current.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        current.trackSelectionParameters = parameters.build()
+    }
+
+    /**
+     * Ajuste de aparência da legenda com prévia ao vivo. As escolhas ficam
+     * salvas no aparelho e são reaplicadas em todos os streams.
+     */
+    private fun showSubtitleStyleDialog() {
+        val dialogBinding = DialogSubtitleStyleBinding.inflate(layoutInflater)
+        val atual = SubtitleStyle.load(this)
+        val cores = resources.getStringArray(R.array.subtitle_color_values)
+        val fundos = resources.getStringArray(R.array.subtitle_background_values)
+        val bordas = resources.getStringArray(R.array.subtitle_edge_values)
+
+        fun configurarSpinner(
+            spinner: Spinner,
+            entradas: Int,
+            valores: Array<String>,
+            selecionado: String,
+        ) {
+            val adapter = ArrayAdapter.createFromResource(
+                this,
+                entradas,
+                android.R.layout.simple_spinner_item,
+            )
+            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            spinner.adapter = adapter
+            spinner.setSelection(valores.indexOf(selecionado).coerceAtLeast(0))
+        }
+
+        configurarSpinner(
+            dialogBinding.subtitleStyleColor,
+            R.array.subtitle_color_entries,
+            cores,
+            atual.colorKey,
+        )
+        configurarSpinner(
+            dialogBinding.subtitleStyleBackground,
+            R.array.subtitle_background_entries,
+            fundos,
+            atual.backgroundKey,
+        )
+        configurarSpinner(
+            dialogBinding.subtitleStyleEdge,
+            R.array.subtitle_edge_entries,
+            bordas,
+            atual.edgeKey,
+        )
+        dialogBinding.subtitleStyleSize.value =
+            atual.sizeSp.coerceIn(SubtitleStyle.MIN_SIZE_SP, SubtitleStyle.MAX_SIZE_SP).toFloat()
+
+        fun estiloDoFormulario(): SubtitleStyle = SubtitleStyle(
+            sizeSp = dialogBinding.subtitleStyleSize.value.toInt(),
+            colorKey = cores.getOrElse(
+                dialogBinding.subtitleStyleColor.selectedItemPosition,
+            ) { "white" },
+            backgroundKey = fundos.getOrElse(
+                dialogBinding.subtitleStyleBackground.selectedItemPosition,
+            ) { "translucent" },
+            edgeKey = bordas.getOrElse(
+                dialogBinding.subtitleStyleEdge.selectedItemPosition,
+            ) { "outline" },
+        )
+
+        fun atualizarPreview() {
+            val estilo = estiloDoFormulario()
+            dialogBinding.subtitleStylePreview.apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, estilo.sizeSp.toFloat())
+                setTextColor(estilo.textColor)
+                setBackgroundColor(estilo.backgroundColor)
+                when (estilo.edgeKey) {
+                    "none" -> setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
+                    "shadow" -> setShadowLayer(4f, 0f, 2f, Color.BLACK)
+                    else -> setShadowLayer(2f, 0f, 0f, Color.BLACK)
+                }
+            }
+        }
+
+        dialogBinding.subtitleStyleSize.addOnChangeListener { _, _, _ ->
+            atualizarPreview()
+        }
+        val listener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long,
+            ) = atualizarPreview()
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        dialogBinding.subtitleStyleColor.onItemSelectedListener = listener
+        dialogBinding.subtitleStyleBackground.onItemSelectedListener = listener
+        dialogBinding.subtitleStyleEdge.onItemSelectedListener = listener
+        atualizarPreview()
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.player_subtitle_style)
+            .setView(dialogBinding.root)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.profiles_save) { _, _ ->
+                val estilo = estiloDoFormulario()
+                estilo.save(this)
+                estilo.applyTo(binding.playerView)
+                Toast.makeText(
+                    this,
+                    R.string.player_subtitle_style_saved,
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+            .show()
+    }
+
+    private data class SubtitleChoice(
+        val group: Tracks.Group,
+        val index: Int,
+        val label: String,
+    )
 
     /**
      * Inicia as atualizacoes periodicas da interface do player:

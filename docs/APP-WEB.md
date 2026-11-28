@@ -149,6 +149,22 @@ independente em [`web/`](../web/), com paridade com o app Android:
   toques) para liberá-lo apenas naquela visita; sem conteúdo adulto na playlist
   e com a opção desligada, o gesto apenas avisa que não há canais adultos. Ao
   sair dos Ajustes o grupo volta a ficar oculto;
+- **Perfis por conta (1.4.0)**: até **5 perfis**, com nome, avatar predefinido
+  ou foto própria (redimensionada no navegador e guardada como data URI). O
+  seletor “Quem está assistindo?” aparece na abertura quando a conta tem mais
+  de um perfil; a escolha é por aparelho. Favoritos, recentes e progresso usam
+  chaves `favorites:<id>`, `recents:<id>` e `progress:<id>` no `localStorage`;
+  os dados antigos são adotados pelo primeiro perfil selecionado. O editor fica
+  no menu e em Ajustes → **Perfis**;
+- **Legendas e estilo (1.4.0)**: o menu de legenda ganhou **Desligadas** e a
+  opção **Estilo da legenda** (tamanho, cor, fundo e contorno), persistida em
+  `settings.legenda` e aplicada ao `<video>` via `::cue`. Em HLS a troca de
+  áudio/legenda usa `hls.audioTrack`/`hls.subtitleTrack`, sem deixar a lista
+  nativa vazia sobrescrever as faixas do manifesto;
+- **Logos dos canais ao vivo (1.4.0)**: o card e o pôster de detalhes recebem
+  `has-logo` quando a imagem real carrega, escondendo as iniciais; se a imagem
+  falhar, a classe é removida e o placeholder volta. A logo nunca fica sobre o
+  texto de fallback;
 - **Provisionamento automático da playlist**: o app usa `PLAYLIST_URL` embutida
   (somente build privado) ou `GET /player/playlist` (mesma rota do Android) e
   baixa a URL licenciada direto no navegador; se o CORS bloquear, usa
@@ -171,7 +187,7 @@ release, `PlaylistConfig.PLAYLIST_URL` fica vazio e o app busca
 `local.properties`. O PWA segue o mesmo modelo: sem `PLAYLIST_URL` no build
 público, depende do backend, de um build privado ou do modo self-hosted. O
 catálogo fica no IndexedDB local (cache versão 3) e é apagado no logout. Versão
-atual do código: **1.3.1**, service worker **`eftv-web-v11`**. Hoje o Render recebe uma
+atual do código: **1.4.0**, service worker **`eftv-web-v12`**. Hoje o Render recebe uma
 página do nginx do provedor; para o live funcionar sem build privado, é preciso
 popular o cache da playlist no backend
 (`backend/scripts/upload_playlist_cache.py`).

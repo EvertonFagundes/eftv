@@ -26,6 +26,67 @@ class CatalogStore private constructor(context: Context) {
     @Volatile
     private var seriesIndexReady = false
 
+    /**
+     * Perfil ativo neste aparelho. Favoritos, histórico e progresso são
+     * consultados sempre com este id; a troca de perfil no MainActivity
+     * muda o escopo sem reabrir o banco.
+     */
+    @Volatile
+    var activeProfileId: String = ""
+        private set
+
+    fun setActiveProfile(profileId: String) {
+        activeProfileId = profileId
+    }
+
+    /**
+     * Move os dados pessoais gravados antes dos perfis (profile_id = '') para
+     * o primeiro perfil escolhido. Roda uma única vez por instalação.
+     */
+    fun adoptLegacyPersonalData(profileId: String) {
+        if (profileId.isBlank()) return
+        val already = db.rawQuery(
+            "SELECT value FROM meta WHERE key = 'profiles_legacy_adopted' LIMIT 1",
+            null,
+        ).use { cursor -> cursor.moveToFirst() && cursor.getString(0) == "1" }
+        if (already) return
+
+        db.beginTransaction()
+        try {
+            db.execSQL(
+                "INSERT OR IGNORE INTO favorites(profile_id, url, added_at) " +
+                    "SELECT ?, url, added_at FROM favorites WHERE profile_id = ''",
+                arrayOf(profileId),
+            )
+            db.execSQL("DELETE FROM favorites WHERE profile_id = ''")
+            db.execSQL(
+                "INSERT OR IGNORE INTO recent(profile_id, url, opened_at) " +
+                    "SELECT ?, url, opened_at FROM recent WHERE profile_id = ''",
+                arrayOf(profileId),
+            )
+            db.execSQL("DELETE FROM recent WHERE profile_id = ''")
+            db.execSQL(
+                "INSERT OR IGNORE INTO progress(profile_id, url, position_ms, duration_ms, updated_at) " +
+                    "SELECT ?, url, position_ms, duration_ms, updated_at " +
+                    "FROM progress WHERE profile_id = ''",
+                arrayOf(profileId),
+            )
+            db.execSQL("DELETE FROM progress WHERE profile_id = ''")
+            db.execSQL(
+                "INSERT OR IGNORE INTO favorite_series(profile_id, series_key, added_at) " +
+                    "SELECT ?, series_key, added_at FROM favorite_series WHERE profile_id = ''",
+                arrayOf(profileId),
+            )
+            db.execSQL("DELETE FROM favorite_series WHERE profile_id = ''")
+            db.execSQL(
+                "INSERT OR REPLACE INTO meta(key, value) VALUES('profiles_legacy_adopted', '1')",
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     @Volatile
     private var importRecovered = false
 
@@ -192,13 +253,18 @@ class CatalogStore private constructor(context: Context) {
                 group, query, excludeAdults = excludeAdults, kind = ChannelKind.SERIES,
             )
             val conditions = ArrayList<String>(2)
+            val queryArgs = ArrayList<String>(args)
             if (where.isNotEmpty()) conditions.add(where.removePrefix("WHERE "))
-            if (mode == ChannelMode.FAVORITES) conditions.add(seriesFavoritesCondition())
+            if (mode == ChannelMode.FAVORITES) {
+                conditions.add(seriesFavoritesCondition())
+                queryArgs.addAll(seriesFavoritesArgs())
+            }
             conditions.add("c.sortkey < ?")
+            queryArgs.add(prefix)
             val condition = "WHERE " + conditions.joinToString(" AND ")
             val totalBefore = db.rawQuery(
                 "SELECT COUNT(*) FROM series_cards c $condition",
-                (args + prefix).toTypedArray(),
+                queryArgs.toTypedArray(),
             ).use { cursor ->
                 if (cursor.moveToFirst()) cursor.getInt(0) else 0
             }
@@ -213,9 +279,13 @@ class CatalogStore private constructor(context: Context) {
         } else {
             "$where AND c.name_key < ?"
         }
-        val sql = "SELECT COUNT(*) FROM ${fromClause(mode)} $condition"
+        val queryArgs = ArrayList<String>()
+        val from = fromClause(mode, queryArgs)
+        queryArgs.addAll(args)
+        queryArgs.add(prefix)
+        val sql = "SELECT COUNT(*) FROM $from $condition"
 
-        val totalBefore = db.rawQuery(sql, (args + prefix).toTypedArray()).use { cursor ->
+        val totalBefore = db.rawQuery(sql, queryArgs.toTypedArray()).use { cursor ->
             if (cursor.moveToFirst()) cursor.getInt(0) else 0
         }
         val totalAll = countInternal(group, query, mode, kind, excludeAdults)
@@ -269,10 +339,15 @@ class CatalogStore private constructor(context: Context) {
      * favoritado (que representa a serie) ou um item solto sem episodios.
      */
     private fun seriesFavoritesCondition(): String =
-        "(c.series_key IN (SELECT series_key FROM favorite_series) OR " +
+        "(c.series_key IN (SELECT series_key FROM favorite_series WHERE profile_id = ?) OR " +
             "c.series_key IN (SELECT ch.series_key FROM channels ch " +
-            "WHERE ch.series_key <> '' AND ch.url IN (SELECT url FROM favorites)) OR " +
-            "(c.series_key = '' AND c.url IN (SELECT url FROM favorites)))"
+            "WHERE ch.series_key <> '' AND ch.url IN " +
+            "(SELECT url FROM favorites WHERE profile_id = ?)) OR " +
+            "(c.series_key = '' AND c.url IN " +
+            "(SELECT url FROM favorites WHERE profile_id = ?)))"
+
+    private fun seriesFavoritesArgs(): List<String> =
+        listOf(activeProfileId, activeProfileId, activeProfileId)
 
     private fun countInternal(
         group: String?,
@@ -294,18 +369,23 @@ class CatalogStore private constructor(context: Context) {
             } else {
                 where
             }
+            val queryArgs = ArrayList<String>(args)
+            if (mode == ChannelMode.FAVORITES) queryArgs.addAll(seriesFavoritesArgs())
             db.rawQuery(
                 "SELECT COUNT(*) FROM series_cards c $favorites",
-                args.toTypedArray(),
+                queryArgs.toTypedArray(),
             ).use { cursor ->
                 return if (cursor.moveToFirst()) cursor.getInt(0) else 0
             }
         }
 
         val (where, args) = buildFilter(group, query, excludeAdults = excludeAdults, kind = kind)
+        val queryArgs = ArrayList<String>()
+        val from = fromClause(mode, queryArgs)
+        queryArgs.addAll(args)
         db.rawQuery(
-            "SELECT COUNT(*) FROM ${fromClause(mode)} $where",
-            args.toTypedArray(),
+            "SELECT COUNT(*) FROM $from $where",
+            queryArgs.toTypedArray(),
         ).use { cursor ->
             return if (cursor.moveToFirst()) cursor.getInt(0) else 0
         }
@@ -325,15 +405,21 @@ class CatalogStore private constructor(context: Context) {
         }
 
         val (where, filterArgs) = buildFilter(group, query, excludeAdults = excludeAdults, kind = kind)
-        val args = (filterArgs + limit.toString() + offset.toString()).toTypedArray()
+        val queryArgs = ArrayList<String>()
+        val from = fromClause(mode, queryArgs)
+        queryArgs.add(activeProfileId)
+        queryArgs.addAll(filterArgs)
+        queryArgs.add(limit.toString())
+        queryArgs.add(offset.toString())
+        val args = queryArgs.toTypedArray()
         val sql = """
             SELECT c.tvg_id, c.name, c.group_title, c.logo, c.url, c.user_agent, c.referer,
                    c.kind, COALESCE(p.position_ms, 0), COALESCE(p.duration_ms, 0),
                    c.series_key, c.series_title, c.season, c.episode,
                    c.descricao, c.ano, c.elenco, c.genero, c.nota, c.diretor,
                    c.duracao_minutos
-            FROM ${fromClause(mode)}
-            LEFT JOIN progress p ON p.url = c.url
+            FROM $from
+            LEFT JOIN progress p ON p.url = c.url AND p.profile_id = ?
             $where
             ORDER BY ${orderClause(mode)}
             LIMIT ? OFFSET ?
@@ -369,7 +455,11 @@ class CatalogStore private constructor(context: Context) {
             favorites.isEmpty() -> where
             else -> "$where AND $favorites"
         }
-        val args = (filterArgs + limit.toString() + offset.toString()).toTypedArray()
+        val queryArgs = ArrayList<String>(filterArgs)
+        if (mode == ChannelMode.FAVORITES) queryArgs.addAll(seriesFavoritesArgs())
+        queryArgs.add(limit.toString())
+        queryArgs.add(offset.toString())
+        val args = queryArgs.toTypedArray()
         val sql = """
             SELECT c.series_key, c.series_title, c.name, c.group_title, c.logo, c.url,
                    c.user_agent, c.referer, c.tvg_id, c.episodes, c.seasons
@@ -475,13 +565,13 @@ class CatalogStore private constructor(context: Context) {
                    c.descricao, c.ano, c.elenco, c.genero, c.nota, c.diretor,
                    c.duracao_minutos
             FROM channels c
-            LEFT JOIN progress p ON p.url = c.url
+            LEFT JOIN progress p ON p.url = c.url AND p.profile_id = ?
             WHERE c.kind = 'SERIES' AND c.series_key = ?
             ORDER BY c.season, c.episode, c.id
         """.trimIndent()
 
         val result = ArrayList<Channel>()
-        db.rawQuery(sql, arrayOf(seriesKey)).use { cursor ->
+        db.rawQuery(sql, arrayOf(activeProfileId, seriesKey)).use { cursor ->
             while (cursor.moveToNext()) result.add(readEpisodeRow(cursor))
         }
         return result
@@ -500,14 +590,14 @@ class CatalogStore private constructor(context: Context) {
                    c.descricao, c.ano, c.elenco, c.genero, c.nota, c.diretor,
                    c.duracao_minutos
             FROM channels c
-            LEFT JOIN progress p ON p.url = c.url
+            LEFT JOIN progress p ON p.url = c.url AND p.profile_id = ?
             WHERE c.kind = 'SERIES' AND c.series_key = ?
             ORDER BY (c.descricao = '') ASC, (c.elenco = '') ASC,
                      c.season, c.episode, c.id
             LIMIT 1
         """.trimIndent()
 
-        db.rawQuery(sql, arrayOf(seriesKey)).use { cursor ->
+        db.rawQuery(sql, arrayOf(activeProfileId, seriesKey)).use { cursor ->
             return if (cursor.moveToNext()) readEpisodeRow(cursor) else null
         }
     }
@@ -542,14 +632,20 @@ class CatalogStore private constructor(context: Context) {
 
     fun favoriteUrls(): Set<String> {
         val result = HashSet<String>()
-        db.rawQuery("SELECT url FROM favorites", null).use { cursor ->
+        db.rawQuery(
+            "SELECT url FROM favorites WHERE profile_id = ?",
+            arrayOf(activeProfileId),
+        ).use { cursor ->
             while (cursor.moveToNext()) result.add(cursor.getString(0))
         }
         return result
     }
 
     fun isFavorite(url: String): Boolean {
-        db.rawQuery("SELECT 1 FROM favorites WHERE url = ? LIMIT 1", arrayOf(url)).use {
+        db.rawQuery(
+            "SELECT 1 FROM favorites WHERE profile_id = ? AND url = ? LIMIT 1",
+            arrayOf(activeProfileId, url),
+        ).use {
             return it.moveToFirst()
         }
     }
@@ -558,11 +654,14 @@ class CatalogStore private constructor(context: Context) {
     fun setFavorite(url: String, favorite: Boolean): Boolean {
         if (favorite) {
             db.execSQL(
-                "INSERT OR REPLACE INTO favorites(url, added_at) VALUES(?, ?)",
-                arrayOf(url, System.currentTimeMillis()),
+                "INSERT OR REPLACE INTO favorites(profile_id, url, added_at) VALUES(?, ?, ?)",
+                arrayOf(activeProfileId, url, System.currentTimeMillis()),
             )
         } else {
-            db.execSQL("DELETE FROM favorites WHERE url = ?", arrayOf(url))
+            db.execSQL(
+                "DELETE FROM favorites WHERE profile_id = ? AND url = ?",
+                arrayOf(activeProfileId, url),
+            )
         }
         return favorite
     }
@@ -570,7 +669,10 @@ class CatalogStore private constructor(context: Context) {
     /** Series favoritadas (a lista agrupada usa esta tabela, nao a URL do episodio). */
     fun favoriteSeriesKeys(): Set<String> {
         val result = HashSet<String>()
-        db.rawQuery("SELECT series_key FROM favorite_series", null).use { cursor ->
+        db.rawQuery(
+            "SELECT series_key FROM favorite_series WHERE profile_id = ?",
+            arrayOf(activeProfileId),
+        ).use { cursor ->
             while (cursor.moveToNext()) result.add(cursor.getString(0))
         }
         return result
@@ -579,8 +681,8 @@ class CatalogStore private constructor(context: Context) {
     fun isSeriesFavorite(seriesKey: String): Boolean {
         if (seriesKey.isBlank()) return false
         db.rawQuery(
-            "SELECT 1 FROM favorite_series WHERE series_key = ? LIMIT 1",
-            arrayOf(seriesKey),
+            "SELECT 1 FROM favorite_series WHERE profile_id = ? AND series_key = ? LIMIT 1",
+            arrayOf(activeProfileId, seriesKey),
         ).use {
             return it.moveToFirst()
         }
@@ -591,11 +693,15 @@ class CatalogStore private constructor(context: Context) {
         if (seriesKey.isBlank()) return false
         if (favorite) {
             db.execSQL(
-                "INSERT OR REPLACE INTO favorite_series(series_key, added_at) VALUES(?, ?)",
-                arrayOf(seriesKey, System.currentTimeMillis()),
+                "INSERT OR REPLACE INTO favorite_series(profile_id, series_key, added_at) " +
+                    "VALUES(?, ?, ?)",
+                arrayOf(activeProfileId, seriesKey, System.currentTimeMillis()),
             )
         } else {
-            db.execSQL("DELETE FROM favorite_series WHERE series_key = ?", arrayOf(seriesKey))
+            db.execSQL(
+                "DELETE FROM favorite_series WHERE profile_id = ? AND series_key = ?",
+                arrayOf(activeProfileId, seriesKey),
+            )
         }
         return favorite
     }
@@ -603,15 +709,17 @@ class CatalogStore private constructor(context: Context) {
     /** Marca o canal como aberto agora e mantem o historico curto. */
     fun markRecent(url: String) {
         db.execSQL(
-            "INSERT OR REPLACE INTO recent(url, opened_at) VALUES(?, ?)",
-            arrayOf(url, System.currentTimeMillis()),
+            "INSERT OR REPLACE INTO recent(profile_id, url, opened_at) VALUES(?, ?, ?)",
+            arrayOf(activeProfileId, url, System.currentTimeMillis()),
         )
         db.execSQL(
             """
-            DELETE FROM recent WHERE url NOT IN (
-                SELECT url FROM recent ORDER BY opened_at DESC LIMIT $MAX_RECENTS
+            DELETE FROM recent WHERE profile_id = ? AND url NOT IN (
+                SELECT url FROM recent WHERE profile_id = ?
+                ORDER BY opened_at DESC LIMIT $MAX_RECENTS
             )
-            """.trimIndent()
+            """.trimIndent(),
+            arrayOf(activeProfileId, activeProfileId),
         )
     }
 
@@ -619,21 +727,32 @@ class CatalogStore private constructor(context: Context) {
     fun saveProgress(url: String, positionMs: Long, durationMs: Long) {
         if (url.isBlank() || durationMs <= 0) return
         db.execSQL(
-            "INSERT OR REPLACE INTO progress(url, position_ms, duration_ms, updated_at) VALUES(?, ?, ?, ?)",
-            arrayOf(url, positionMs.coerceAtLeast(0), durationMs, System.currentTimeMillis()),
+            "INSERT OR REPLACE INTO progress(profile_id, url, position_ms, duration_ms, updated_at) " +
+                "VALUES(?, ?, ?, ?, ?)",
+            arrayOf(
+                activeProfileId,
+                url,
+                positionMs.coerceAtLeast(0),
+                durationMs,
+                System.currentTimeMillis(),
+            ),
         )
     }
 
     /** Remove o progresso (conteudo concluido ou removido da lista). */
     fun clearProgress(url: String) {
-        db.execSQL("DELETE FROM progress WHERE url = ?", arrayOf(url))
+        db.execSQL(
+            "DELETE FROM progress WHERE profile_id = ? AND url = ?",
+            arrayOf(activeProfileId, url),
+        )
     }
 
     /** Progresso salvo de um item, se existir. */
     fun progress(url: String): WatchProgress? {
         db.rawQuery(
-            "SELECT position_ms, duration_ms FROM progress WHERE url = ? LIMIT 1",
-            arrayOf(url),
+            "SELECT position_ms, duration_ms FROM progress " +
+                "WHERE profile_id = ? AND url = ? LIMIT 1",
+            arrayOf(activeProfileId, url),
         ).use { cursor ->
             return if (cursor.moveToFirst()) {
                 WatchProgress(cursor.getLong(0), cursor.getLong(1))
@@ -649,9 +768,11 @@ class CatalogStore private constructor(context: Context) {
         val result = HashMap<String, WatchProgress>()
         urls.distinct().chunked(400).forEach { chunk ->
             val placeholders = chunk.joinToString(",") { "?" }
+            val args = arrayOf(activeProfileId) + chunk.toTypedArray()
             db.rawQuery(
-                "SELECT url, position_ms, duration_ms FROM progress WHERE url IN ($placeholders)",
-                chunk.toTypedArray(),
+                "SELECT url, position_ms, duration_ms FROM progress " +
+                    "WHERE profile_id = ? AND url IN ($placeholders)",
+                args,
             ).use { cursor ->
                 while (cursor.moveToNext()) {
                     result[cursor.getString(0)] =
@@ -679,7 +800,8 @@ class CatalogStore private constructor(context: Context) {
                    c.duracao_minutos
             FROM progress p
             JOIN channels c ON c.url = p.url
-            WHERE c.kind <> 'LIVE'
+            WHERE p.profile_id = ?
+              AND c.kind <> 'LIVE'
               AND p.duration_ms > 0
               AND p.position_ms >= 60000
               AND p.position_ms <= p.duration_ms - 30000
@@ -688,7 +810,7 @@ class CatalogStore private constructor(context: Context) {
         """.trimIndent()
 
         val result = ArrayList<Channel>(limit)
-        db.rawQuery(sql, arrayOf(limit.toString())).use { cursor ->
+        db.rawQuery(sql, arrayOf(activeProfileId, limit.toString())).use { cursor ->
             while (cursor.moveToNext()) result.add(readEpisodeRow(cursor))
         }
         return result
@@ -984,10 +1106,18 @@ class CatalogStore private constructor(context: Context) {
         return where to args
     }
 
-    private fun fromClause(mode: ChannelMode): String = when (mode) {
+    private fun fromClause(mode: ChannelMode, args: MutableList<String>): String = when (mode) {
         ChannelMode.ALL -> "channels c"
-        ChannelMode.FAVORITES -> "channels c INNER JOIN favorites f ON f.url = c.url"
-        ChannelMode.RECENTS -> "channels c INNER JOIN recent r ON r.url = c.url"
+        ChannelMode.FAVORITES -> {
+            args.add(activeProfileId)
+            "channels c INNER JOIN favorites f " +
+                "ON f.url = c.url AND f.profile_id = ?"
+        }
+        ChannelMode.RECENTS -> {
+            args.add(activeProfileId)
+            "channels c INNER JOIN recent r " +
+                "ON r.url = c.url AND r.profile_id = ?"
+        }
     }
 
     private fun orderClause(mode: ChannelMode): String = when (mode) {
@@ -1036,6 +1166,7 @@ class CatalogStore private constructor(context: Context) {
             // v6: series_cards (uma linha por serie, para a aba Series ser
             //     paginada sem reagrupar o catalogo inteiro a cada pagina).
             // v7: metadados (sinopse, ano, elenco...) e favoritos de series.
+            // v8: dados pessoais separados por perfil (profile_id).
             // Nos casos que trocam o catalogo, ele e baixado de novo,
             // preservando favoritos, historico e progresso.
             if (oldVersion < 4) {
@@ -1068,7 +1199,62 @@ class CatalogStore private constructor(context: Context) {
                 )
                 createPersonalTables(db)
             }
+            if (oldVersion in 4..7) {
+                // Quem pula direto da v6 (ou anterior) para a v8 tambem precisa
+                // recriar as tabelas pessoais com profile_id.
+                upgradePersonalTablesToProfiles(db)
+            }
         }
+
+        /**
+         * v7 -> v8: as tabelas pessoais ganham profile_id na chave primaria.
+         *
+         * SQLite nao altera chave primaria, entao cada tabela e renomeada,
+         * recriada e preenchida de novo. As linhas antigas ficam com
+         * profile_id = '' e sao adotadas pelo primeiro perfil escolhido.
+         */
+        private fun upgradePersonalTablesToProfiles(db: SQLiteDatabase) {
+            val tables = listOf("favorites", "recent", "progress", "favorite_series")
+            tables.forEach { table ->
+                if (tableExists(db, table)) {
+                    db.execSQL("ALTER TABLE $table RENAME TO ${table}_v7")
+                }
+            }
+            createPersonalTables(db)
+            if (tableExists(db, "favorites_v7")) {
+                db.execSQL(
+                    "INSERT OR IGNORE INTO favorites(profile_id, url, added_at) " +
+                        "SELECT '', url, added_at FROM favorites_v7",
+                )
+            }
+            if (tableExists(db, "recent_v7")) {
+                db.execSQL(
+                    "INSERT OR IGNORE INTO recent(profile_id, url, opened_at) " +
+                        "SELECT '', url, opened_at FROM recent_v7",
+                )
+            }
+            if (tableExists(db, "progress_v7")) {
+                db.execSQL(
+                    "INSERT OR IGNORE INTO progress(profile_id, url, position_ms, duration_ms, updated_at) " +
+                        "SELECT '', url, position_ms, duration_ms, updated_at FROM progress_v7",
+                )
+            }
+            if (tableExists(db, "favorite_series_v7")) {
+                db.execSQL(
+                    "INSERT OR IGNORE INTO favorite_series(profile_id, series_key, added_at) " +
+                        "SELECT '', series_key, added_at FROM favorite_series_v7",
+                )
+            }
+            tables.forEach { table ->
+                db.execSQL("DROP TABLE IF EXISTS ${table}_v7")
+            }
+        }
+
+        private fun tableExists(db: SQLiteDatabase, table: String): Boolean =
+            db.rawQuery(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1",
+                arrayOf(table),
+            ).use { it.moveToFirst() }
 
         /**
          * Preenche group_key a partir de group_title. Ha poucos grupos
@@ -1194,43 +1380,66 @@ class CatalogStore private constructor(context: Context) {
             db.execSQL(
                 """
                 CREATE TABLE IF NOT EXISTS favorites (
-                    url TEXT PRIMARY KEY,
-                    added_at INTEGER NOT NULL
+                    profile_id TEXT NOT NULL DEFAULT '',
+                    url TEXT NOT NULL,
+                    added_at INTEGER NOT NULL,
+                    PRIMARY KEY (profile_id, url)
                 )
                 """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS idx_favorites_profile_added " +
+                    "ON favorites(profile_id, added_at DESC)",
             )
             db.execSQL(
                 """
                 CREATE TABLE IF NOT EXISTS recent (
-                    url TEXT PRIMARY KEY,
-                    opened_at INTEGER NOT NULL
+                    profile_id TEXT NOT NULL DEFAULT '',
+                    url TEXT NOT NULL,
+                    opened_at INTEGER NOT NULL,
+                    PRIMARY KEY (profile_id, url)
                 )
                 """.trimIndent()
             )
-            db.execSQL("CREATE INDEX IF NOT EXISTS idx_recent_opened ON recent(opened_at DESC)")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS idx_recent_profile_opened " +
+                    "ON recent(profile_id, opened_at DESC)",
+            )
             db.execSQL(
                 """
                 CREATE TABLE IF NOT EXISTS progress (
-                    url TEXT PRIMARY KEY,
+                    profile_id TEXT NOT NULL DEFAULT '',
+                    url TEXT NOT NULL,
                     position_ms INTEGER NOT NULL,
                     duration_ms INTEGER NOT NULL,
-                    updated_at INTEGER NOT NULL
+                    updated_at INTEGER NOT NULL,
+                    PRIMARY KEY (profile_id, url)
                 )
                 """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS idx_progress_profile_updated " +
+                    "ON progress(profile_id, updated_at DESC)",
             )
             db.execSQL(
                 """
                 CREATE TABLE IF NOT EXISTS favorite_series (
-                    series_key TEXT PRIMARY KEY,
-                    added_at INTEGER NOT NULL
+                    profile_id TEXT NOT NULL DEFAULT '',
+                    series_key TEXT NOT NULL,
+                    added_at INTEGER NOT NULL,
+                    PRIMARY KEY (profile_id, series_key)
                 )
                 """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS idx_favorite_series_profile_added " +
+                    "ON favorite_series(profile_id, added_at DESC)",
             )
         }
 
         companion object {
             private const val DB_NAME = "catalog.db"
-            private const val DB_VERSION = 7
+            private const val DB_VERSION = 8
         }
     }
 

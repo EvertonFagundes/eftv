@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 27/11/2026, ~22:50 (America/Sao_Paulo).
+Última atualização: 28/11/2026, ~18:10 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -11,11 +11,11 @@ contexto. Leia junto com `TODO.md`.
 
 | Item | Valor |
 | --- | --- |
-| App Android instalado no aparelho de teste | **1.5.23 (`versionCode 48`)** — 1.5.24 (49) e 1.5.25 (50) publicadas, falta instalar |
-| Última tag/release | `v1.5.25` |
-| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.25/eftv-v1.5.25.apk |
+| App Android | **1.5.30 (`versionCode 55`)** — release `v1.5.30` em publicação pelo GitHub Actions |
+| Última tag/release | `v1.5.30` (após o workflow) |
+| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.30/eftv-v1.5.30.apk |
 | Backend | Render, `https://eftv.onrender.com` |
-| PWA web | **1.1.4** — SW `eftv-web-v7` (<https://evertonfagundes.github.io/eftv/web/app/>) |
+| PWA web | **1.4.0** — SW `eftv-web-v12` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
 Commits recentes:
@@ -329,9 +329,9 @@ horário do status é atualizado.
 Atualizar para a versão atual (o usuário faz isso manualmente no painel):
 
 ```
-APP_LATEST_VERSION_CODE=54
-APP_LATEST_VERSION_NAME=1.5.29
-APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.29/eftv-v1.5.29.apk
+APP_LATEST_VERSION_CODE=55
+APP_LATEST_VERSION_NAME=1.5.30
+APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.30/eftv-v1.5.30.apk
 ```
 
 E, para a importação em 4G:
@@ -361,13 +361,14 @@ repositório. Não commitar credenciais.
 
 1. [x] Importação em 4G validada em 27/11 (~19:57), com o backend 1.2.2:
    234.000 itens, 2.264 canais, 33.162 filmes, 9.738 séries e capas em 4G.
-2. [ ] Atualizar o Render para `APP_LATEST_VERSION_CODE=54`,
-   `APP_LATEST_VERSION_NAME=1.5.29` e a URL da release `v1.5.29`.
-3. [ ] Instalar a 1.5.29 no aparelho e testar o ciclo de atualização pelo
+2. [ ] Atualizar o Render para `APP_LATEST_VERSION_CODE=55`,
+   `APP_LATEST_VERSION_NAME=1.5.30` e a URL da release `v1.5.30`.
+3. [ ] Instalar a 1.5.30 no aparelho e testar o ciclo de atualização pelo
    próprio app (abrir o app e ver o aviso na hora; depois download → autorizar →
    instalar por cima). Login, assinatura e dispositivos devem permanecer.
-   Conferir também as categorias da aba Séries: a soma deve bater com o total
-   de séries, não com a quantidade de episódios.
+   Validar também: seletor/editor de perfis (criar, trocar, renomear, foto e
+   excluir), favoritos separados por perfil, legendas com “Desligadas” e estilo,
+   e logos dos canais ao vivo sem as iniciais aparecendo atrás.
 4. [ ] No aparelho que ficava com tela preta, validar série, filme e canal ao
    vivo em Wi-Fi e 4G. Se persistir, anotar modelo/Android e o texto de
    diagnóstico exibido (código do erro e codec).

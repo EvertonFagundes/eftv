@@ -664,13 +664,22 @@
         } catch (_) {}
       }
 
-      if (this.video && this.video.audioTracks) {
-        resultado.audio = [...this.video.audioTracks].map((t, i) => ({
+      // O HLS.js já informa as faixas no manifesto. Só usa as listas nativas
+      // quando elas realmente têm itens: em alguns navegadores a lista existe
+      // vazia e sobrescrevia as faixas do HLS, deixando o menu sem opções.
+      const audioNativo = this.video && this.video.audioTracks
+        ? [...this.video.audioTracks]
+        : [];
+      if (audioNativo.length) {
+        resultado.audio = audioNativo.map((t, i) => ({
           id: i, rotulo: t.label || t.language || "Áudio " + (i + 1), ativo: t.enabled,
         }));
       }
-      if (this.video && this.video.textTracks) {
-        resultado.legenda = [...this.video.textTracks].map((t, i) => ({
+      const legendaNativa = this.video && this.video.textTracks
+        ? [...this.video.textTracks]
+        : [];
+      if (legendaNativa.length) {
+        resultado.legenda = legendaNativa.map((t, i) => ({
           id: i, rotulo: t.label || t.language || "Legenda " + (i + 1), ativo: t.mode === "showing",
         }));
       }
@@ -692,19 +701,72 @@
     },
 
     selecionarAudio(id) {
-      if (this.hls && this.hls.audioTracks) this.hls.audioTrack = Number(id);
+      const numero = Number(id);
+      // No HLS a troca é feita pelo próprio hls.js; mexer nas faixas nativas
+      // ao mesmo tempo podia habilitar a faixa errada.
+      if (this.hls && Array.isArray(this.hls.audioTracks) && this.hls.audioTracks.length) {
+        this.hls.audioTrack = numero;
+        return;
+      }
       if (this.video && this.video.audioTracks) {
-        [...this.video.audioTracks].forEach((t, i) => { t.enabled = i === Number(id); });
+        [...this.video.audioTracks].forEach((t, i) => { t.enabled = i === numero; });
       }
     },
 
     selecionarLegenda(id) {
-      if (this.hls) this.hls.subtitleTrack = Number(id);
+      const numero = Number(id);
+      if (this.hls && Array.isArray(this.hls.subtitleTracks) && this.hls.subtitleTracks.length) {
+        this.hls.subtitleTrack = numero;
+        return;
+      }
       if (this.video && this.video.textTracks) {
         [...this.video.textTracks].forEach((t, i) => {
-          t.mode = i === Number(id) ? "showing" : "disabled";
+          t.mode = i === numero ? "showing" : "disabled";
         });
       }
+    },
+
+    // ---------- Estilo da legenda ----------
+    // O navegador desenha as legendas nativas; ::cue permite mudar tamanho,
+    // cor, fundo e contorno. A preferência fica salva pelo app (settings).
+    setSubtitleStyle(estilo = {}) {
+      const e = {
+        tamanho: 100,
+        cor: "white",
+        fundo: "translucent",
+        contorno: "outline",
+        ...(estilo || {}),
+      };
+      const cores = {
+        white: "#ffffff",
+        yellow: "#ffd166",
+        green: "#7bed9f",
+        cyan: "#70e1f5",
+      };
+      const fundos = {
+        none: "transparent",
+        black: "#000000",
+        translucent: "rgba(0, 0, 0, 0.6)",
+      };
+      const sombras = {
+        none: "none",
+        shadow: "0 2px 4px #000000",
+        outline: "0 1px 2px #000000, 0 0 4px #000000",
+      };
+      const tamanho = Math.max(70, Math.min(180, Number(e.tamanho) || 100));
+      let tag = document.getElementById("eftv-subtitle-style");
+      if (!tag) {
+        tag = document.createElement("style");
+        tag.id = "eftv-subtitle-style";
+        document.head.appendChild(tag);
+      }
+      tag.textContent =
+        "video::cue {" +
+        `font-size:${tamanho / 100}em;` +
+        `color:${cores[e.cor] || cores.white};` +
+        `background-color:${fundos[e.fundo] || fundos.translucent};` +
+        `text-shadow:${sombras[e.contorno] || sombras.outline};` +
+        "}";
     },
 
     // ---------- Overscan ----------

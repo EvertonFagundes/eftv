@@ -1,7 +1,7 @@
 # EFTV Android — documentação técnica
 
 App do assinante para celular, tablet e **Android TV / TV box** (o mesmo APK).
-Versão atual: **1.5.29** (`versionCode 54`) · `minSdk 24` · `targetSdk 34` ·
+Versão atual: **1.5.30** (`versionCode 55`) · `minSdk 24` · `targetSdk 34` ·
 Media3/ExoPlayer 1.3.1 · Kotlin.
 
 > Regra do projeto: o usuário **não** cadastra playlist no app. O catálogo vem
@@ -24,20 +24,24 @@ android/app/src/main/java/com/eftv/android/
 ├── CastSendActivity.kt     # transmitir a tela do celular para a TV (1.4.1, parado)
 ├── CastReceiveActivity.kt  # receber a tela na TV / outro aparelho (1.4.1)
 ├── SeriesActivity.kt       # temporadas/episódios + detalhes/favorito da série
-├── PlayerActivity.kt       # player, sessão de stream, áudio/qualidade
+├── PlayerActivity.kt       # player, sessão de stream, áudio/qualidade/legenda
+├── ProfilesActivity.kt     # "Quem está assistindo?": criar, editar e trocar perfil
 ├── SubscriptionActivity.kt # plano, status, assinar, cancelar
 ├── SettingsActivity.kt     # configurações (opção adulta escondida por gesto)
 ├── cast/                    # transmissão de tela (protocolo, encoder, decoder)
 ├── data/
 │   ├── api/EftvApi.kt      # cliente HTTP do backend (sem libs externas)
 │   ├── CatalogStore.kt     # SQLite do catálogo, favoritos, histórico, progresso
+│   ├── ProfileStore.kt     # cache dos perfis + perfil escolhido neste aparelho
+│   ├── ViewerProfile.kt    # modelo do perfil (nome, avatar, foto)
+│   ├── SubtitleStyle.kt    # tamanho/cor/fundo/contorno da legenda
 │   ├── TitleMetadataRepository.kt # sinopse/ano/elenco via Wikidata/Wikipédia/TVMaze
 │   ├── PlaylistRepository.kt
 │   ├── SessionStore.kt     # tokens (access/refresh) + e-mail
 │   ├── DeviceIdentity.kt   # id do aparelho (hash do ANDROID_ID)
 │   ├── FreeTv.kt           # categoria virtual "Abertos" (filtro por nome)
 │   └── LocalServer.kt / PlaylistConfig.kt
-├── ui/                     # adapters e views
+├── ui/                     # adapters e views (ProfileAdapter, AvatarStyle, ChannelImages)
 └── res/                    # layouts, strings, tema
 ```
 
@@ -148,6 +152,22 @@ de TV pedir o código. Ver `docs/TV.md`.
   de favoritos da aba atual (Canais, Filmes ou Séries). Tocar de novo volta para
   “Todos”. A estrela fica cheia enquanto a lista de favoritos está ativa; o
   botão “Categoria” continua mostrando o filtro selecionado.
+- **Perfis por conta (1.5.30)**: até **5 perfis** por conta, com nome, avatar
+  predefinido (estrela, filme, série, ao vivo, esportes, música, infantil,
+  notícias) ou foto própria (JPEG/PNG/WebP até 160 KB). A tela “Quem está
+  assistindo?” aparece na abertura quando a conta tem mais de um perfil; o
+  perfil escolhido é **por aparelho**, como na Netflix. Favoritos, recentes,
+  progresso e séries favoritas ficam separados por perfil no SQLite (schema
+  v8). Os dados gravados antes da 1.5.30 são adotados pelo primeiro perfil
+  selecionado. Menu e Configurações → **Perfis** abrem o seletor/editor.
+- **Legendas e estilo (1.5.30)**: o player ganhou um botão de legenda com a
+  opção **Desligadas** e as faixas de texto do stream; o diálogo **Estilo da
+  legenda** ajusta tamanho (12–30 sp), cor, fundo e contorno, com prévia, e
+  guarda a escolha em `eftv_subtitles`.
+- **Logos dos canais ao vivo (1.5.30)**: o placeholder com as iniciais do canal
+  não é mais pintado durante o carregamento. Ele só aparece quando o canal não
+  tem logo ou quando o download falha, então não fica atrás/através de uma logo
+  real com transparência.
 
 ---
 
@@ -160,7 +180,8 @@ de TV pedir o código. Ver `docs/TV.md`.
 - Filmes/séries: "Continuar assistindo" (não retoma nos primeiros 5 s nem nos
   últimos 10 s) e grava progresso a cada 5 s.
 - Controles: play/pause, seek 10 s, faixa de progresso, **áudio** e
-  **qualidade** (`TrackSelectionDialogBuilder`), legenda quando o stream oferece.
+  **qualidade** (`TrackSelectionDialogBuilder`), **legenda** (com “Desligadas”)
+  e **estilo da legenda** (tamanho, cor, fundo e contorno persistidos).
 - Controle remoto de TV: **OK** mostra os controles quando estão escondidos.
 - Fechar o player não trava a interface: a liberação da vaga de stream roda fora
   da thread principal.

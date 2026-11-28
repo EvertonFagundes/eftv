@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from app.models.payment import Payment
     from app.models.playback_session import PlaybackSession
     from app.models.subscription import Subscription
+    from app.models.viewer_profile import ViewerProfile
 
 
 def _hash_reset_code(code: str) -> str:
@@ -93,6 +94,12 @@ class User(Base):
     )
     playback_sessions: Mapped[list["PlaybackSession"]] = relationship(
         "PlaybackSession", back_populates="user", lazy="selectin"
+    )
+    viewer_profiles: Mapped[list["ViewerProfile"]] = relationship(
+        "ViewerProfile",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        order_by="ViewerProfile.created_at",
     )
 
     __table_args__ = (Index("ix_users_email_active", "email", "is_active"),)

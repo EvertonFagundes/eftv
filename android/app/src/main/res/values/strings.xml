@@ -45,6 +45,17 @@
     <string name="player_tracks_title">Escolher %1$s</string>
     <string name="player_no_audio_options">Este canal tem apenas um áudio.</string>
     <string name="player_no_quality_options">Este canal não permite trocar a qualidade.</string>
+    <string name="player_subtitles">Legendas</string>
+    <string name="player_subtitle_style">Estilo da legenda</string>
+    <string name="player_subtitle_off">Desligadas</string>
+    <string name="player_subtitle_track">Legenda %1$d</string>
+    <string name="player_no_subtitle_options">Nenhuma legenda disponível neste stream.</string>
+    <string name="player_subtitle_preview">Exemplo de legenda</string>
+    <string name="player_subtitle_size">Tamanho</string>
+    <string name="player_subtitle_color">Cor do texto</string>
+    <string name="player_subtitle_background">Fundo</string>
+    <string name="player_subtitle_edge">Contorno</string>
+    <string name="player_subtitle_style_saved">Estilo da legenda salvo</string>
     <string name="stream_limit_title">Limite de telas</string>
     <string name="stream_limit_message">Sua assinatura permite 1 tela por vez. Feche o EFTV no outro aparelho para assistir aqui.</string>
     <string name="stream_limit_ok">Entendi</string>
@@ -367,6 +378,67 @@
     <string name="forgot_password_short">A nova senha precisa ter pelo menos 8 caracteres.</string>
     <string name="forgot_password_success">Senha alterada. Entre com a nova senha.</string>
     <string name="forgot_password_network">Não foi possível agora. Tente novamente.</string>
+
+    <!-- Perfis -->
+    <string name="profiles_title">Perfis</string>
+    <string name="profiles_subtitle">Quem está assistindo? Cada perfil tem seus próprios favoritos, histórico e progresso.</string>
+    <string name="profiles_current">Em uso</string>
+    <string name="profiles_edit">Editar perfil</string>
+    <string name="profiles_add">Adicionar perfil</string>
+    <string name="profiles_add_hint">Até 5 por conta</string>
+    <string name="profiles_choose_photo">Escolher foto</string>
+    <string name="profiles_remove_photo">Remover foto</string>
+    <string name="profiles_name_hint">Nome do perfil</string>
+    <string name="profiles_avatar_label">Avatar</string>
+    <string name="profiles_delete">Excluir perfil</string>
+    <string name="profiles_delete_title">Excluir perfil?</string>
+    <string name="profiles_delete_message">Os favoritos, o histórico e o progresso deste perfil neste aparelho deixam de aparecer. A conta e os outros perfis não são afetados.</string>
+    <string name="profiles_save">Salvar</string>
+    <string name="profiles_error_load">Não foi possível carregar os perfis. Confira sua conexão e tente de novo.</string>
+    <string name="profiles_error_login">Entre na sua conta para usar perfis.</string>
+    <string name="profiles_max_reached">Esta conta já tem o máximo de 5 perfis.</string>
+    <string name="profiles_name_required">Informe um nome para o perfil.</string>
+    <string name="profiles_photo_error">Não foi possível usar essa foto. Escolha outra imagem.</string>
+    <string name="profiles_created">Perfil criado</string>
+    <string name="profiles_updated">Perfil atualizado</string>
+    <string name="profiles_deleted">Perfil excluído</string>
+    <string name="profiles_selected">Perfil %1$s selecionado</string>
+    <string name="profiles_switch">Trocar de perfil</string>
+    <string name="settings_profiles_title">Perfis</string>
+    <string name="settings_profiles_summary">Criar, editar e trocar de perfil</string>
+
+    <string-array name="subtitle_color_entries">
+        <item>Branco</item>
+        <item>Amarelo</item>
+        <item>Verde</item>
+        <item>Ciano</item>
+    </string-array>
+    <string-array name="subtitle_color_values">
+        <item>white</item>
+        <item>yellow</item>
+        <item>green</item>
+        <item>cyan</item>
+    </string-array>
+    <string-array name="subtitle_background_entries">
+        <item>Escuro translúcido</item>
+        <item>Preto</item>
+        <item>Sem fundo</item>
+    </string-array>
+    <string-array name="subtitle_background_values">
+        <item>translucent</item>
+        <item>black</item>
+        <item>none</item>
+    </string-array>
+    <string-array name="subtitle_edge_entries">
+        <item>Contorno</item>
+        <item>Sombra</item>
+        <item>Nenhum</item>
+    </string-array>
+    <string-array name="subtitle_edge_values">
+        <item>outline</item>
+        <item>shadow</item>
+        <item>none</item>
+    </string-array>
 
     <string-array name="tv_overscan_entries">
         <item>Nenhuma (tela inteira)</item>

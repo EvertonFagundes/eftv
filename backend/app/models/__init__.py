@@ -14,6 +14,7 @@ from app.models.stream_session import StreamSession
 from app.models.subscription import Subscription
 from app.models.trial_device import TrialDevice
 from app.models.user import User
+from app.models.viewer_profile import ViewerProfile
 
 __all__ = [
     "User",
@@ -30,5 +31,6 @@ __all__ = [
     "SubscriptionDevice",
     "RefreshToken",
     "TrialDevice",
+    "ViewerProfile",
     "RateLimitCounter",
 ]

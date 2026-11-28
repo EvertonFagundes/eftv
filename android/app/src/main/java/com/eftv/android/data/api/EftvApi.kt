@@ -1,6 +1,7 @@
 package com.eftv.android.data.api
 
 import com.eftv.android.BuildConfig
+import com.eftv.android.data.ViewerProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -23,6 +24,11 @@ class EftvApi(
         val accessToken: String,
         val refreshToken: String,
         val expiresInSeconds: Long,
+    )
+
+    data class ViewerProfiles(
+        val profiles: List<ViewerProfile>,
+        val maxProfiles: Int,
     )
 
     data class PlaylistAccess(
@@ -179,6 +185,73 @@ class EftvApi(
             emailVerified = json.optBoolean("email_verified", false),
             isAdmin = json.optBoolean("is_admin", false),
         )
+    }
+
+    // ------------------------------------------------------------------
+    // Perfis de exibição
+    // ------------------------------------------------------------------
+
+    suspend fun profiles(accessToken: String): ViewerProfiles {
+        val json = request("GET", "/profiles", accessToken = accessToken)
+        val array = json.optJSONArray("profiles")
+        val profiles = buildList {
+            for (index in 0 until (array?.length() ?: 0)) {
+                val item = array?.optJSONObject(index) ?: continue
+                val profile = ViewerProfile.fromJson(item)
+                if (profile.id.isNotBlank()) add(profile)
+            }
+        }
+        return ViewerProfiles(
+            profiles = profiles,
+            maxProfiles = json.optInt("max_profiles", 5),
+        )
+    }
+
+    suspend fun createProfile(
+        accessToken: String,
+        name: String,
+        avatar: String,
+        avatarImage: String? = null,
+    ): ViewerProfile {
+        val body = JSONObject()
+            .put("name", name)
+            .put("avatar", avatar)
+            .put("avatar_image", avatarImage ?: JSONObject.NULL)
+        return ViewerProfile.fromJson(
+            request("POST", "/profiles", accessToken = accessToken, body = body),
+        )
+    }
+
+    /**
+     * Atualiza nome/avatar. [avatarImage] ausente mantém a foto; use
+     * [clearAvatarImage] para removê-la. PUT porque o HttpURLConnection do
+     * Android não aceita PATCH em todas as versões.
+     */
+    suspend fun updateProfile(
+        accessToken: String,
+        profileId: String,
+        name: String,
+        avatar: String,
+        avatarImage: String? = null,
+        clearAvatarImage: Boolean = false,
+    ): ViewerProfile {
+        val encoded = java.net.URLEncoder.encode(profileId, "UTF-8")
+        val body = JSONObject()
+            .put("name", name)
+            .put("avatar", avatar)
+        if (clearAvatarImage) {
+            body.put("avatar_image", JSONObject.NULL)
+        } else if (avatarImage != null) {
+            body.put("avatar_image", avatarImage)
+        }
+        return ViewerProfile.fromJson(
+            request("PUT", "/profiles/$encoded", accessToken = accessToken, body = body),
+        )
+    }
+
+    suspend fun deleteProfile(accessToken: String, profileId: String) {
+        val encoded = java.net.URLEncoder.encode(profileId, "UTF-8")
+        request("DELETE", "/profiles/$encoded", accessToken = accessToken)
     }
 
     /**

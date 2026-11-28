@@ -185,6 +185,38 @@
       return request("/auth/verify-email", { method: "POST", body: { token } });
     },
 
+    // ---------- Perfis ----------
+    async perfis() {
+      return request("/profiles", { auth: true });
+    },
+
+    async criarPerfil(dados) {
+      return request("/profiles", {
+        method: "POST",
+        auth: true,
+        body: {
+          name: dados.name,
+          avatar: dados.avatar || "star",
+          avatar_image: dados.avatar_image || null,
+        },
+      });
+    },
+
+    async atualizarPerfil(id, dados) {
+      return request("/profiles/" + encodeURIComponent(id), {
+        method: "PATCH",
+        auth: true,
+        body: dados,
+      });
+    },
+
+    async excluirPerfil(id) {
+      return request("/profiles/" + encodeURIComponent(id), {
+        method: "DELETE",
+        auth: true,
+      });
+    },
+
     // ---------- Catálogo ----------
     async categorias(incluirAdulto = false) {
       return request("/categories?include_adult=" + (incluirAdulto ? "true" : "false"));

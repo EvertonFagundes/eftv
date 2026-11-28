@@ -17,6 +17,44 @@
   // lote por vez (como no app Android) para não travar o navegador.
   const LIMITE_GRADE = 240;
 
+  // Avatares dos perfis: mesmas chaves do Android/backend.
+  const AVATARES = {
+    star: { icone: "star", cor: "#2f9bff" },
+    movie: { icone: "film", cor: "#f2994a" },
+    series: { icone: "series", cor: "#9b51e0" },
+    live: { icone: "tv", cor: "#eb5757" },
+    sports: { icone: "sports", cor: "#27ae60" },
+    music: { icone: "music", cor: "#2d9cdb" },
+    kids: { icone: "kids", cor: "#f2c94c" },
+    news: { icone: "news", cor: "#56ccf2" },
+  };
+
+  const LEGENDA_PADRAO = {
+    tamanho: 100,
+    cor: "white",
+    fundo: "translucent",
+    contorno: "outline",
+  };
+
+  const CORES_LEGENDA = {
+    white: "#ffffff",
+    yellow: "#ffd166",
+    green: "#7bed9f",
+    cyan: "#70e1f5",
+  };
+
+  const FUNDOS_LEGENDA = {
+    none: "transparent",
+    black: "#000000",
+    translucent: "rgba(0, 0, 0, 0.6)",
+  };
+
+  const SOMBRAS_LEGENDA = {
+    none: "none",
+    shadow: "0 2px 4px #000000",
+    outline: "0 1px 2px #000000, 0 0 4px #000000",
+  };
+
   /* ------------------------------------------------------------------
      Estado
   ------------------------------------------------------------------ */
@@ -47,6 +85,15 @@
     opcoesAvancadasLiberadas: false,
     versaoTaps: 0,
     ultimaVersaoTap: 0,
+    // Perfis: lista/cache e o perfil escolhido neste aparelho.
+    perfis: [],
+    perfilSelecionado: null,
+    maxPerfis: 5,
+    perfisAberturaMostrada: false,
+    perfilEditando: null,
+    perfilAvatar: "star",
+    perfilFoto: null,
+    perfilFotoOriginal: null,
   };
 
   /* ------------------------------------------------------------------
@@ -319,6 +366,9 @@
     const logo = item.logo
       ? `<img class="item-logo" src="${escapeHtml(item.logo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
       : "";
+    // A letra gerada é só fallback: some assim que a arte real está presente.
+    // Sem isso, logos com transparência deixavam a letra aparecendo por baixo.
+    const thumbClass = "item-thumb" + (item.logo ? " has-logo" : "");
     const badgeQualidade = qualidade
       ? `<span class="item-badge-quality ${qualidade.classe}">${qualidade.label}</span>`
       : "";
@@ -328,7 +378,7 @@
 
     if (lista) {
       el.innerHTML = `
-        <div class="item-thumb" style="--hue:${hue}">
+        <div class="${thumbClass}" style="--hue:${hue}">
           <span class="item-initial">${escapeHtml(inicial)}</span>
           ${logo}
           ${ehCanal(item) ? '<span class="item-badge-live">Ao Vivo</span>' : ""}
@@ -349,7 +399,7 @@
       `;
     } else {
       el.innerHTML = `
-        <div class="item-thumb" style="--hue:${hue}">
+        <div class="${thumbClass}" style="--hue:${hue}">
           <span class="item-initial">${escapeHtml(inicial)}</span>
           ${logo}
           ${ehSerie(item) ? '<span class="item-badge-kind">Série</span>' : (ehFilme(item) ? '<span class="item-badge-kind">Filme</span>' : "")}
@@ -368,9 +418,14 @@
       if (progresso > 0) el.classList.add("has-progress");
     }
 
-    // Logo/capa real do provedor; se falhar, fica o gradiente com a inicial.
+    // Logo/capa real do provedor; se falhar, volta o gradiente com a inicial.
     const img = el.querySelector(".item-logo");
-    if (img) img.addEventListener("error", () => img.remove(), { once: true });
+    if (img) {
+      img.addEventListener("error", () => {
+        img.closest(".item-thumb")?.classList.remove("has-logo");
+        img.remove();
+      }, { once: true });
+    }
 
     el.addEventListener("click", (e) => {
       if (e.target.closest(".btn-fav-small")) return;
@@ -1101,6 +1156,7 @@
   function desenharPosterDetalhes(elemento, item) {
     if (!elemento) return;
     const inicial = (item.nome || "?").charAt(0).toUpperCase();
+    elemento.classList.toggle("has-logo", !!item.logo);
     elemento.innerHTML = `<span class="details-initial">${escapeHtml(inicial)}</span>`;
     if (item.logo) {
       const img = document.createElement("img");
@@ -1108,7 +1164,10 @@
       img.alt = "";
       img.loading = "lazy";
       img.referrerPolicy = "no-referrer";
-      img.addEventListener("error", () => img.remove(), { once: true });
+      img.addEventListener("error", () => {
+        elemento.classList.remove("has-logo");
+        img.remove();
+      }, { once: true });
       elemento.prepend(img);
     }
   }
@@ -1581,12 +1640,25 @@
     const faixas = player.faixas();
     const lista = faixas[tipo] || [];
 
-    if (!lista.length) {
+    if (!lista.length && tipo !== "legenda") {
       mostrarToast("Nenhuma faixa disponível para este stream");
       return;
     }
 
     menu.innerHTML = "";
+
+    // Legenda: opção explícita para desligar, além das faixas disponíveis.
+    if (tipo === "legenda") {
+      const desligada = document.createElement("button");
+      desligada.className = "track-item" + (lista.some((f) => f.ativo) ? "" : " active");
+      desligada.textContent = "Desligadas";
+      desligada.addEventListener("click", () => {
+        player.selecionarLegenda(-1);
+        menu.classList.add("hidden");
+      });
+      menu.appendChild(desligada);
+    }
+
     lista.forEach((f) => {
       const b = document.createElement("button");
       b.className = "track-item" + (f.ativo ? " active" : "");
@@ -1599,6 +1671,28 @@
       });
       menu.appendChild(b);
     });
+
+    if (tipo === "legenda") {
+      if (!lista.length) {
+        const vazio = document.createElement("div");
+        vazio.className = "track-empty";
+        vazio.textContent = "Nenhuma legenda neste stream";
+        menu.appendChild(vazio);
+      }
+      const separador = document.createElement("div");
+      separador.className = "track-separator";
+      menu.appendChild(separador);
+
+      const estilo = document.createElement("button");
+      estilo.className = "track-item track-style";
+      estilo.innerHTML = `${icone("settings")} Estilo da legenda`;
+      estilo.addEventListener("click", () => {
+        menu.classList.add("hidden");
+        abrirEstiloLegenda();
+      });
+      menu.appendChild(estilo);
+    }
+
     menu.classList.remove("hidden");
   }
 
@@ -2031,22 +2125,36 @@
 
   async function iniciarPosLogin() {
     atualizarUsuarioUI();
+    // Conta nova/outro login: não herda o perfil selecionado da sessão
+    // anterior neste aparelho (mesma regra do app Android).
+    store.clearProfiles();
+    state.perfis = [];
+    state.perfilSelecionado = null;
+    state.perfisAberturaMostrada = false;
+    state.favoritos = store.getFavorites();
     // Recarrega o catálogo real (playlist autenticada).
     state.demo = false;
     await carregarCatalogo(true);
     renderViewAtual();
     if (state.view === "conta") carregarConta();
+    // A lista de perfis vem do backend; o primeiro perfil é criado lá.
+    carregarPerfisRemoto({ mostrarSeletor: true });
   }
 
   async function sair() {
     fecharMenu();
     await api.logout();
     store.clearSession();
+    store.clearProfiles();
     await store.clearCatalogCacheAsync();
     state.usuario = null;
     state.assinatura = null;
     state.demo = true;
     state.catalogError = null;
+    state.perfis = [];
+    state.perfilSelecionado = null;
+    state.perfisAberturaMostrada = false;
+    state.favoritos = store.getFavorites();
     atualizarUsuarioUI();
     mostrarToast("Você saiu da conta");
     await carregarCatalogo(true);
@@ -2367,14 +2475,509 @@
   }
 
   /* ------------------------------------------------------------------
+     Perfis (quem está assistindo?)
+  ------------------------------------------------------------------ */
+  function avatarHtml(perfil, classe = "") {
+    const meta = AVATARES[(perfil && perfil.avatar) || "star"] || AVATARES.star;
+    const foto = perfil && perfil.avatar_image;
+    const conteudo = foto
+      ? `<img src="${escapeHtml(foto)}" alt="">`
+      : icone(meta.icone);
+    return `<span class="profile-avatar ${classe}" style="--avatar-color:${meta.cor}">${conteudo}</span>`;
+  }
+
+  function atualizarAvatarMenu() {
+    const el = $("#menu-avatar");
+    if (!el) return;
+    const perfil = state.perfilSelecionado;
+    if (!perfil) {
+      el.className = "menu-avatar";
+      el.style.removeProperty("--avatar-color");
+      definirIcone(el, "user");
+      return;
+    }
+    const meta = AVATARES[perfil.avatar] || AVATARES.star;
+    el.className = "menu-avatar profile-avatar";
+    el.style.setProperty("--avatar-color", meta.cor);
+    el.innerHTML = perfil.avatar_image
+      ? `<img src="${escapeHtml(perfil.avatar_image)}" alt="">`
+      : icone(meta.icone);
+  }
+
+  /** Aplica no estado o perfil escolhido e recarrega os dados pessoais. */
+  function sincronizarPerfilAtual() {
+    const id = store.getSelectedProfileId();
+    state.perfilSelecionado = state.perfis.find((p) => p.id === id) || null;
+    state.favoritos = store.getFavorites();
+    atualizarUsuarioUI();
+  }
+
+  function prepararPerfisLocais() {
+    if (!store.getSession() || state.demo) return;
+    state.perfis = store.getProfiles();
+    state.maxPerfis = store.getMaxProfiles();
+    const selecionado = store.getSelectedProfileId();
+    if (selecionado) {
+      // Idempotente: também adota os dados antigos na primeira vez.
+      store.selectProfile(selecionado);
+    } else if (state.perfis.length) {
+      store.selectProfile(state.perfis[0].id);
+    }
+    sincronizarPerfilAtual();
+  }
+
+  async function carregarPerfisRemoto(opcoes = {}) {
+    const { mostrarSeletor = false } = opcoes;
+    if (!store.getSession() || state.demo) return;
+    const perfilAnterior = store.getSelectedProfileId();
+    try {
+      const dados = await api.perfis();
+      const lista = (dados && dados.profiles) || [];
+      state.perfis = lista;
+      state.maxPerfis = Math.max(1, Math.min(5, Number(dados && dados.max_profiles) || 5));
+      store.saveProfiles(state.perfis, state.maxPerfis);
+
+      let selecionado = store.getSelectedProfileId();
+      if (!selecionado || !state.perfis.some((p) => p.id === selecionado)) {
+        selecionado = state.perfis.length ? state.perfis[0].id : null;
+        if (selecionado) store.selectProfile(selecionado);
+      }
+      const mudou = selecionado !== perfilAnterior;
+      sincronizarPerfilAtual();
+      renderPerfis();
+      if (mudou && ["ao-vivo", "filmes", "series", "favoritos", "continuar", "recentes", "busca"].includes(state.view)) {
+        renderViewAtual();
+      }
+      if (mostrarSeletor && state.perfis.length > 1 && !state.perfisAberturaMostrada) {
+        state.perfisAberturaMostrada = true;
+        abrirPerfis();
+      }
+    } catch (_) {
+      // Sem internet: segue com a lista em cache e o perfil já selecionado.
+    }
+  }
+
+  function aplicarPerfil(profileId, opcoes = {}) {
+    const perfil = state.perfis.find((p) => p.id === profileId);
+    if (!perfil) return;
+    store.selectProfile(perfil.id);
+    state.perfilSelecionado = perfil;
+    state.favoritos = store.getFavorites();
+    state.limiteGrade = LIMITE_GRADE;
+    atualizarUsuarioUI();
+
+    if (!$("#player-wrap").classList.contains("hidden")) fecharPlayer();
+    if (opcoes.fechar !== false) fecharPerfis();
+    renderViewAtual();
+    mostrarToast(`Perfil ${perfil.name} selecionado`);
+  }
+
+  function renderPerfis() {
+    const grid = $("#profiles-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+
+    if (!state.perfis.length) {
+      const aviso = document.createElement("p");
+      aviso.className = "modal-hint";
+      aviso.textContent = "Carregando perfis…";
+      grid.appendChild(aviso);
+    }
+
+    const selecionado = store.getSelectedProfileId();
+    state.perfis.forEach((perfil) => {
+      const ativo = perfil.id === selecionado;
+      const card = document.createElement("div");
+      card.className = "profile-card" + (ativo ? " active" : "");
+      card.innerHTML = `
+        <button type="button" class="profile-select">
+          ${avatarHtml(perfil)}
+          <span class="profile-name">${escapeHtml(perfil.name)}</span>
+          ${ativo ? '<span class="profile-current">Em uso</span>' : ""}
+        </button>
+        <button type="button" class="profile-edit" aria-label="Editar perfil">${icone("edit")}</button>
+      `;
+      card.querySelector(".profile-select").addEventListener("click", () => {
+        aplicarPerfil(perfil.id);
+      });
+      card.querySelector(".profile-edit").addEventListener("click", (e) => {
+        e.stopPropagation();
+        abrirEditorPerfil(perfil);
+      });
+      grid.appendChild(card);
+    });
+
+    if (state.perfis.length < state.maxPerfis) {
+      const adicionar = document.createElement("button");
+      adicionar.type = "button";
+      adicionar.className = "profile-card profile-add";
+      adicionar.innerHTML = `
+        <span class="profile-avatar profile-avatar--add">+</span>
+        <span class="profile-name">Adicionar perfil</span>
+        <span class="profile-hint">Até ${state.maxPerfis} por conta</span>
+      `;
+      adicionar.addEventListener("click", () => abrirEditorPerfil(null));
+      grid.appendChild(adicionar);
+    }
+
+    const dica = $("#profiles-hint");
+    if (dica) dica.textContent = `Até ${state.maxPerfis} perfis por conta.`;
+  }
+
+  function abrirPerfis() {
+    if (!state.usuario || state.demo) {
+      mostrarToast("Entre na sua conta para usar perfis.");
+      return;
+    }
+    renderPerfis();
+    const dialog = $("#profiles-modal");
+    if (dialog && !dialog.open) {
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.hidden = false;
+    }
+    carregarPerfisRemoto({ mostrarSeletor: false });
+  }
+
+  function fecharPerfis() {
+    const dialog = $("#profiles-modal");
+    if (!dialog) return;
+    if (typeof dialog.close === "function" && dialog.open) dialog.close();
+    else dialog.hidden = true;
+  }
+
+  function renderEditorPerfil() {
+    const nome = ($("#profile-name-input").value || "").trim() || "Novo perfil";
+    const preview = $("#profile-edit-preview");
+    if (preview) {
+      preview.innerHTML = avatarHtml({
+        name: nome,
+        avatar: state.perfilAvatar,
+        avatar_image: state.perfilFoto,
+      });
+    }
+    $("#btn-profile-remove-photo")?.classList.toggle("hidden", !state.perfilFoto);
+
+    const opcoes = $("#profile-avatar-options");
+    if (!opcoes) return;
+    opcoes.innerHTML = "";
+    Object.entries(AVATARES).forEach(([chave, meta]) => {
+      const botao = document.createElement("button");
+      botao.type = "button";
+      botao.className = "profile-avatar-option" + (chave === state.perfilAvatar ? " active" : "");
+      botao.style.setProperty("--avatar-color", meta.cor);
+      botao.title = chave;
+      botao.setAttribute("aria-label", "Avatar " + chave);
+      botao.innerHTML = icone(meta.icone);
+      botao.addEventListener("click", () => {
+        state.perfilAvatar = chave;
+        renderEditorPerfil();
+      });
+      opcoes.appendChild(botao);
+    });
+  }
+
+  function abrirEditorPerfil(perfil) {
+    state.perfilEditando = perfil || null;
+    state.perfilAvatar = (perfil && perfil.avatar) || "star";
+    state.perfilFoto = (perfil && perfil.avatar_image) || null;
+    state.perfilFotoOriginal = state.perfilFoto;
+    $("#profile-edit-title").textContent = perfil ? "Editar perfil" : "Novo perfil";
+    $("#profile-name-input").value = (perfil && perfil.name) || "";
+    $("#btn-profile-delete")?.classList.toggle(
+      "hidden",
+      !perfil || state.perfis.length <= 1,
+    );
+    const erro = $("#profile-edit-error");
+    if (erro) {
+      erro.textContent = "";
+      erro.classList.add("hidden");
+    }
+    renderEditorPerfil();
+    const dialog = $("#profile-edit-modal");
+    if (dialog && !dialog.open) {
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.hidden = false;
+    }
+    setTimeout(() => $("#profile-name-input")?.focus(), 60);
+  }
+
+  function fecharEditorPerfil() {
+    const dialog = $("#profile-edit-modal");
+    if (!dialog) return;
+    if (typeof dialog.close === "function" && dialog.open) dialog.close();
+    else dialog.hidden = true;
+  }
+
+  function erroPerfil(mensagem) {
+    const erro = $("#profile-edit-error");
+    if (!erro) return;
+    erro.textContent = mensagem;
+    erro.classList.remove("hidden");
+  }
+
+  /** Recorta a foto em quadrado e reduz para 256 px/JPEG (limite do backend). */
+  function redimensionarFoto(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const imagem = new Image();
+      imagem.onload = () => {
+        try {
+          const lado = Math.min(imagem.width, imagem.height);
+          if (!lado) throw new Error("Imagem vazia");
+          const canvas = document.createElement("canvas");
+          canvas.width = 256;
+          canvas.height = 256;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(
+            imagem,
+            (imagem.width - lado) / 2,
+            (imagem.height - lado) / 2,
+            lado,
+            lado,
+            0,
+            0,
+            256,
+            256,
+          );
+          let qualidade = 0.82;
+          let data = canvas.toDataURL("image/jpeg", qualidade);
+          // Base64 de 160 KB + prefixo do data URI.
+          const limite = 220000;
+          while (data.length > limite && qualidade > 0.4) {
+            qualidade -= 0.1;
+            data = canvas.toDataURL("image/jpeg", qualidade);
+          }
+          if (data.length > limite) throw new Error("Foto grande demais");
+          resolve(data);
+        } catch (erro) {
+          reject(erro);
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      };
+      imagem.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("Formato de imagem não suportado"));
+      };
+      imagem.src = url;
+    });
+  }
+
+  async function salvarPerfil() {
+    const nome = ($("#profile-name-input").value || "").trim();
+    if (!nome) {
+      erroPerfil("Informe um nome para o perfil.");
+      $("#profile-name-input")?.focus();
+      return;
+    }
+
+    const editando = state.perfilEditando;
+    const botao = $("#btn-profile-save");
+    if (botao) botao.disabled = true;
+    const erro = $("#profile-edit-error");
+    if (erro) erro.classList.add("hidden");
+
+    try {
+      let salvo;
+      if (editando) {
+        const dados = { name: nome, avatar: state.perfilAvatar };
+        if (state.perfilFoto !== state.perfilFotoOriginal) {
+          dados.avatar_image = state.perfilFoto;
+        }
+        salvo = await api.atualizarPerfil(editando.id, dados);
+      } else {
+        salvo = await api.criarPerfil({
+          name: nome,
+          avatar: state.perfilAvatar,
+          avatar_image: state.perfilFoto,
+        });
+      }
+
+      const lista = state.perfis.slice();
+      const indice = lista.findIndex((p) => p.id === salvo.id);
+      if (indice >= 0) lista[indice] = salvo;
+      else lista.push(salvo);
+      state.perfis = lista;
+      state.maxPerfis = Math.max(1, Math.min(5, state.maxPerfis));
+      store.saveProfiles(state.perfis, state.maxPerfis);
+
+      if (!store.getSelectedProfileId()) store.selectProfile(salvo.id);
+      sincronizarPerfilAtual();
+      renderPerfis();
+      fecharEditorPerfil();
+      mostrarToast(editando ? "Perfil atualizado" : "Perfil criado");
+
+      if (state.perfis.length === 1) {
+        aplicarPerfil(salvo.id, { fechar: false });
+      } else {
+        renderViewAtual();
+      }
+    } catch (e) {
+      erroPerfil(e.message || "Não foi possível salvar o perfil.");
+    } finally {
+      if (botao) botao.disabled = false;
+    }
+  }
+
+  async function excluirPerfil() {
+    const perfil = state.perfilEditando;
+    if (!perfil) return;
+    if (!confirm("Excluir este perfil? Os favoritos, o histórico e o progresso dele neste aparelho deixam de aparecer.")) {
+      return;
+    }
+    const botao = $("#btn-profile-delete");
+    if (botao) botao.disabled = true;
+    try {
+      await api.excluirPerfil(perfil.id);
+      state.perfis = state.perfis.filter((p) => p.id !== perfil.id);
+      store.saveProfiles(state.perfis, state.maxPerfis);
+      if (store.getSelectedProfileId() === perfil.id) {
+        const proximo = state.perfis[0];
+        if (proximo) store.selectProfile(proximo.id);
+      }
+      sincronizarPerfilAtual();
+      renderPerfis();
+      fecharEditorPerfil();
+      mostrarToast("Perfil excluído");
+      renderViewAtual();
+    } catch (e) {
+      erroPerfil(e.message || "Não foi possível excluir o perfil.");
+    } finally {
+      if (botao) botao.disabled = false;
+    }
+  }
+
+  function configurarPerfis() {
+    $("#btn-perfis")?.addEventListener("click", () => {
+      fecharMenu();
+      abrirPerfis();
+    });
+    $("#btn-perfis-ajustes")?.addEventListener("click", abrirPerfis);
+    $("#profiles-close")?.addEventListener("click", fecharPerfis);
+    $("#profile-edit-close")?.addEventListener("click", fecharEditorPerfil);
+    $("#btn-profile-save")?.addEventListener("click", salvarPerfil);
+    $("#btn-profile-delete")?.addEventListener("click", excluirPerfil);
+    $("#profile-name-input")?.addEventListener("input", renderEditorPerfil);
+    $("#btn-profile-photo")?.addEventListener("click", () => $("#profile-photo-input")?.click());
+    $("#btn-profile-remove-photo")?.addEventListener("click", () => {
+      state.perfilFoto = null;
+      renderEditorPerfil();
+    });
+    $("#profile-photo-input")?.addEventListener("change", async (e) => {
+      const arquivo = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!arquivo) return;
+      try {
+        state.perfilFoto = await redimensionarFoto(arquivo);
+        renderEditorPerfil();
+      } catch (_) {
+        erroPerfil("Não foi possível usar essa foto. Escolha outra imagem.");
+      }
+    });
+
+    ["profiles-modal", "profile-edit-modal", "subtitle-style-modal"].forEach((id) => {
+      const dialog = $("#" + id);
+      dialog?.addEventListener("click", (e) => {
+        if (e.target !== dialog) return;
+        const rect = dialog.getBoundingClientRect();
+        const dentro =
+          e.clientX >= rect.left && e.clientX <= rect.right &&
+          e.clientY >= rect.top && e.clientY <= rect.bottom;
+        if (!dentro && typeof dialog.close === "function") dialog.close();
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------
+     Estilo da legenda
+  ------------------------------------------------------------------ */
+  function estiloLegendaAtual() {
+    return { ...LEGENDA_PADRAO, ...(state.settings.legenda || {}) };
+  }
+
+  function aplicarEstiloLegenda(estilo, salvar = false) {
+    const atual = { ...LEGENDA_PADRAO, ...(estilo || {}) };
+    if (salvar) {
+      state.settings.legenda = atual;
+      store.saveSettings({ legenda: atual });
+    }
+    if (player.setSubtitleStyle) player.setSubtitleStyle(atual);
+    return atual;
+  }
+
+  function estiloDoFormulario() {
+    return {
+      tamanho: Number($("#subtitle-size").value) || 100,
+      cor: $("#subtitle-color").value || "white",
+      fundo: $("#subtitle-bg").value || "translucent",
+      contorno: $("#subtitle-edge").value || "outline",
+    };
+  }
+
+  function renderPreviewEstilo(estilo) {
+    const e = { ...LEGENDA_PADRAO, ...(estilo || {}) };
+    const valor = $("#subtitle-size-value");
+    if (valor) valor.textContent = e.tamanho + "%";
+    const preview = $("#subtitle-preview");
+    if (!preview) return;
+    preview.style.fontSize = (Number(e.tamanho) / 100) + "rem";
+    preview.style.color = CORES_LEGENDA[e.cor] || "#fff";
+    preview.style.background = FUNDOS_LEGENDA[e.fundo] || FUNDOS_LEGENDA.translucent;
+    preview.style.textShadow = SOMBRAS_LEGENDA[e.contorno] || SOMBRAS_LEGENDA.outline;
+  }
+
+  function abrirEstiloLegenda() {
+    const estilo = estiloLegendaAtual();
+    $("#subtitle-size").value = String(estilo.tamanho);
+    $("#subtitle-color").value = estilo.cor;
+    $("#subtitle-bg").value = estilo.fundo;
+    $("#subtitle-edge").value = estilo.contorno;
+    renderPreviewEstilo(estilo);
+    const dialog = $("#subtitle-style-modal");
+    if (dialog && !dialog.open) {
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.hidden = false;
+    }
+  }
+
+  function configurarEstiloLegenda() {
+    const atualizar = () => renderPreviewEstilo(estiloDoFormulario());
+    $("#subtitle-size")?.addEventListener("input", atualizar);
+    ["subtitle-color", "subtitle-bg", "subtitle-edge"].forEach((id) => {
+      $("#" + id)?.addEventListener("change", atualizar);
+    });
+    $("#btn-subtitle-style-reset")?.addEventListener("click", () => {
+      $("#subtitle-size").value = String(LEGENDA_PADRAO.tamanho);
+      $("#subtitle-color").value = LEGENDA_PADRAO.cor;
+      $("#subtitle-bg").value = LEGENDA_PADRAO.fundo;
+      $("#subtitle-edge").value = LEGENDA_PADRAO.contorno;
+      renderPreviewEstilo(LEGENDA_PADRAO);
+    });
+    $("#btn-subtitle-style-save")?.addEventListener("click", () => {
+      aplicarEstiloLegenda(estiloDoFormulario(), true);
+      $("#subtitle-style-modal")?.close?.();
+      mostrarToast("Estilo da legenda salvo");
+    });
+    $("#subtitle-style-close")?.addEventListener("click", () => {
+      $("#subtitle-style-modal")?.close?.();
+    });
+  }
+
+  /* ------------------------------------------------------------------
      Menu de opções / navegação
   ------------------------------------------------------------------ */
   function atualizarUsuarioUI() {
-    const nome = state.usuario ? state.usuario.email.split("@")[0] : "Convidado";
+    const nomeConta = state.usuario ? state.usuario.email.split("@")[0] : "Convidado";
+    const nome = state.perfilSelecionado ? state.perfilSelecionado.name : nomeConta;
     $$("#sidebar-user").forEach((el) => (el.textContent = nome));
+    const email = $("#sidebar-profile-email");
+    if (email) email.textContent = state.usuario ? state.usuario.email : "EFTV Web";
     $("#btn-logout")?.classList.toggle("hidden", !state.usuario);
+    $("#btn-perfis")?.classList.toggle("hidden", !state.usuario || state.demo);
+    $("#settings-perfis-grupo")?.classList.toggle("hidden", !state.usuario || state.demo);
     const itemConta = $('.menu-item.nav-link[data-view="conta"]');
     if (itemConta) itemConta.classList.toggle("hidden", !state.usuario);
+    atualizarAvatarMenu();
   }
 
   function abrirMenu() {
@@ -2446,6 +3049,9 @@
       state.usuario = { email: sessao.email };
       if (sessao.access === "demo-access") state.demo = true;
     }
+    // O perfil escolhido define favoritos/histórico/progresso antes de a
+    // interface ser montada (o catálogo ainda vai carregar).
+    prepararPerfisLocais();
     atualizarUsuarioUI();
 
     const versao = `Web PWA · v${cfg.APP_VERSION}`;
@@ -2454,6 +3060,7 @@
     $$("[data-app-version]").forEach((el) => (el.textContent = cfg.APP_VERSION));
     document.body.classList.toggle("modo-tv", !!state.settings.modoTV);
     if (player.setOverscan) player.setOverscan(state.settings.overscan || 0);
+    aplicarEstiloLegenda(estiloLegendaAtual());
 
     configurarNavegacao();
     configurarBusca();
@@ -2467,6 +3074,8 @@
     configurarCategorias();
     configurarTrial();
     configurarErros();
+    configurarPerfis();
+    configurarEstiloLegenda();
 
     $("#btn-atualizar-catalogo").addEventListener("click", async () => {
       mostrarToast("Atualizando catálogo…");
@@ -2480,6 +3089,15 @@
     await carregarCatalogo(false);
     navegar(rotaDoHash(), { hash: false });
     atualizarChrome(state.view);
+
+    // Com mais de um perfil, abre "Quem está assistindo?" já na abertura,
+    // como na Netflix. Com um perfil só, ele é aplicado sem interromper.
+    if (state.perfis.length > 1 && !state.demo) {
+      state.perfisAberturaMostrada = true;
+      abrirPerfis();
+    } else if (store.getSession() && !state.demo) {
+      carregarPerfisRemoto({ mostrarSeletor: true });
+    }
 
     if (store.getSession() && !state.demo) {
       verificarAvisoTeste().catch(() => {});

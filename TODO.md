@@ -107,10 +107,33 @@ Android e APK de release assinado OK.
     (40.018.211 bytes), conferido no asset baixado do GitHub.
   - Assinatura SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d`,
     a mesma da 1.5.28: instala por cima sem desinstalar.
-- [ ] **Atualizar o Render** para 54/1.5.29 e a URL da release.
+- [x] ~~Atualizar o Render para 54/1.5.29~~ — substituído pela 1.5.30.
 - [ ] **Testar no aparelho:** abrir Categorias na aba Séries e conferir que a
   soma das categorias bate com o total de séries; testar a estrela de
   favoritos nas abas Canais, Filmes e Séries.
+
+## Perfis, player e logos (1.5.30 / web 1.4.0)
+
+- [x] **Perfis por conta (até 5)** no backend (`/profiles`), no Android e no
+  PWA. Favoritos, recentes, progresso e séries favoritas separados por perfil;
+  dados antigos adotados pelo primeiro perfil escolhido.
+- [x] **Seletor “Quem está assistindo?”** na abertura quando a conta tem mais
+  de um perfil; o perfil escolhido é por aparelho. Editor com avatares
+  predefinidos e foto própria.
+- [x] **Legendas no player**: “Desligadas”, faixas de áudio/legenda e diálogo de
+  estilo (tamanho, cor, fundo e contorno), persistido no aparelho.
+- [x] **Logos dos canais ao vivo**: o placeholder de iniciais não aparece mais
+  atrás da logo real; volta só quando não há logo ou o download falha.
+- [x] **Banco Android v8** com migração para quem pula da v4–v7 direto para a
+  v8, e consulta de perfis na abertura mesmo com um perfil em cache.
+- [x] **Versão 1.5.30 (`versionCode 55`)** e PWA **1.4.0** (SW
+  `eftv-web-v12`); build de release e testes unitários locais passaram.
+- [ ] **Publicar a release** `v1.5.30` pelo workflow do GitHub Actions (o
+  keystore local não está nesta máquina; os secrets do repositório assinam o
+  APK) e conferir a assinatura `b23096e6...` no asset.
+- [ ] **Atualizar o Render** para 55/1.5.30 e a URL da release.
+- [ ] **Testar no aparelho:** perfis (criar, trocar, renomear, foto, excluir),
+  favoritos separados, legendas/estilo e logos ao vivo sem iniciais.
 
 ## Atualização imediata ao abrir o app (1.5.28)
 

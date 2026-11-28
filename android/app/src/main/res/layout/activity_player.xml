@@ -198,6 +198,17 @@
                 app:tint="@android:color/white" />
 
             <ImageButton
+                android:id="@+id/btnSubtitle"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/player_subtitles"
+                android:padding="12dp"
+                android:src="@drawable/ic_subtitle"
+                app:tint="@android:color/white" />
+
+            <ImageButton
                 android:id="@+id/btnQuality"
                 android:layout_width="48dp"
                 android:layout_height="48dp"

@@ -32,6 +32,22 @@
   }
 
   // ------------------------------------------------------------------
+  // Perfis — os dados pessoais ficam separados por perfil, como no
+  // SQLite do Android. A chave base (sem perfil) é usada só antes do
+  // primeiro perfil e é adotada por ele na primeira seleção.
+  // ------------------------------------------------------------------
+  const PERSONAL_KEYS = ["favorites", "recents", "progress"];
+
+  function perfilSelecionado() {
+    return ler("selected_profile", "") || "";
+  }
+
+  function chavePessoal(chave) {
+    const id = perfilSelecionado();
+    return id ? `${chave}:${id}` : chave;
+  }
+
+  // ------------------------------------------------------------------
   // IndexedDB — catálogo grande (dezenas de milhares de itens)
   // localStorage fica só para dados pequenos (sessão, favoritos etc.).
   // ------------------------------------------------------------------
@@ -142,40 +158,97 @@
       remover("session");
     },
 
+    // ---------- Perfis ----------
+    getProfiles() {
+      const salvo = ler("profiles", null);
+      const lista = Array.isArray(salvo) ? salvo : (salvo && salvo.profiles) || [];
+      return lista.filter((p) => p && p.id);
+    },
+    getMaxProfiles() {
+      const salvo = ler("profiles", null);
+      const max = salvo && Number(salvo.max_profiles);
+      return Math.max(1, Math.min(5, max || 5));
+    },
+    saveProfiles(profiles, maxProfiles) {
+      const lista = (profiles || []).filter((p) => p && p.id);
+      gravar("profiles", {
+        profiles: lista,
+        max_profiles: Math.max(1, Math.min(5, Number(maxProfiles) || 5)),
+      });
+      const selecionado = perfilSelecionado();
+      if (selecionado && !lista.some((p) => p.id === selecionado)) {
+        if (lista.length) gravar("selected_profile", lista[0].id);
+        else remover("selected_profile");
+      }
+    },
+    getSelectedProfileId() {
+      return perfilSelecionado() || null;
+    },
+    getSelectedProfile() {
+      const id = perfilSelecionado();
+      if (!id) return null;
+      return this.getProfiles().find((p) => p.id === id) || null;
+    },
+    /**
+     * Seleciona o perfil e adota os dados antigos (antes dos perfis) na
+     * primeira vez. A adoção é única para não misturar dados entre contas.
+     */
+    selectProfile(profileId) {
+      const id = String(profileId || "");
+      if (!id) return;
+      gravar("selected_profile", id);
+      if (ler("profiles_legacy_adopted", false)) return;
+      PERSONAL_KEYS.forEach((chave) => {
+        const antigo = ler(chave, null);
+        if (antigo === null) return;
+        const destino = `${chave}:${id}`;
+        if (ler(destino, null) === null) gravar(destino, antigo);
+        remover(chave);
+      });
+      gravar("profiles_legacy_adopted", true);
+    },
+    clearProfiles() {
+      remover("profiles");
+      remover("selected_profile");
+    },
+
     // ---------- Favoritos ----------
     getFavorites() {
-      return new Set(ler("favorites", []));
+      return new Set(ler(chavePessoal("favorites"), []));
     },
     setFavorites(set) {
-      gravar("favorites", [...set]);
+      gravar(chavePessoal("favorites"), [...set]);
     },
 
     // ---------- Recentes ----------
     getRecents() {
-      return ler("recents", []);
+      return ler(chavePessoal("recents"), []);
     },
     addRecent(item) {
-      const lista = ler("recents", []).filter((i) => String(i.id) !== String(item.id));
+      const chave = chavePessoal("recents");
+      const lista = ler(chave, []).filter((i) => String(i.id) !== String(item.id));
       lista.unshift({ ...item, vistoEm: Date.now() });
-      gravar("recents", lista.slice(0, 40));
+      gravar(chave, lista.slice(0, 40));
     },
 
     // ---------- Progresso / continuar assistindo ----------
     getProgress() {
-      return ler("progress", {});
+      return ler(chavePessoal("progress"), {});
     },
     saveProgress(id, dados) {
-      const mapa = ler("progress", {});
+      const chave = chavePessoal("progress");
+      const mapa = ler(chave, {});
       mapa[String(id)] = { ...(mapa[String(id)] || {}), ...dados, atualizadoEm: Date.now() };
-      gravar("progress", mapa);
+      gravar(chave, mapa);
     },
     removeProgress(id) {
-      const mapa = ler("progress", {});
+      const chave = chavePessoal("progress");
+      const mapa = ler(chave, {});
       delete mapa[String(id)];
-      gravar("progress", mapa);
+      gravar(chave, mapa);
     },
     getContinueWatching() {
-      const mapa = ler("progress", {});
+      const mapa = ler(chavePessoal("progress"), {});
       return Object.entries(mapa)
         .map(([id, dados]) => ({ id, ...dados }))
         .filter((i) => i.progresso > 0 && i.progresso < 95)

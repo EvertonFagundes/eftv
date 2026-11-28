@@ -135,6 +135,12 @@
             android:theme="@style/Theme.EFTV.NoActionBar" />
 
         <activity
+            android:name=".ProfilesActivity"
+            android:exported="false"
+            android:theme="@style/Theme.EFTV.NoActionBar"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
+
+        <activity
             android:name=".SeriesActivity"
             android:exported="false"
             android:theme="@style/Theme.EFTV.NoActionBar" />

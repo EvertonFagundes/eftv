@@ -31,6 +31,25 @@ Código da TV: sem `0/O` e `1/I`, exibido como `ABCD-EFGH`, expira em
 
 ---
 
+## Perfis — `/profiles`
+
+| Método | Rota | Uso |
+|---|---|---|
+| GET | `/profiles` | lista os perfis da conta + `max_profiles` (5) |
+| POST | `/profiles` | cria um perfil (`name`, `avatar`, `avatar_image` opcional) |
+| PATCH | `/profiles/{id}` | atualiza nome/avatar/foto (campo ausente é mantido) |
+| PUT | `/profiles/{id}` | mesma atualização, usada pelo Android |
+| DELETE | `/profiles/{id}` | exclui um perfil (o último não pode ser excluído) |
+
+`GET /profiles` responde `{ "profiles": [...], "max_profiles": 5 }`. Cada perfil
+tem `id`, `name`, `avatar`, `avatar_image`, `created_at` e `updated_at`. Se a
+conta ainda não tem perfil, o backend cria o perfil padrão na primeira consulta.
+`avatar` aceita `star`, `movie`, `series`, `live`, `sports`, `music`, `kids` e
+`news`; `avatar_image` é um data URI JPEG/PNG/WebP de até 160 KB decodificados.
+Nomes duplicados, vazios ou com mais de 30 caracteres são rejeitados.
+
+---
+
 ## Player — `/player`
 
 | Método | Rota | Uso |
@@ -142,6 +161,7 @@ servidor, limite de aparelhos e versão publicada do app.
 ## Modelos relevantes
 
 - `users` — conta, e-mail verificado, admin, ativo.
+- `viewer_profiles` — perfis da conta (nome, avatar, foto), até 5 por usuário.
 - `subscriptions` — status (`trial`, `active`, `past_due`, `cancelled`, `expired`),
   período, `cancel_at_period_end`, avisos enviados (`trial_reminder_sent_at`,
   `payment_failed_notified_at`).

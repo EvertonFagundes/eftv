@@ -14,6 +14,7 @@ import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
 import com.eftv.android.data.CatalogStore
 import com.eftv.android.data.DeviceIdentity
+import com.eftv.android.data.ProfileStore
 import com.eftv.android.data.SessionStore
 import com.eftv.android.data.api.EftvApi
 import com.eftv.android.databinding.ActivitySettingsBinding
@@ -84,6 +85,8 @@ class SettingsActivity : AppCompatActivity() {
             try {
                 api.deleteAccount(token)
                 session.clear()
+                ProfileStore(this@SettingsActivity).clear()
+                CatalogStore.get(this@SettingsActivity).setActiveProfile("")
                 Toast.makeText(
                     this@SettingsActivity,
                     R.string.settings_delete_account_done,
@@ -133,6 +136,16 @@ class SettingsActivity : AppCompatActivity() {
             findPreference<Preference>("pref_delete_account")?.setOnPreferenceClickListener {
                 (activity as? SettingsActivity)?.confirmDeleteAccount()
                 true
+            }
+
+            // Perfis: só faz sentido com conta no backend.
+            findPreference<Preference>("pref_profiles")?.apply {
+                isVisible = !BuildConfig.LOCAL_MODE &&
+                    SessionStore(requireContext()).hasSession()
+                setOnPreferenceClickListener {
+                    startActivity(Intent(requireContext(), ProfilesActivity::class.java))
+                    true
+                }
             }
 
             // Margem de seguranca da TV: so faz sentido (e so aparece) em

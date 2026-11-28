@@ -259,6 +259,18 @@
       <!-- Ajustes -->
       <section class="view hidden" id="view-ajustes" data-view="ajustes">
 
+        <div class="settings-group hidden" id="settings-perfis-grupo">
+          <div class="settings-group-title">Conta</div>
+          <button type="button" class="settings-row settings-action" id="btn-perfis-ajustes">
+            <span class="row-icon" data-icon="profiles"></span>
+            <span class="row-text">
+              <strong>Perfis</strong>
+              <small>Criar, editar e trocar de perfil.</small>
+            </span>
+            <span class="icon icon-sm" data-icon="chevron-right"></span>
+          </button>
+        </div>
+
         <div class="settings-group">
           <div class="settings-group-title">TV e tela</div>
           <div class="settings-row">
@@ -358,7 +370,7 @@
             <span class="row-icon" data-icon="info"></span>
             <span class="row-text">
               <strong>Versão do app</strong>
-              <small id="app-version">Web PWA · v1.3.1</small>
+              <small id="app-version">Web PWA · v1.4.0</small>
             </span>
           </button>
         </div>
@@ -416,12 +428,15 @@
   <div class="menu-scrim hidden" id="overlay"></div>
   <div class="overflow-menu hidden" id="menu-overflow" role="menu" aria-label="Mais opções">
     <div class="menu-header">
-      <span class="menu-avatar" data-icon="user"></span>
+      <span class="menu-avatar" id="menu-avatar" data-icon="user"></span>
       <div class="menu-user">
         <strong id="sidebar-user">Convidado</strong>
-        <small>EFTV Web</small>
+        <small id="sidebar-profile-email">EFTV Web</small>
       </div>
     </div>
+    <button type="button" class="menu-item hidden" id="btn-perfis" role="menuitem">
+      <span class="icon" data-icon="profiles"></span> Trocar de perfil
+    </button>
     <button type="button" class="menu-item nav-link" data-view="conta" role="menuitem">
       <span class="icon" data-icon="card"></span> Minha assinatura
     </button>
@@ -452,6 +467,85 @@
       <span class="icon" data-icon="logout"></span> Sair da conta
     </button>
   </div>
+
+  <!-- ===== Perfis (quem está assistindo?) ===== -->
+  <dialog id="profiles-modal" class="modal">
+    <div class="modal-card profiles-card">
+      <button class="icon-button modal-close" id="profiles-close" aria-label="Fechar" data-icon="close"></button>
+      <h3>Quem está assistindo?</h3>
+      <p>Cada perfil tem seus próprios favoritos, histórico e progresso neste aparelho.</p>
+      <div class="profiles-grid" id="profiles-grid"></div>
+      <p class="modal-hint" id="profiles-hint">Até 5 perfis por conta.</p>
+    </div>
+  </dialog>
+
+  <!-- ===== Editar perfil ===== -->
+  <dialog id="profile-edit-modal" class="modal">
+    <div class="modal-card profile-edit-card">
+      <button class="icon-button modal-close" id="profile-edit-close" aria-label="Fechar" data-icon="close"></button>
+      <h3 id="profile-edit-title">Novo perfil</h3>
+      <div class="profile-edit-preview" id="profile-edit-preview"></div>
+      <div class="profile-photo-actions">
+        <button type="button" class="btn btn-text" id="btn-profile-photo">Escolher foto</button>
+        <button type="button" class="btn btn-text hidden" id="btn-profile-remove-photo">Remover foto</button>
+        <input type="file" id="profile-photo-input" accept="image/*" hidden>
+      </div>
+      <div class="profile-field">
+        <label for="profile-name-input">Nome do perfil</label>
+        <input type="text" id="profile-name-input" maxlength="30" autocomplete="off" placeholder="Ex.: Ana">
+      </div>
+      <div class="profile-avatar-label">Avatar</div>
+      <div class="profile-avatar-options" id="profile-avatar-options"></div>
+      <p class="profile-edit-error hidden" id="profile-edit-error"></p>
+      <div class="profile-edit-actions">
+        <button type="button" class="btn btn-outline danger hidden" id="btn-profile-delete">Excluir</button>
+        <button type="button" class="btn btn-primary" id="btn-profile-save">Salvar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ===== Estilo da legenda ===== -->
+  <dialog id="subtitle-style-modal" class="modal">
+    <div class="modal-card subtitle-style-card">
+      <button class="icon-button modal-close" id="subtitle-style-close" aria-label="Fechar" data-icon="close"></button>
+      <h3>Estilo da legenda</h3>
+      <p>Ajuste o texto das legendas. As preferências ficam salvas neste aparelho.</p>
+      <div class="subtitle-preview" id="subtitle-preview">Exemplo de legenda</div>
+      <div class="profile-field">
+        <label for="subtitle-size">Tamanho <span id="subtitle-size-value">100%</span></label>
+        <input type="range" id="subtitle-size" min="70" max="180" step="10" value="100">
+      </div>
+      <div class="profile-field">
+        <label for="subtitle-color">Cor do texto</label>
+        <select id="subtitle-color">
+          <option value="white">Branco</option>
+          <option value="yellow">Amarelo</option>
+          <option value="green">Verde</option>
+          <option value="cyan">Ciano</option>
+        </select>
+      </div>
+      <div class="profile-field">
+        <label for="subtitle-bg">Fundo</label>
+        <select id="subtitle-bg">
+          <option value="translucent">Escuro translúcido</option>
+          <option value="black">Preto</option>
+          <option value="none">Sem fundo</option>
+        </select>
+      </div>
+      <div class="profile-field">
+        <label for="subtitle-edge">Contorno</label>
+        <select id="subtitle-edge">
+          <option value="outline">Contorno</option>
+          <option value="shadow">Sombra</option>
+          <option value="none">Nenhum</option>
+        </select>
+      </div>
+      <div class="profile-edit-actions">
+        <button type="button" class="btn btn-outline" id="btn-subtitle-style-reset">Padrão</button>
+        <button type="button" class="btn btn-primary" id="btn-subtitle-style-save">Salvar</button>
+      </div>
+    </div>
+  </dialog>
 
   <!-- ===== Player ===== -->
   <div class="player-wrap hidden" id="player-wrap">
@@ -592,7 +686,7 @@
       </div>
 
       <p class="auth-legal">Ao continuar você concorda com os <a href="../../termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="../../privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</p>
-      <p class="auth-version">Versão <span data-app-version>1.3.1</span></p>
+      <p class="auth-version">Versão <span data-app-version>1.4.0</span></p>
     </div>
   </dialog>
 

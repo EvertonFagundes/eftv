@@ -20,6 +20,7 @@ from app.routes import (
     channels_router,
     plans_router,
     player_router,
+    profiles_router,
     subscriptions_router,
 )
 from app.routes.app_client import apk_download
@@ -250,6 +251,7 @@ app.include_router(channels_router)
 app.include_router(categories_router)
 app.include_router(subscriptions_router)
 app.include_router(player_router)
+app.include_router(profiles_router)
 app.include_router(admin_router)
 app.include_router(app_router)
 
