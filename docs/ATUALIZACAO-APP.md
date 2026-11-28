@@ -9,11 +9,11 @@ EFTV.
 
 | Item | Valor |
 | --- | --- |
-| Versão | `1.5.32` (`versionCode 57`) |
-| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.32> |
-| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.32/eftv-v1.5.32.apk> |
-| SHA-256 | `bfb06c0a7928aeaad76de495db2ff8cb821899ac0e757e6b8552e79ef01b82b7` |
-| Tamanho | 40.031.524 bytes |
+| Versão | `1.5.33` (`versionCode 58`) |
+| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.33> |
+| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk> |
+| SHA-256 | preenchido após o workflow Android Release publicar a tag |
+| Tamanho | preenchido após o workflow Android Release publicar a tag |
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma da 1.5.30/1.5.31) |
 
 O APK publicado é baixado de volta do GitHub, verificado com `apksigner` e
@@ -50,9 +50,9 @@ concedida, o download continua sozinho.
 
    ```json
    {
-     "version_code": 57,
-     "version_name": "1.5.32",
-     "apk_url": "https://github.com/.../eftv-v1.5.32.apk",
+     "version_code": 58,
+     "version_name": "1.5.33",
+     "apk_url": "https://github.com/.../eftv-v1.5.33.apk",
      "notes": "novidades desta versao",
      "mandatory": false,
      "update_available_from": true
@@ -94,12 +94,12 @@ Arquivos principais:
 >
 > ```powershell
 > git push origin main
-> git tag -a v1.5.32 -m "EFTV 1.5.32 (versionCode 57)"
-> git push origin v1.5.32
+> git tag -a v1.5.33 -m "EFTV 1.5.33 (versionCode 58)"
+> git push origin v1.5.33
 > ```
 >
 > O asset fica em
-> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.32/eftv-v1.5.32.apk`.
+> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk`.
 > Acompanhe em **Actions → Android Release**. O build local abaixo é apenas
 > para validar antes de publicar.
 

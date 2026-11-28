@@ -3,6 +3,28 @@
 > **Retomada em outra máquina:** leia `docs/ESTADO-ATUAL.md`. Ele tem versões,
 > comandos de teste em 4G, hipóteses e o que falta para concluir.
 
+## Metadados completos de filmes e séries (28/11/2026 — web 1.4.2 / Android 1.5.33)
+
+- [x] **Web/PWA 1.4.2 (SW `eftv-web-v14`)**: `metadata.js` reescrito com
+  limpeza robusta de título (prefixos do provedor/grupo, qualidade, idioma,
+  marcadores de episódio; anos do título preservados), variantes de busca,
+  desempate por ano, Wikidata PT-first + Wikipédia + TVMaze em paralelo, limite
+  de 7 s por fonte, repetição em 429/5xx com `Retry-After`, deduplicação e cache
+  `eftv:metadata:v2` (sucesso 30 dias, “não encontrado” 1 hora; falha de
+  rede/429 nunca é cacheada).
+- [x] **Ficha no web**: sinopse, ano, elenco, direção, roteiro, gêneros,
+  duração, nota, país, idioma, emissora, temporadas/episódios, situação, pôster
+  da API como reserva da logo e link da fonte, nos modais de filme e série.
+- [x] **Android 1.5.33 (`versionCode 58`)**: `TitleMetadataRepository` com a
+  mesma limpeza, fontes, campos, cache e deduplicação; `DetailsActivity` e
+  `SeriesActivity` mostram a ficha, o pôster da API e o link da fonte clicável.
+- [x] **Testes**: `testar-metadados.js` 14/14, `testar-playlist.js` 9/9,
+  `testar-app.js` completo, `:app:testDebugUnitTest` e `assembleRelease` OK.
+- [ ] **Publicar a release `v1.5.33`** pelo workflow Android Release e atualizar
+  o Render para 58/1.5.33 + URL do APK.
+- [ ] **Validar no aparelho** a ficha completa, o pôster da API e o link da
+  fonte em um filme e em uma série reais.
+
 ## Web/PWA em qualquer navegador (28/11/2026)
 
 O bloqueio do catálogo no navegador não é falta de tela: é provisionamento
@@ -250,10 +272,11 @@ via Checkout Pro, mantendo o cartão recorrente como está.
   `bfb06c0a7928aeaad76de495db2ff8cb821899ac0e757e6b8552e79ef01b82b7`,
   assinatura SHA-256 `b23096e6…` (a mesma da 1.5.31), `versionCode 57` e
   `versionName 1.5.32`.
-- [ ] **Atualizar o Render** para 57/1.5.32 e a URL da release; conferir
+- [ ] **Atualizar o Render** para 58/1.5.33 e a URL da release; conferir
   `GET https://eftv.onrender.com/app/version`. O job `deploy-render` do CI foi
   pulado porque o secret `RENDER_DEPLOY_HOOK` está vazio: publique manualmente
   pelo dashboard (ou configure o secret com a URL do deploy hook do Render).
+  — **substituído pela 1.5.33** (ver seção de metadados acima).
 - [ ] **Testar no aparelho**: instalar 1.5.32 por cima da 1.5.31, abrir
   **Pagar com Pix**, pagar o QR e conferir 30 dias sem renovação; confirmar que
   o cartão continua funcionando.

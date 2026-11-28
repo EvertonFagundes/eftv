@@ -133,12 +133,18 @@ independente em [`web/`](../web/), com paridade com o app Android:
 - app instalável em `web/app/` (manifest, service worker, ícones PNG, prints);
 - player HLS/MPEG-TS/DASH/MP4, heartbeat de sessão, limite de 1 tela, 2 dispositivos;
 - login, catálogo paginado, categorias (com busca), A-Z, favoritos, continuar assistindo com carrossel na home;
-- **Detalhes de filmes e séries**: o card do filme abre um modal com sinopse,
-  ano, elenco, direção, gêneros e duração; o modal da série ganhou o mesmo bloco.
-  A playlist manda primeiro (atributos opcionais `tvg-description`, `tvg-year`,
-  `tvg-cast`, `tvg-genre`, `tvg-rating`, `tvg-director`, `tvg-duration`) e o que
-  faltar é buscado em fontes gratuitas e sem chave (Wikidata + Wikipédia PT, com
-  TVMaze para séries), com cache local de 30 dias;
+- **Detalhes de filmes e séries (1.4.2)**: o card do filme abre um modal com
+  sinopse, ano, elenco, direção, roteiro, gêneros, duração, nota, país, idioma,
+  emissora, temporadas/episódios, situação, pôster e link da fonte. O modal da
+  série ganhou o mesmo bloco. A playlist manda primeiro (atributos opcionais
+  `tvg-description`, `tvg-year`, `tvg-cast`, `tvg-genre`, `tvg-rating`,
+  `tvg-director`, `tvg-duration`) e o que faltar é buscado em fontes gratuitas e
+  sem chave (Wikidata + Wikipédia PT, com TVMaze para séries). O título é
+  limpo de prefixos do provedor/grupo, qualidade, idioma e marcadores de
+  episódio, preservando anos que fazem parte do nome (Blade Runner 2049, 2012).
+  As consultas rodam em paralelo, com limite de 7 s por fonte, repetição em
+  429/5xx e deduplicação de chamadas simultâneas. Sucesso fica em cache por
+  30 dias; “não encontrado” por 1 hora; falha de rede/429 nunca vira cache;
 - **Favoritos de filmes e séries**: estrela nos cards, no modal de detalhes do
   filme e no modal da série; a aba Favoritos mostra o card da série e reabre as
   temporadas ao tocar;

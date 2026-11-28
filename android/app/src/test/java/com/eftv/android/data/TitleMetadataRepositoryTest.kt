@@ -16,13 +16,57 @@ class TitleMetadataRepositoryTest {
     }
 
     @Test
-    fun `remove marcador de episodio`() {
+    fun `remove prefixo de grupo e genero`() {
+        assertEquals(
+            "Matrix",
+            TitleMetadataRepository.limparTitulo("Filmes | Ação: Matrix").first,
+        )
+        assertEquals(
+            "Breaking Bad",
+            TitleMetadataRepository.limparTitulo("Séries | Drama: Breaking Bad S01E01").first,
+        )
+        assertEquals(
+            "Matrix",
+            TitleMetadataRepository.limparTitulo("Ação: Matrix").first,
+        )
+    }
+
+    @Test
+    fun `remove marcador de episodio e o titulo do episodio`() {
         val (titulo, ano) = TitleMetadataRepository.limparTitulo(
             "The Walking Dead S01E02 Guts",
         )
 
-        assertEquals("The Walking Dead Guts", titulo)
+        assertEquals("The Walking Dead", titulo)
         assertEquals(0, ano)
+    }
+
+    @Test
+    fun `preserva anos que fazem parte do titulo`() {
+        assertEquals(
+            "Blade Runner 2049",
+            TitleMetadataRepository.limparTitulo("Blade Runner 2049 (2017)").first,
+        )
+        assertEquals(
+            2017,
+            TitleMetadataRepository.limparTitulo("Blade Runner 2049 (2017)").second,
+        )
+        assertEquals(
+            "2012",
+            TitleMetadataRepository.limparTitulo("2012 (2009)").first,
+        )
+        assertEquals(
+            2009,
+            TitleMetadataRepository.limparTitulo("2012 (2009)").second,
+        )
+        assertEquals(
+            "1917",
+            TitleMetadataRepository.limparTitulo("1917").first,
+        )
+        assertEquals(
+            "2001: A Space Odyssey",
+            TitleMetadataRepository.limparTitulo("2001: A Space Odyssey").first,
+        )
     }
 
     @Test

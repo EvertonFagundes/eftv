@@ -1,9 +1,14 @@
 package com.eftv.android
 
 import android.content.Intent
+import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -20,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import kotlin.math.roundToInt
 
 /**
  * Detalhe de uma serie: capa, abas de temporada e a lista de episodios.
@@ -224,10 +230,11 @@ class SeriesActivity : AppCompatActivity() {
     )
 
     private fun renderMetadados(meta: TitleMetadata) {
-        val partes = ArrayList<String>(3)
+        val partes = ArrayList<String>(4)
         if (meta.ano > 0) partes.add(meta.ano.toString())
         if (meta.duracaoMinutos > 0) partes.add("${meta.duracaoMinutos} min")
         if (meta.nota.isNotBlank()) partes.add("★ ${meta.nota}")
+        if (meta.status.isNotBlank()) partes.add(meta.status)
         binding.seriesMeta.text = partes.joinToString(" · ")
         binding.seriesMeta.isVisible = partes.isNotEmpty()
 
@@ -236,14 +243,112 @@ class SeriesActivity : AppCompatActivity() {
         }
 
         val extras = ArrayList<String>(3)
-        if (meta.diretor.isNotBlank()) extras.add(getString(R.string.details_director) + ": " + meta.diretor)
+        if (meta.diretor.isNotBlank()) {
+            extras.add(getString(R.string.details_director) + ": " + meta.diretor)
+        }
         if (meta.generos.isNotEmpty()) extras.add(meta.generos.joinToString(" · "))
         if (meta.elenco.isNotEmpty()) {
-            extras.add(getString(R.string.details_cast) + ": " + meta.elenco.take(8).joinToString(" · "))
+            extras.add(
+                getString(R.string.details_cast) + ": " +
+                    meta.elenco.take(10).joinToString(" · "),
+            )
         }
         binding.seriesCast.text = extras.joinToString(" · ")
         binding.seriesCast.isVisible = extras.isNotEmpty()
+
+        renderFicha(meta)
+        renderFonte(meta)
     }
+
+    private fun renderFicha(meta: TitleMetadata) {
+        val ficha = binding.seriesFicha
+        ficha.removeAllViews()
+        adicionarLinha(ficha, getString(R.string.details_writer), meta.roteiro)
+        adicionarLinha(ficha, getString(R.string.details_country), meta.pais)
+        adicionarLinha(ficha, getString(R.string.details_language), meta.idioma)
+        adicionarLinha(ficha, getString(R.string.details_network), meta.emissora)
+
+        val temporadas = ArrayList<String>(2)
+        if (meta.temporadas > 0) {
+            temporadas.add(
+                resources.getQuantityString(
+                    R.plurals.series_seasons_count,
+                    meta.temporadas,
+                    meta.temporadas,
+                ),
+            )
+        }
+        if (meta.episodios > 0) {
+            temporadas.add(
+                resources.getQuantityString(
+                    R.plurals.series_episodes_count,
+                    meta.episodios,
+                    meta.episodios,
+                ),
+            )
+        }
+        adicionarLinha(ficha, getString(R.string.details_seasons), temporadas.joinToString(" · "))
+        adicionarLinha(ficha, getString(R.string.details_status), meta.status)
+        ficha.isVisible = ficha.childCount > 0
+    }
+
+    private fun adicionarLinha(container: LinearLayout, rotulo: String, valor: String) {
+        if (valor.isBlank()) return
+        val linha = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8) }
+        }
+        val label = TextView(this).apply {
+            text = rotulo
+            setTextColor(ContextCompat.getColor(this@SeriesActivity, R.color.primary))
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(
+                dp(96),
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        val value = TextView(this).apply {
+            text = valor
+            setTextColor(ContextCompat.getColor(this@SeriesActivity, R.color.on_surface_variant))
+            textSize = 14f
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f,
+            )
+        }
+        linha.addView(label)
+        linha.addView(value)
+        container.addView(linha)
+    }
+
+    private fun renderFonte(meta: TitleMetadata) {
+        val fonte = binding.seriesSource
+        val rotulo = meta.fonte.ifBlank { meta.link }
+        if (rotulo.isBlank()) {
+            fonte.text = ""
+            fonte.setOnClickListener(null)
+            fonte.isVisible = false
+            return
+        }
+        fonte.text = getString(R.string.details_source, rotulo)
+        fonte.isVisible = true
+        if (meta.link.isNotBlank()) {
+            fonte.setOnClickListener {
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(meta.link)))
+                }
+            }
+        } else {
+            fonte.setOnClickListener(null)
+        }
+    }
+
+    private fun dp(valor: Int): Int = (valor * resources.displayMetrics.density).roundToInt()
 
     private fun carregarFavorito() {
         if (seriesKey.isBlank()) {

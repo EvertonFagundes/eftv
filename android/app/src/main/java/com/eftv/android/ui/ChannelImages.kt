@@ -42,7 +42,7 @@ import timber.log.Timber
  * pelo titulo da serie. Sem resultado, mantemos a capa gerada em vez de
  * mostrar a imagem errada do provedor. Canais e filmes nao mudam.
  */
-fun ImageView.loadChannelArt(channel: Channel, fallbackRes: Int) {
+fun ImageView.loadChannelArt(channel: Channel, fallbackRes: Int, apiPoster: String? = null) {
     // Series: ignora o logo do provedor (ele e o responsavel pelas imagens
     // aleatorias) e busca a capa pelo titulo. Vale para cards agrupados, itens
     // soltos da aba Series e episodios em "Continuar assistindo".
@@ -63,7 +63,11 @@ fun ImageView.loadChannelArt(channel: Channel, fallbackRes: Int) {
     setImageDrawable(null)
 
     if (logo.isBlank()) {
-        background = CoverPlaceholder.drawable(context, channel.name, channel.kind, fallbackRes)
+        if (!apiPoster.isNullOrBlank()) {
+            loadPublicArt(apiPoster, channel.name, fallbackRes)
+        } else {
+            background = CoverPlaceholder.drawable(context, channel.name, channel.kind, fallbackRes)
+        }
         return
     }
 
@@ -79,7 +83,40 @@ fun ImageView.loadChannelArt(channel: Channel, fallbackRes: Int) {
 
     val first = if (useProxyFirst) proxyUrl else logo
     val second = if (first == logo) proxyUrl else logo
-    loadArtwork(first, second, channel, fallbackRes)
+    loadArtwork(first, second, channel, fallbackRes) {
+        // A logo da playlist falhou: usa o poster da API publica, quando ha.
+        if (!apiPoster.isNullOrBlank()) {
+            loadPublicArt(apiPoster, channel.name, fallbackRes)
+        }
+    }
+}
+
+/**
+ * Poster vindo de API publica (Wikipédia/TVMaze), sem os headers do provedor.
+ * Usado como reserva quando a logo da playlist falta ou falha.
+ */
+fun ImageView.loadPublicArt(url: String, title: String, fallbackRes: Int) {
+    val limpo = url.trim()
+    if (limpo.isBlank()) return
+
+    val proxy = LocalServer.artworkProxyUrl(limpo)
+    val proxyFirst = proxy != limpo &&
+        LocalServer.isServerReady() &&
+        NetworkInfo.label(context) == "movel"
+    val first = if (proxyFirst) proxy else limpo
+    val second = if (first == limpo) proxy else limpo
+    loadArtwork(
+        first,
+        second,
+        Channel(
+            name = title,
+            group = "",
+            logo = limpo,
+            url = "",
+            kind = ChannelKind.MOVIE,
+        ),
+        fallbackRes,
+    )
 }
 
 /**

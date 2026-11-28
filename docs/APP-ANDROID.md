@@ -1,7 +1,7 @@
 # EFTV Android — documentação técnica
 
 App do assinante para celular, tablet e **Android TV / TV box** (o mesmo APK).
-Versão atual: **1.5.32** (`versionCode 57`) · `minSdk 24` · `targetSdk 34` ·
+Versão atual: **1.5.33** (`versionCode 58`) · `minSdk 24` · `targetSdk 34` ·
 Media3/ExoPlayer 1.3.1 · Kotlin.
 
 > Regra do projeto: o usuário **não** cadastra playlist no app. O catálogo vem
@@ -113,13 +113,18 @@ de TV pedir o código. Ver `docs/TV.md`.
   (espelhar o celular para uma TV que já tem o EFTV piora qualidade, atraso e
   bateria). Também saíram as permissões `RECORD_AUDIO`,
   `FOREGROUND_SERVICE_MEDIA_PROJECTION` e `CHANGE_WIFI_MULTICAST_STATE`.
-- **Detalhes de filmes e séries (1.5.26)**: o card do filme abre
-  `DetailsActivity` com sinopse, ano, elenco, direção, gêneros, duração e nota.
-  A tela da série ganhou o mesmo bloco de informações. Os dados vêm primeiro dos
-  atributos opcionais do `#EXTINF` (`tvg-description`, `tvg-year`, `tvg-cast`,
-  `tvg-genre`, `tvg-rating`, `tvg-director`, `tvg-duration`); o que faltar é
-  completado por `TitleMetadataRepository` (Wikidata + Wikipédia PT, com TVMaze
-  como reserva para séries) e fica em cache por 30 dias.
+- **Detalhes de filmes e séries (1.5.33)**: o card do filme abre
+  `DetailsActivity` com sinopse, ano, elenco, direção, roteiro, gêneros, duração,
+  nota, país, idioma, emissora, situação, pôster e link da fonte. A tela da série
+  ganhou o mesmo bloco. Os dados vêm primeiro dos atributos opcionais do
+  `#EXTINF` (`tvg-description`, `tvg-year`, `tvg-cast`, `tvg-genre`,
+  `tvg-rating`, `tvg-director`, `tvg-duration`); o que faltar é completado por
+  `TitleMetadataRepository` (Wikidata + Wikipédia PT, com TVMaze para séries).
+  O título é limpo de prefixos do provedor/grupo, qualidade, idioma e
+  marcadores de episódio, preservando anos que fazem parte do nome. As fontes
+  rodam em paralelo (limite de 7 s cada), com repetição em 429/5xx e
+  deduplicação; sucesso fica em cache por 30 dias, “não encontrado” por 1 hora
+  e falha de rede/429 nunca vira cache.
 - **Favoritos de filmes e séries (1.5.26)**: estrela nos cards, na tela de
   detalhes do filme e no topo da série. Séries são gravadas por `series_key`
   (tabela `favorite_series`), então a aba Favoritos mostra o card agrupado da

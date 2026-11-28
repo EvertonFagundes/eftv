@@ -216,7 +216,7 @@ function verificar(condicao, mensagem) {
     verificar(inicial.trialBanner === true, "aviso de fim de teste existe");
     verificar(inicial.proxyCampo === true, "ajuste de proxy local existe");
     verificar(inicial.overscanCampo === true, "ajuste de overscan existe");
-    verificar(inicial.versao.includes("1.4.1"), "versão web exibida");
+    verificar(inicial.versao.includes("1.4.2"), "versão web exibida");
     verificar(
       inicial.categoriaLabel.includes("Categoria:") && inicial.categoriaLabel.includes("Todos"),
       "botão de categoria mostra 'Categoria: Todos'"
@@ -467,6 +467,34 @@ function verificar(condicao, mensagem) {
     );
     verificar(cardsSeries === 1, "aba Séries exibiu o card da série");
 
+    await avaliar(
+      cdp,
+      sessionId,
+      `(() => {
+        window.__eftvMetaOriginal = window.EFTV_METADATA.buscar;
+        window.EFTV_METADATA.buscar = async (item) => ({
+          titulo: item.nome,
+          sinopse: 'Sinopse de teste da série.',
+          ano: 2010,
+          elenco: ['Ator Série', 'Atriz Série'],
+          generos: ['Drama', 'Terror'],
+          diretor: 'Diretor Série',
+          roteiro: 'Roteirista Série',
+          duracao: 45,
+          nota: '8.6',
+          pais: 'Estados Unidos',
+          idioma: 'Inglês',
+          emissora: 'AMC',
+          status: 'Encerrada',
+          temporadas: 11,
+          episodios: 177,
+          poster: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect width="100" height="150" fill="#123"/></svg>'),
+          link: 'https://pt.wikipedia.org/wiki/Teste',
+          fonte: 'Teste'
+        });
+      })()`
+    );
+
     await avaliar(cdp, sessionId, `document.querySelector('#grid-series .item-card').click()`);
     await ESPERA(400);
     const modal = await avaliar(
@@ -475,12 +503,32 @@ function verificar(condicao, mensagem) {
       `(() => ({
         aberto: document.querySelector('#serie-modal').open,
         titulo: document.querySelector('#serie-titulo').textContent,
-        episodios: document.querySelectorAll('#serie-temporadas .serie-episodio').length
+        episodios: document.querySelectorAll('#serie-temporadas .serie-episodio').length,
+        sinopse: document.querySelector('#serie-sinopse').textContent,
+        ficha: document.querySelector('#serie-ficha')?.textContent || '',
+        fonte: document.querySelector('#serie-fonte a')?.href || '',
+        poster: document.querySelector('#serie-poster img')?.getAttribute('src') || ''
       }))()`
     );
     verificar(modal.aberto === true, "modal de série abriu");
     verificar(modal.titulo === "The Walking Dead", "título da série correto");
     verificar(modal.episodios === 2, "modal listou os 2 episódios");
+    verificar(
+      modal.sinopse.includes("Sinopse de teste") &&
+        modal.ficha.includes("Estados Unidos") &&
+        modal.ficha.includes("177 episódios"),
+      "modal de série mostra sinopse e ficha completa"
+    );
+    verificar(
+      modal.fonte.includes("wikipedia.org/wiki/Teste") && modal.poster.startsWith("data:image/svg+xml"),
+      "modal de série mostra fonte e pôster da API"
+    );
+
+    await avaliar(
+      cdp,
+      sessionId,
+      `(() => { window.EFTV_METADATA.buscar = window.__eftvMetaOriginal; })()`
+    );
 
     await avaliar(
       cdp,
@@ -576,8 +624,17 @@ function verificar(condicao, mensagem) {
           elenco: ['Ator Um', 'Atriz Dois'],
           generos: ['Ação'],
           diretor: 'Diretor Teste',
+          roteiro: 'Roteirista Teste',
           duracao: 120,
-          nota: '',
+          nota: '8.2',
+          pais: 'Estados Unidos',
+          idioma: 'Inglês',
+          emissora: 'Netflix',
+          status: 'Lançado',
+          temporadas: 0,
+          episodios: 0,
+          poster: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect width="100" height="150" fill="#321"/></svg>'),
+          link: 'https://pt.wikipedia.org/wiki/Teste',
           fonte: 'Teste'
         });
         try {
@@ -605,6 +662,9 @@ function verificar(condicao, mensagem) {
             sinopse: document.querySelector('#details-sinopse').textContent,
             chips: [...document.querySelectorAll('#details-chips .details-chip')].map((c) => c.textContent),
             elenco: document.querySelector('#details-elenco').textContent,
+            ficha: document.querySelector('#details-ficha')?.textContent || '',
+            fonte: document.querySelector('#details-fonte a')?.href || '',
+            poster: document.querySelector('#details-poster img')?.getAttribute('src') || '',
             carregando: !document.querySelector('#details-loading').classList.contains('hidden')
           };
         } finally {
@@ -622,6 +682,18 @@ function verificar(condicao, mensagem) {
     verificar(
       detalhesFilme.elenco.includes("Ator Um") && detalhesFilme.carregando === false,
       "modal de detalhes mostra elenco e encerra o carregamento"
+    );
+    verificar(
+      detalhesFilme.ficha.includes("Estados Unidos") &&
+        detalhesFilme.ficha.includes("Inglês") &&
+        detalhesFilme.ficha.includes("Roteirista Teste") &&
+        detalhesFilme.ficha.includes("Lançado"),
+      "modal de detalhes mostra ficha completa"
+    );
+    verificar(
+      detalhesFilme.fonte.includes("wikipedia.org/wiki/Teste") &&
+        detalhesFilme.poster.startsWith("data:image/svg+xml"),
+      "modal de detalhes mostra fonte e pôster da API"
     );
     verificar(
       detalhesFilme.favoritoAtivo === true &&

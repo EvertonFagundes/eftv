@@ -141,6 +141,35 @@
         app:layout_constraintTop_toBottomOf="@id/seriesSynopsis"
         tools:text="Elenco: Jenna Ortega · Emma Myers" />
 
+    <LinearLayout
+        android:id="@+id/seriesFicha"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="16dp"
+        android:orientation="vertical"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/seriesCast"
+        tools:visibility="visible" />
+
+    <TextView
+        android:id="@+id/seriesSource"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:textColor="@color/on_surface_variant"
+        android:textSize="11sp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/seriesFicha"
+        tools:text="Informações: Wikidata · Wikipédia" />
+
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/seasonTabs"
         android:layout_width="0dp"
@@ -151,7 +180,7 @@
         android:background="@color/background"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/seriesCast"
+        app:layout_constraintTop_toBottomOf="@id/seriesSource"
         app:tabIndicator="@drawable/tab_indicator"
         app:tabIndicatorColor="@color/primary"
         app:tabIndicatorFullWidth="true"

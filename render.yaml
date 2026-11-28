@@ -62,13 +62,13 @@ services:
       - key: FREE_TRIAL_DAYS
         value: "7"
       - key: APP_LATEST_VERSION_CODE
-        value: "57"
+        value: "58"
       - key: APP_LATEST_VERSION_NAME
-        value: "1.5.32"
+        value: "1.5.33"
       - key: APP_APK_URL
-        value: https://github.com/EvertonFagundes/eftv/releases/download/v1.5.32/eftv-v1.5.32.apk
+        value: https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk
       - key: APP_UPDATE_NOTES
-        value: "Pagamento com Pix (30 dias, sem renovação automática) e manutenção geral do app."
+        value: "Metadados completos de filmes e séries: sinopse, elenco, direção, roteiro, país, idioma, emissora, temporadas, situação, pôster e fonte. Também inclui o Pix de 30 dias no checkout."
       - key: CORS_ORIGINS
         value: https://evertonfagundes.github.io
       - key: FRONTEND_URL

@@ -331,6 +331,12 @@
     <string name="details_cast">Elenco</string>
     <string name="details_director">Direção</string>
     <string name="details_genres">Gêneros</string>
+    <string name="details_writer">Roteiro</string>
+    <string name="details_country">País</string>
+    <string name="details_language">Idioma</string>
+    <string name="details_network">Emissora</string>
+    <string name="details_status">Situação</string>
+    <string name="details_seasons">Temporadas</string>
     <string name="details_loading">Buscando informações…</string>
     <string name="details_unavailable">Sinopse não disponível para este título.</string>
     <string name="details_source">Informações: %1$s</string>

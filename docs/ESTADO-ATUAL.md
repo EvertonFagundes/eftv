@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 28/11/2026, ~18:30 (America/Sao_Paulo).
+Última atualização: 28/11/2026, ~18:07 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -11,21 +11,21 @@ contexto. Leia junto com `TODO.md`.
 
 | Item | Valor |
 | --- | --- |
-| App Android | **1.5.32 (`versionCode 57`)** — release publicada pelo GitHub Actions |
-| Última tag/release | `v1.5.32` |
-| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.32/eftv-v1.5.32.apk |
-| SHA-256 do APK | `bfb06c0a7928aeaad76de495db2ff8cb821899ac0e757e6b8552e79ef01b82b7` (40.031.524 bytes) |
+| App Android | **1.5.33 (`versionCode 58`)** — release publicada pelo GitHub Actions |
+| Última tag/release | `v1.5.33` |
+| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk |
+| SHA-256 do APK | preenchido pelo workflow Android Release ao publicar a tag |
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma da 1.5.30/1.5.31) |
 | Backend | Render, `https://eftv.onrender.com` |
-| PWA web | **1.4.1** — SW `eftv-web-v13` (<https://evertonfagundes.github.io/eftv/web/app/>) |
+| PWA web | **1.4.2** — SW `eftv-web-v14` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
 Commits recentes:
 
 ```
+b05de4d feat: adiciona metadados completos de filmes e series e publica 1.5.33 (58)
 8c00938 feat: adiciona Pix de 30 dias no checkout e publica 1.5.32 (57)
 073e77e feat(android): remove transmissao de tela e publica 1.5.31 (56)
-b6c8412 docs: registra release Android 1.5.30 (55)
 ```
 
 ---
@@ -92,9 +92,33 @@ O endpoint do backend está implementado e deployado:
 - Execuções em cadeia confirmadas no GitHub Actions.
 - `backend/app/main.py` também tem `self_ping` a cada 5 min.
 
-### Web/PWA (versão 1.4.1)
+### Metadados de filmes e séries (Android 1.5.33)
+
+- `TitleMetadataRepository` foi reescrito para a mesma ficha do PWA: sinopse,
+  ano, elenco, direção, roteiro, gêneros, duração, nota, país, idioma,
+  emissora, temporadas/episódios, situação, pôster e link.
+- Limpeza de título com prefixos do provedor/grupo, qualidade, idioma e
+  marcadores de episódio; anos do título preservados (Blade Runner 2049, 2012).
+- Wikidata (PT primeiro), Wikipédia e TVMaze em paralelo, com limite de 7 s por
+  fonte, repetição em 429/5xx, `Retry-After` e deduplicação de chamadas.
+- Cache no SharedPreferences: sucesso 30 dias, “não encontrado” 1 hora; falha
+  de rede/429 não é cacheada.
+- `DetailsActivity` e `SeriesActivity` mostram a ficha, o pôster da API como
+  reserva da logo e o link da fonte clicável.
+- Testes: `.\gradlew.bat :app:testDebugUnitTest` e `assembleRelease`.
+
+### Web/PWA (versão 1.4.2)
 
 - Publicado em <https://evertonfagundes.github.io/eftv/web/app/> (GitHub Pages).
+- **Metadados completos (1.4.2)**: filmes e séries mostram sinopse, ano, elenco,
+  direção, roteiro, gêneros, duração, nota, país, idioma, emissora,
+  temporadas/episódios, situação, pôster e link da fonte. A busca limpa prefixos
+  do provedor/grupo, qualidade, idioma e marcadores de episódio sem apagar anos
+  que fazem parte do título. Wikidata (PT primeiro), Wikipédia e TVMaze rodam em
+  paralelo, com limite de 7 s por fonte, repetição em 429/5xx e deduplicação.
+  Cache `eftv:metadata:v2`: sucesso 30 dias, “não encontrado” 1 hora; falha de
+  rede/429 nunca é cacheada. Testes: `node web/tools/testar-metadados.js`
+  (14/14) e `node web/tools/testar-app.js` (smoke completo).
 - **Pix (1.4.1)**: a tela de conta ganhou **Assinar com cartão** e **Pagar com
   Pix · 30 dias**. O Pix é pagamento único, sem renovação; o botão de cancelar
   fica escondido. O status mostra “acesso até … · sem renovação automática”.
@@ -121,8 +145,11 @@ O endpoint do backend está implementado e deployado:
   `eftv-web-v12`: seletor de perfis, favoritos por perfil, legendas/estilo,
   faixas HLS e logos sem iniciais. A 1.4.1 (SW `eftv-web-v13`) foi publicada e
   validada visualmente no navegador (botões de cartão/Pix e aviso de pagamento
-  único); falta o pagamento Pix real com conta de teste.
-- Testes: `node web/tools/testar-app.js` e `node web/tools/testar-playlist.js`.
+  único). A 1.4.2 (SW `eftv-web-v14`) adiciona a ficha completa de metadados,
+  pôster/link da API e o novo cache; o smoke test cobre ficha, fonte e pôster.
+  Falta o pagamento Pix real com conta de teste.
+- Testes: `node web/tools/testar-app.js`, `node web/tools/testar-playlist.js`
+  e `node web/tools/testar-metadados.js`.
 - Documentação: `web/CONTINUAR.md`, `web/README.md` e `docs/APP-WEB.md`.
 
 ---
@@ -397,10 +424,10 @@ horário do status é atualizado.
 Atualizar para a versão atual (o usuário faz isso manualmente no painel):
 
 ```
-APP_LATEST_VERSION_CODE=57
-APP_LATEST_VERSION_NAME=1.5.32
-APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.32/eftv-v1.5.32.apk
-APP_UPDATE_NOTES=Pagamento com Pix (30 dias, sem renovação automática) e manutenção geral do app.
+APP_LATEST_VERSION_CODE=58
+APP_LATEST_VERSION_NAME=1.5.33
+APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk
+APP_UPDATE_NOTES=Metadados completos de filmes e séries (sinopse, elenco, direção, roteiro, país, idioma, emissora, temporadas, situação, pôster e fonte) e manutenção geral.
 APP_UPDATE_MANDATORY=false
 ```
 
@@ -431,26 +458,27 @@ repositório. Não commitar credenciais.
 
 1. [x] Importação em 4G validada em 27/11 (~19:57), com o backend 1.2.2:
    234.000 itens, 2.264 canais, 33.162 filmes, 9.738 séries e capas em 4G.
-2. [ ] Atualizar o Render para `APP_LATEST_VERSION_CODE=57`,
-   `APP_LATEST_VERSION_NAME=1.5.32` e a URL da release `v1.5.32` (o dashboard
-   ainda responde 53/1.5.28; `render.yaml` já está em 57/1.5.32). O job
+2. [ ] Atualizar o Render para `APP_LATEST_VERSION_CODE=58`,
+   `APP_LATEST_VERSION_NAME=1.5.33` e a URL da release `v1.5.33` (o dashboard
+   ainda responde 53/1.5.28; `render.yaml` já está em 58/1.5.33). O job
    `deploy-render` do CI foi pulado porque o secret `RENDER_DEPLOY_HOOK` está
    vazio: publique manualmente pelo dashboard ou configure o secret. O código
    do Pix **já está no Render**: o `/openapi.json` de produção expõe
    `payment_method` com `pix|credit_card|boleto`; faltam só as env vars de
    versão do app.
-3. [ ] Instalar a 1.5.32 no aparelho e testar o ciclo de atualização pelo
+3. [ ] Instalar a 1.5.33 no aparelho e testar o ciclo de atualização pelo
    próprio app (abrir o app e ver o aviso na hora; depois download → autorizar →
    instalar por cima). Login, assinatura e dispositivos devem permanecer.
-   Validar também: seletor/editor de perfis (criar, trocar, renomear, foto e
-   excluir), favoritos separados por perfil, legendas com “Desligadas” e estilo,
-   e logos dos canais ao vivo sem as iniciais aparecendo atrás.
+   Validar também: ficha completa de um filme/série, pôster da API, link da
+   fonte, seletor/editor de perfis, favoritos separados por perfil, legendas com
+   “Desligadas” e estilo, e logos dos canais ao vivo sem as iniciais atrás.
 4. [ ] Testar o Pix no aparelho: **Pagar com Pix · 30 dias** → confirmar aviso →
    pagar o QR → conferir `active`, `auto_renew=false`, sem botão de cancelar.
    Confirmar que o cartão continua abrindo o checkout recorrente.
-5. [x] PWA 1.4.1 (SW `eftv-web-v13`) publicado e validado visualmente no
-   navegador: cartão e Pix na tela de conta e aviso de pagamento único. Falta
-   testar o pagamento Pix real com conta de teste.
+5. [x] PWA 1.4.2 (SW `eftv-web-v14`) publicado e validado com o smoke test:
+   ficha completa de filme/série, pôster e link da fonte, além dos botões de
+   cartão/Pix e aviso de pagamento único. Falta testar o pagamento Pix real com
+   conta de teste.
 6. [ ] No aparelho que ficava com tela preta, validar série, filme e canal ao
    vivo em Wi-Fi e 4G. Se persistir, anotar modelo/Android e o texto de
    diagnóstico exibido (código do erro e codec).

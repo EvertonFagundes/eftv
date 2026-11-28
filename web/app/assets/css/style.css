@@ -1633,6 +1633,38 @@ dialog.auth-modal::backdrop { background: var(--bg); }
   font-size: 0.64rem;
 }
 .details-fonte:empty { display: none; }
+.details-fonte a { color: var(--primary); text-decoration: underline; }
+.details-fonte a:hover { text-decoration: none; }
+
+/* Ficha técnica (país, idioma, emissora, temporadas…) */
+.ficha {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--outline);
+}
+.ficha:empty { display: none; }
+.ficha-linha {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+.ficha-rotulo {
+  flex: 0 0 96px;
+  color: var(--primary);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ficha-valor {
+  min-width: 0;
+  color: var(--on-surface-variant);
+}
+.serie-detalhes .ficha { margin-top: 14px; }
 
 .serie-temporadas { margin-top: 20px; }
 .serie-season-tabs {

@@ -1009,12 +1009,9 @@
     const totalTemporadas = serie.temporadas || new Set(serie.episodios.map((e) => e.temporada)).size;
     $("#serie-meta").textContent =
       `${totalTemporadas} ${totalTemporadas === 1 ? "temporada" : "temporadas"} · ` +
-      `${serie.episodios.length} ${serie.episodios.length === 1 ? "episódio" : "episódios"}`;
+      `${serie.episodios.length} ${serie.episodios.length === 1 ? "episódio disponível" : "episódios disponíveis"}`;
 
-    const poster = $("#serie-poster");
-    poster.innerHTML = serie.logo
-      ? `<img src="${escapeHtml(serie.logo)}" alt="" loading="lazy">`
-      : `<span>${escapeHtml((serie.nome || "?").charAt(0).toUpperCase())}</span>`;
+    desenharPosterSerie($("#serie-poster"), serie, null);
 
     const container = $("#serie-temporadas");
     container.innerHTML = "";
@@ -1143,9 +1140,9 @@
   function chipsDeDetalhes(meta, item) {
     const chips = [];
     if (meta && meta.ano) chips.push(String(meta.ano));
-    if (item && item.grupo) chips.push(item.grupo);
     if (meta && meta.duracao) chips.push(`${meta.duracao} min`);
     if (meta && meta.nota) chips.push(`★ ${meta.nota}`);
+    if (meta && meta.status) chips.push(meta.status);
     const qualidade = item ? qualidadeDoItem(item) : null;
     if (qualidade) chips.push(qualidade.label);
     return chips
@@ -1153,23 +1150,116 @@
       .join("");
   }
 
-  function desenharPosterDetalhes(elemento, item) {
+  function formatarTemporadas(meta) {
+    const partes = [];
+    if (meta && meta.temporadas) {
+      partes.push(`${meta.temporadas} ${meta.temporadas === 1 ? "temporada" : "temporadas"}`);
+    }
+    if (meta && meta.episodios) {
+      partes.push(`${meta.episodios} ${meta.episodios === 1 ? "episódio" : "episódios"}`);
+    }
+    return partes.join(" · ");
+  }
+
+  function fichaDeDetalhes(meta, tipo) {
+    const pares = [];
+    if (meta && meta.roteiro) pares.push(["Roteiro", meta.roteiro]);
+    if (meta && meta.pais) pares.push(["País", meta.pais]);
+    if (meta && meta.idioma) pares.push(["Idioma", meta.idioma]);
+    if (meta && meta.emissora) pares.push(["Emissora", meta.emissora]);
+    if (tipo === "serie") {
+      const temporadas = formatarTemporadas(meta);
+      if (temporadas) pares.push(["Temporadas", temporadas]);
+    }
+    if (meta && meta.status) pares.push(["Situação", meta.status]);
+    return pares
+      .map(
+        ([rotulo, valor]) => `
+          <div class="ficha-linha">
+            <span class="ficha-rotulo">${escapeHtml(rotulo)}</span>
+            <span class="ficha-valor">${escapeHtml(valor)}</span>
+          </div>`
+      )
+      .join("");
+  }
+
+  function renderFonte(elemento, meta) {
+    if (!elemento) return;
+    elemento.textContent = "";
+    if (!meta) return;
+    if (meta.link) {
+      const link = document.createElement("a");
+      link.href = meta.link;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = meta.fonte ? `Informações: ${meta.fonte}` : "Ver fonte";
+      elemento.appendChild(link);
+      return;
+    }
+    if (meta.fonte) {
+      elemento.textContent = `Informações: ${meta.fonte}`;
+      return;
+    }
+    if (meta.erro) {
+      elemento.textContent = meta.erro;
+    }
+  }
+
+  function desenharPosterDetalhes(elemento, item, meta) {
     if (!elemento) return;
     const inicial = (item.nome || "?").charAt(0).toUpperCase();
-    elemento.classList.toggle("has-logo", !!item.logo);
     elemento.innerHTML = `<span class="details-initial">${escapeHtml(inicial)}</span>`;
-    if (item.logo) {
+    const fontes = [];
+    if (item.logo) fontes.push(item.logo);
+    if (meta && meta.poster && !fontes.includes(meta.poster)) fontes.push(meta.poster);
+    if (!fontes.length) {
+      elemento.classList.remove("has-logo");
+      return;
+    }
+    elemento.classList.add("has-logo");
+
+    const tentar = (indice) => {
+      if (indice >= fontes.length) {
+        elemento.classList.remove("has-logo");
+        return;
+      }
       const img = document.createElement("img");
-      img.src = item.logo;
+      img.src = fontes[indice];
       img.alt = "";
       img.loading = "lazy";
       img.referrerPolicy = "no-referrer";
       img.addEventListener("error", () => {
-        elemento.classList.remove("has-logo");
         img.remove();
+        tentar(indice + 1);
       }, { once: true });
       elemento.prepend(img);
-    }
+    };
+    tentar(0);
+  }
+
+  function desenharPosterSerie(elemento, serie, meta) {
+    if (!elemento) return;
+    const inicial = (serie.nome || "?").charAt(0).toUpperCase();
+    elemento.innerHTML = `<span>${escapeHtml(inicial)}</span>`;
+    const fontes = [];
+    if (serie.logo) fontes.push(serie.logo);
+    if (meta && meta.poster && !fontes.includes(meta.poster)) fontes.push(meta.poster);
+    if (!fontes.length) return;
+
+    const tentar = (indice) => {
+      if (indice >= fontes.length) return;
+      const img = document.createElement("img");
+      img.src = fontes[indice];
+      img.alt = "";
+      img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
+      img.addEventListener("error", () => {
+        img.remove();
+        tentar(indice + 1);
+      }, { once: true });
+      elemento.prepend(img);
+    };
+    tentar(0);
   }
 
   function renderDetalhes(item, meta) {
@@ -1179,7 +1269,7 @@
     $("#details-titulo").textContent = meta.titulo || item.nome;
     $("#details-kind").textContent = ehSerie(item) ? "Série" : "Filme";
     $("#details-chips").innerHTML = chipsDeDetalhes(meta, item);
-    desenharPosterDetalhes($("#details-poster"), item);
+    desenharPosterDetalhes($("#details-poster"), item, meta);
 
     const progresso = store.getProgress()[String(item.id)];
     $("#btn-details-play").innerHTML =
@@ -1197,7 +1287,14 @@
     $("#details-elenco-secao").classList.toggle("hidden", !(meta.elenco || []).length);
     $("#details-diretor-secao").classList.toggle("hidden", !meta.diretor);
     $("#details-genero-secao").classList.toggle("hidden", !(meta.generos || []).length);
-    $("#details-fonte").textContent = meta.fonte ? `Informações: ${meta.fonte}` : "";
+
+    const ficha = $("#details-ficha");
+    if (ficha) {
+      ficha.innerHTML = fichaDeDetalhes(meta, ehSerie(item) ? "serie" : "filme");
+      ficha.classList.toggle("hidden", !ficha.innerHTML.trim());
+    }
+
+    renderFonte($("#details-fonte"), meta);
     $("#details-loading").classList.add("hidden");
     $("#details-body").classList.remove("hidden");
   }
@@ -1213,7 +1310,7 @@
       { ano: Number(item.ano) || 0, duracao: Number(item.duracaoMinutos) || 0, nota: item.nota || "" },
       item
     );
-    desenharPosterDetalhes($("#details-poster"), item);
+    desenharPosterDetalhes($("#details-poster"), item, null);
     $("#details-body").classList.add("hidden");
     $("#details-fonte").textContent = "";
     $("#details-loading").classList.remove("hidden");
@@ -1221,6 +1318,11 @@
     $("#details-elenco").textContent = "";
     $("#details-diretor").textContent = "";
     $("#details-genero").textContent = "";
+    const ficha = $("#details-ficha");
+    if (ficha) {
+      ficha.innerHTML = "";
+      ficha.classList.add("hidden");
+    }
 
     const favorito = state.favoritos.has(String(item.id));
     $("#btn-details-fav").classList.toggle("active", favorito);
@@ -1285,6 +1387,8 @@
     const chips = $("#serie-chips");
     const sinopse = $("#serie-sinopse");
     const elenco = $("#serie-elenco");
+    const ficha = $("#serie-ficha");
+    const fonte = $("#serie-fonte");
     if (!chips || !sinopse || !elenco) return;
 
     chips.innerHTML = chipsDeDetalhes(
@@ -1293,6 +1397,12 @@
     );
     sinopse.textContent = "Buscando informações…";
     elenco.textContent = "";
+    if (ficha) {
+      ficha.innerHTML = "";
+      ficha.classList.add("hidden");
+    }
+    if (fonte) fonte.textContent = "";
+    desenharPosterSerie($("#serie-poster"), serie, null);
 
     if (!window.EFTV_METADATA) {
       sinopse.textContent = "";
@@ -1306,11 +1416,17 @@
       sinopse.textContent = meta.sinopse || "Sinopse não disponível para esta série.";
       const partes = [];
       if (meta.diretor) partes.push(`Direção: ${meta.diretor}`);
-      if ((meta.elenco || []).length) partes.push(`Elenco: ${meta.elenco.slice(0, 8).join(" · ")}`);
+      if ((meta.elenco || []).length) partes.push(`Elenco: ${meta.elenco.slice(0, 10).join(" · ")}`);
       elenco.textContent = partes.join(" · ");
+      if (ficha) {
+        ficha.innerHTML = fichaDeDetalhes(meta, "serie");
+        ficha.classList.toggle("hidden", !ficha.innerHTML.trim());
+      }
+      renderFonte(fonte, meta);
+      desenharPosterSerie($("#serie-poster"), serie, meta);
     } catch (_) {
       if (state.serieAtual !== serie.id) return;
-      sinopse.textContent = "";
+      sinopse.textContent = "Não foi possível buscar informações desta série agora.";
     }
   }
 

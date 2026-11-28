@@ -1,9 +1,14 @@
 package com.eftv.android
 
 import android.content.Intent
+import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.eftv.android.data.CatalogStore
@@ -17,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import kotlin.math.roundToInt
 
 /**
  * Detalhes de um filme: sinopse, ano, elenco, direcao, generos e duracao.
@@ -54,16 +60,16 @@ class DetailsActivity : AppCompatActivity() {
         tvgId = intent.getStringExtra(EXTRA_TVG_ID).orEmpty()
 
         setSupportActionBar(binding.toolbar)
-        supportActionBar?.title = name
+        supportActionBar?.title = TitleMetadataRepository.limparTitulo(name).first
         binding.toolbar.setNavigationIcon(R.drawable.ic_arrow_back)
         binding.toolbar.setNavigationOnClickListener { finish() }
 
         binding.detailsKind.text = getString(R.string.details_movie)
-        binding.detailsTitle.text = name
+        binding.detailsTitle.text = TitleMetadataRepository.limparTitulo(name).first
         binding.detailsPoster.loadChannelArt(channel(), R.drawable.ic_movie)
 
         val local = TitleMetadata(
-            titulo = name,
+            titulo = TitleMetadataRepository.limparTitulo(name).first,
             sinopse = intent.getStringExtra(EXTRA_DESCRIPTION).orEmpty(),
             ano = intent.getIntExtra(EXTRA_YEAR, 0),
             elenco = lista(intent.getStringExtra(EXTRA_CAST)),
@@ -121,11 +127,13 @@ class DetailsActivity : AppCompatActivity() {
         binding.detailsLoading.isVisible = false
         binding.detailsBody.isVisible = true
 
+        binding.detailsTitle.text = meta.titulo.ifBlank { name }
+
         val partes = ArrayList<String>(4)
         if (meta.ano > 0) partes.add(meta.ano.toString())
         if (meta.duracaoMinutos > 0) partes.add("${meta.duracaoMinutos} min")
         if (meta.nota.isNotBlank()) partes.add("★ ${meta.nota}")
-        if (group.isNotBlank()) partes.add(group)
+        if (meta.status.isNotBlank()) partes.add(meta.status)
         binding.detailsMeta.text = partes.joinToString(" · ")
 
         binding.detailsSynopsis.text = meta.sinopse.ifBlank {
@@ -143,12 +151,82 @@ class DetailsActivity : AppCompatActivity() {
         binding.detailsGenresTitle.isVisible = meta.generos.isNotEmpty()
         binding.detailsGenres.isVisible = meta.generos.isNotEmpty()
 
-        binding.detailsSource.text = if (meta.fonte.isNotBlank()) {
-            getString(R.string.details_source, meta.fonte)
+        renderFicha(meta)
+        renderFonte(meta)
+
+        // O poster da API publica entra quando a logo da playlist falta ou
+        // falha; se a logo carregar, ela continua tendo prioridade.
+        binding.detailsPoster.loadChannelArt(channel(), R.drawable.ic_movie, meta.poster)
+    }
+
+    private fun renderFicha(meta: TitleMetadata) {
+        val ficha = binding.detailsFicha
+        ficha.removeAllViews()
+        adicionarLinha(ficha, getString(R.string.details_writer), meta.roteiro)
+        adicionarLinha(ficha, getString(R.string.details_country), meta.pais)
+        adicionarLinha(ficha, getString(R.string.details_language), meta.idioma)
+        adicionarLinha(ficha, getString(R.string.details_network), meta.emissora)
+        adicionarLinha(ficha, getString(R.string.details_status), meta.status)
+        ficha.isVisible = ficha.childCount > 0
+    }
+
+    private fun adicionarLinha(container: LinearLayout, rotulo: String, valor: String) {
+        if (valor.isBlank()) return
+        val linha = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8) }
+        }
+        val label = TextView(this).apply {
+            text = rotulo
+            setTextColor(ContextCompat.getColor(this@DetailsActivity, R.color.primary))
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(
+                dp(96),
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        val value = TextView(this).apply {
+            text = valor
+            setTextColor(ContextCompat.getColor(this@DetailsActivity, R.color.on_surface_variant))
+            textSize = 14f
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f,
+            )
+        }
+        linha.addView(label)
+        linha.addView(value)
+        container.addView(linha)
+    }
+
+    private fun renderFonte(meta: TitleMetadata) {
+        val fonte = binding.detailsSource
+        val rotulo = meta.fonte.ifBlank { meta.link }
+        if (rotulo.isBlank()) {
+            fonte.text = ""
+            fonte.setOnClickListener(null)
+            fonte.isVisible = false
+            return
+        }
+        fonte.text = getString(R.string.details_source, rotulo)
+        fonte.isVisible = true
+        if (meta.link.isNotBlank()) {
+            fonte.setOnClickListener {
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(meta.link)))
+                }
+            }
         } else {
-            ""
+            fonte.setOnClickListener(null)
         }
     }
+
+    private fun dp(valor: Int): Int = (valor * resources.displayMetrics.density).roundToInt()
 
     private fun atualizarBotaoPlay() {
         if (url.isBlank()) return
