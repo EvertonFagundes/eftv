@@ -238,9 +238,7 @@ async def health_check(request: Request):
         "app_update_configured": bool(settings.APP_APK_URL),
         # Diagnostico seguro da playlist: estado, tamanho, IPs e tentativas.
         # Nunca inclui a URL nem credenciais do provedor.
-        "playlist_probe": getattr(
-            request.app.state, "playlist_probe", {"state": "pending"}
-        ),
+        "playlist_probe": getattr(request.app.state, "playlist_probe", {"state": "pending"}),
     }
 
 

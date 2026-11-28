@@ -21,11 +21,9 @@ contexto. Leia junto com `TODO.md`.
 Commits recentes:
 
 ```
-6020873 feat(android): atualizacao do APK pelo proprio app (1.5.25)
-0873209 Documenta importacao de playlist no PWA
-6048d1b Permite importar a playlist do provedor no PWA
-b74d0e6 docs: atualiza handoff para a release 1.5.24
-bfd4d85 docs: registra release Android 1.5.24 e validacao pendente
+c48f174 feat: perfis por conta, legendas e correcao das logos (1.5.30)
+b28999c docs: registra release Android 1.5.29 (54)
+5eebb79 fix(android): conta series por titulo nas categorias e adiciona atalho de favoritos (1.5.29)
 ```
 
 ---
@@ -83,9 +81,16 @@ O endpoint do backend está implementado e deployado:
 - Execuções em cadeia confirmadas no GitHub Actions.
 - `backend/app/main.py` também tem `self_ping` a cada 5 min.
 
-### Web/PWA (versão 1.1.4)
+### Web/PWA (versão 1.4.0)
 
 - Publicado em <https://evertonfagundes.github.io/eftv/web/app/> (GitHub Pages).
+- **Perfis por conta (1.4.0)**: mesmo seletor/editor do Android, com até 5
+  perfis; favoritos, recentes e progresso separados por perfil no
+  `localStorage` e dados antigos adotados pelo primeiro perfil.
+- **Legendas (1.4.0)**: menu com “Desligadas” e diálogo de estilo persistido;
+  faixas de áudio/legenda do HLS vêm de `hls.audioTracks`/`hls.subtitleTracks`.
+- **Logos ao vivo (1.4.0)**: a classe `has-logo` esconde as iniciais e é
+  removida quando a imagem falha, devolvendo o fallback.
 - **Provisionamento automático**: `PLAYLIST_URL` embutida (só build privado) →
   `GET /player/playlist` + download direto no navegador → `GET
   /player/playlist-text` (fallback quando o CORS bloqueia) → `/channels`.
@@ -98,7 +103,9 @@ O endpoint do backend está implementado e deployado:
   sem catálogo real até o cache ser populado; o Render recebe uma página do
   nginx do provedor.
 - Validado em 27/11/2026 no Chrome headless: URL do backend, fallback de texto,
-  cache e offline com SW `eftv-web-v7`.
+  cache e offline. Em 28/11/2026 o PWA 1.4.0 foi validado no navegador com SW
+  `eftv-web-v12`: seletor de perfis, favoritos por perfil, legendas/estilo,
+  faixas HLS e logos sem iniciais.
 - Testes: `node web/tools/testar-app.js` e `node web/tools/testar-playlist.js`.
 - Documentação: `web/CONTINUAR.md`, `web/README.md` e `docs/APP-WEB.md`.
 

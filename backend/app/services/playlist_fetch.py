@@ -306,14 +306,9 @@ def _variant_candidates(url: str) -> list[Candidate]:
         if variant == current:
             continue
         new_query = urlencode(
-            [
-                (key, variant if key.lower() == "type" else value)
-                for key, value in query
-            ]
+            [(key, variant if key.lower() == "type" else value) for key, value in query]
         )
-        variant_url = urlunsplit(
-            (parsed.scheme, parsed.netloc, parsed.path or "/", new_query, "")
-        )
+        variant_url = urlunsplit((parsed.scheme, parsed.netloc, parsed.path or "/", new_query, ""))
         candidates.append(
             _build_candidate(
                 variant_url,
@@ -555,11 +550,7 @@ async def _read_candidate(
         if not 200 <= response.status_code < 300:
             attempt.error = f"HTTP {response.status_code}"
             return attempt, b"", False
-        if (
-            attempt.content_length is not None
-            and attempt.content_length > max_bytes
-            and not probe
-        ):
+        if attempt.content_length is not None and attempt.content_length > max_bytes and not probe:
             attempt.error = "playlist muito grande"
             return attempt, b"", False
 
@@ -622,9 +613,7 @@ async def fetch_playlist(
     result = FetchResult()
 
     if not source.startswith(("http://", "https://")):
-        result.attempts.append(
-            Attempt(label="configuracao", scheme="", error="URL invalida")
-        )
+        result.attempts.append(Attempt(label="configuracao", scheme="", error="URL invalida"))
         return result
     if not url_publica(source):
         result.attempts.append(
@@ -701,7 +690,9 @@ async def fetch_playlist(
 
             system_ips = await _system_ips(host, port)
             _append_unique(result.resolved_ips, system_ips)
-            found = await try_candidates(client, _ip_candidates(source, system_ips, label="DNS do Render"))
+            found = await try_candidates(
+                client, _ip_candidates(source, system_ips, label="DNS do Render")
+            )
             if found:
                 result.duration_ms = int((time.monotonic() - started) * 1000)
                 return found
