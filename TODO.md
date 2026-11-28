@@ -103,13 +103,15 @@ Android e APK de release assinado OK.
   toca em "Atualizar", já inicia o download.
 - [x] **Consulta diária só é marcada após resposta** do servidor; uma falha de
   rede não esconde mais a atualização por 24 h.
-- [x] **Release 1.5.25 (50)** assinada e publicada:
-  https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.25
-  - SHA-256 `513e2a8b2a288ef8e343da0a36607d55de366ad365e3a6a00b6d943cf2f9188b`
-    (40.022.407 bytes), conferido no asset baixado do GitHub.
+- [x] **Release 1.5.27 (52)** assinada e publicada:
+  https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.27
+  - SHA-256 `b3730905d3cbc0c9fce70fe6457f8537aa928f90637665e4d0a8062c19c700f9`
+    (40.018.175 bytes), conferido no asset baixado do GitHub.
+  - Assinatura SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d`,
+    a mesma da 1.5.25: instala por cima sem desinstalar.
   - Documentação do fluxo e checklist: `docs/ATUALIZACAO-APP.md`.
-- [ ] **Atualizar o Render** para `APP_LATEST_VERSION_CODE=50`,
-  `APP_LATEST_VERSION_NAME=1.5.25` e a URL da release (`render.yaml` já
+- [ ] **Atualizar o Render** para `APP_LATEST_VERSION_CODE=52`,
+  `APP_LATEST_VERSION_NAME=1.5.27` e a URL da release (`render.yaml` já
   atualizado; falta o sync das env vars).
 - [ ] **Testar o ciclo completo no aparelho:** menu → Atualizar app → download →
   autorizar instalação → instalar por cima, mantendo login e dispositivos.

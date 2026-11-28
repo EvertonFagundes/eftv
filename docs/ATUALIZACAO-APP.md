@@ -9,12 +9,12 @@ EFTV.
 
 | Item | Valor |
 | --- | --- |
-| Versão | `1.5.25` (`versionCode 50`) |
-| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.25> |
-| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.25/eftv-v1.5.25.apk> |
-| SHA-256 | `513e2a8b2a288ef8e343da0a36607d55de366ad365e3a6a00b6d943cf2f9188b` |
-| Tamanho | 40.022.407 bytes |
-| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` |
+| Versão | `1.5.27` (`versionCode 52`) |
+| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.27> |
+| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.27/eftv-v1.5.27.apk> |
+| SHA-256 | `b3730905d3cbc0c9fce70fe6457f8537aa928f90637665e4d0a8062c19c700f9` |
+| Tamanho | 40.018.175 bytes |
+| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma da 1.5.25) |
 
 O APK publicado foi baixado de volta do GitHub, verificado com `apksigner` e
 conferido contra o SHA-256 acima. O DEX contém `UpdateActivity` e
@@ -47,9 +47,9 @@ concedida, o download continua sozinho.
 
    ```json
    {
-     "version_code": 50,
-     "version_name": "1.5.25",
-     "apk_url": "https://github.com/.../eftv-v1.5.25.apk",
+     "version_code": 52,
+     "version_name": "1.5.27",
+     "apk_url": "https://github.com/.../eftv-v1.5.27.apk",
      "notes": "novidades desta versao",
      "mandatory": false,
      "update_available_from": true
@@ -84,6 +84,21 @@ Arquivos principais:
 | `backend/app/core/config.py` | Variáveis `APP_LATEST_*` / `APP_UPDATE_*` |
 
 ## Publicar uma nova versão
+
+> **Caminho oficial (GitHub Actions):** o workflow
+> `.github/workflows/android-release.yml` compila, assina e publica o APK
+> quando uma tag `v*` é enviada. Basta:
+>
+> ```powershell
+> git push origin main
+> git tag -a v1.5.27 -m "EFTV 1.5.27 (versionCode 52)"
+> git push origin v1.5.27
+> ```
+>
+> O asset fica em
+> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.27/eftv-v1.5.27.apk`.
+> Acompanhe em **Actions → Android Release**. O build local abaixo é apenas
+> para validar antes de publicar.
 
 1. Subir `versionCode` e `versionName` em `android/app/build.gradle.kts`.
 2. Gerar o APK de release:

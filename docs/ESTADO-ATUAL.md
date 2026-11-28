@@ -329,9 +329,9 @@ horário do status é atualizado.
 Atualizar para a versão atual (o usuário faz isso manualmente no painel):
 
 ```
-APP_LATEST_VERSION_CODE=50
-APP_LATEST_VERSION_NAME=1.5.25
-APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.25/eftv-v1.5.25.apk
+APP_LATEST_VERSION_CODE=52
+APP_LATEST_VERSION_NAME=1.5.27
+APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.27/eftv-v1.5.27.apk
 ```
 
 E, para a importação em 4G:

@@ -67,6 +67,8 @@ services:
         value: "1.5.27"
       - key: APP_APK_URL
         value: https://github.com/EvertonFagundes/eftv/releases/download/v1.5.27/eftv-v1.5.27.apk
+      - key: APP_UPDATE_NOTES
+        value: "Novidades: detalhes e favoritos de filmes/séries, carrossel compacto, seletor de categoria e opção adulta oculta."
       - key: CORS_ORIGINS
         value: https://evertonfagundes.github.io
       - key: FRONTEND_URL
