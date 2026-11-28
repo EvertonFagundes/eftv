@@ -26,6 +26,12 @@
   `8530ecc9706f20cfa94fb21d772c05ac5eac855142bd6a095da2c6f22c1a162b`,
   assinatura SHA-256 `b23096e6…` (a mesma das versões anteriores), `versionCode
   58` e `versionName 1.5.33`.
+- [x] **PWA 1.4.2 publicado e validado no navegador real** (GitHub Pages,
+  `eftv-web-v14`): “Matrix” retornou sinopse PT, 1999, elenco, direção,
+  roteiro, gêneros, 136 min, país, idioma, pôster e fonte em 2,5 s; “Breaking
+  Bad” retornou 2008, ★ 9,2, 5 temporadas, 62 episódios, AMC, situação
+  “Encerrada”, elenco, direção, país, idioma, pôster e fonte em 1,5 s. A ficha
+  renderizou nos modais de filme e série, com pôster e link clicável.
 - [ ] **Atualizar o Render** para 58/1.5.33 + URL do APK e conferir
   `GET https://eftv.onrender.com/app/version`.
 - [ ] **Validar no aparelho** a ficha completa, o pôster da API e o link da

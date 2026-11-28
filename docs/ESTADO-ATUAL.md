@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 28/11/2026, ~18:07 (America/Sao_Paulo).
+Última atualização: 28/11/2026, ~18:20 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -119,6 +119,12 @@ O endpoint do backend está implementado e deployado:
   Cache `eftv:metadata:v2`: sucesso 30 dias, “não encontrado” 1 hora; falha de
   rede/429 nunca é cacheada. Testes: `node web/tools/testar-metadados.js`
   (14/14) e `node web/tools/testar-app.js` (smoke completo).
+- **Validação real no navegador (28/11/2026)**: na versão publicada
+  (`eftv-web-v14`), “Matrix” trouxe sinopse PT, 1999, elenco, direção,
+  roteiro, gêneros, 136 min, país, idioma, pôster e fonte em 2,5 s; “Breaking
+  Bad” trouxe 2008, ★ 9,2, 5 temporadas, 62 episódios, AMC, “Encerrada”,
+  elenco, direção, país, idioma, pôster e fonte em 1,5 s. Os dois modais
+  renderizaram a ficha completa, o pôster e o link clicável da fonte.
 - **Pix (1.4.1)**: a tela de conta ganhou **Assinar com cartão** e **Pagar com
   Pix · 30 dias**. O Pix é pagamento único, sem renovação; o botão de cancelar
   fica escondido. O status mostra “acesso até … · sem renovação automática”.
@@ -475,10 +481,10 @@ repositório. Não commitar credenciais.
 4. [ ] Testar o Pix no aparelho: **Pagar com Pix · 30 dias** → confirmar aviso →
    pagar o QR → conferir `active`, `auto_renew=false`, sem botão de cancelar.
    Confirmar que o cartão continua abrindo o checkout recorrente.
-5. [x] PWA 1.4.2 (SW `eftv-web-v14`) publicado e validado com o smoke test:
-   ficha completa de filme/série, pôster e link da fonte, além dos botões de
-   cartão/Pix e aviso de pagamento único. Falta testar o pagamento Pix real com
-   conta de teste.
+5. [x] PWA 1.4.2 (SW `eftv-web-v14`) publicado e validado no navegador real:
+   ficha completa de filme/série com dados reais (Matrix e Breaking Bad),
+   pôster e link da fonte, além dos botões de cartão/Pix e aviso de pagamento
+   único. Falta testar o pagamento Pix real com conta de teste.
 6. [ ] No aparelho que ficava com tela preta, validar série, filme e canal ao
    vivo em Wi-Fi e 4G. Se persistir, anotar modelo/Android e o texto de
    diagnóstico exibido (código do erro e codec).
