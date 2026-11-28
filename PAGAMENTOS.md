@@ -6,12 +6,17 @@ pagar de verdade.
 ## Fluxo
 
 1. Usuário verificou o e-mail → **trial de 7 dias**.
-2. ⋮ → Minha assinatura → **Assinar** → `POST /subscriptions/checkout`.
-3. O Mercado Pago recusa a preapproval direta com frequência → o backend cai
-   no **fluxo por plano** (`preapproval_plan`), que é o caminho de produção.
-4. O app abre o `init_point` no navegador; só **cartão de crédito**
+2. ⋮ → Minha assinatura → escolhe **Assinar com cartão** ou **Pagar com Pix**.
+3. **Cartão** (`payment_method=credit_card`): o Mercado Pago recusa a
+   preapproval direta com frequência → o backend cai no **fluxo por plano**
+   (`preapproval_plan`), que é o caminho de produção. Só **cartão de crédito**
    (`payment_methods_allowed`).
-5. Pagamento aprovado → assinatura vira `active`, `has_access=true`.
+4. **Pix** (`payment_method=pix`): o backend cria uma preferência do Checkout
+   Pro (`/checkout/preferences`) só com Pix, valor do plano e
+   `external_reference=usuario:pagamento`. É **pagamento único de 30 dias**,
+   sem renovação automática.
+5. O app abre o `init_point` no navegador.
+6. Pagamento aprovado → assinatura vira `active`, `has_access=true`.
 
 ## Como o acesso é liberado (3 caminhos, todos independentes)
 
@@ -25,6 +30,25 @@ pagar de verdade.
 O webhook é **otimização**; sem ele tudo funciona pela conciliação (até 5 min
 de atraso). Por isso não é necessário cadastrar webhook no painel do MP.
 
+## Pix (30 dias, sem renovação)
+
+- O Pix **não existe** no fluxo de assinatura recorrente (`preapproval`): é um
+  pagamento avulso. Por isso o cartão continua sendo a opção de renovação
+  automática.
+- A preferência do Checkout Pro exclui `credit_card`, `debit_card`, `ticket` e
+  `atm`; o cliente cai direto no QR do Pix.
+- Webhook `payment` → `GET /v1/payments/{id}` → grava/atualiza `Payment`,
+  confere o `external_reference` (`usuario:pagamento`) e libera **30 dias**.
+- **Idempotente**: reenvio do mesmo evento não estende de novo. Eventos fora de
+  ordem são ignorados (pending/rejected tardio não rebaixa um Pix aprovado;
+  approved tardio não ressuscita um estorno).
+- **Conciliação**: `sync_pending_subscriptions` busca o pagamento aprovado pelo
+  `external_reference` exato quando o webhook atrasa.
+- Pix **não tem botão de cancelar**: não há cobrança recorrente. O acesso
+  termina sozinho no fim dos 30 dias.
+- Se o Checkout Pro oferecer saldo do Mercado Pago, o pagamento também libera
+  o acesso (o checkout é de pagamento único).
+
 ## Compra de teste (E2E)
 
 Conta de teste: `evertonfagundes1510+compra@gmail.com` / `EftvCompra2026`
@@ -32,7 +56,7 @@ Conta de teste: `evertonfagundes1510+compra@gmail.com` / `EftvCompra2026`
 
 1. Clicar no link de verificação do e-mail → trial ativo.
 2. No app: sair da conta principal, entrar com a conta de teste.
-3. ⋮ → Minha assinatura → Assinar → pagar R$ 19,90.
+3. ⋮ → Minha assinatura → **Assinar com cartão** → pagar R$ 19,90.
 4. Conferir:
 
 ```
@@ -44,6 +68,24 @@ Esperado: `status: "active"`, `has_access: true`, `payment_method`,
 
 5. Se ficou `pending` por mais de 5 minutos: botão **Atualizar status** e
    olhar os logs do Render (`sync`, `Webhook`, `conciliac`).
+
+### Compra de teste com Pix
+
+1. Na mesma conta de teste, ⋮ → Minha assinatura → **Pagar com Pix**.
+2. Confirmar o aviso de pagamento único de 30 dias e pagar o QR no banco.
+3. Conferir em `/subscriptions/current`:
+
+```
+"status": "active",
+"auto_renew": false,
+"payment_method": "pix",
+"days_remaining": 29
+```
+
+4. O botão **Cancelar** não aparece (não há recorrência). O acesso expira
+   sozinho no fim dos 30 dias.
+5. Se o webhook não chegar, **Atualizar status** força a conciliação pelo
+   `external_reference` do checkout.
 
 ## Cancelamento
 
@@ -80,7 +122,8 @@ servidor, não no app:
 
 ## Atualização do app (fora da Play Store)
 
-O app consulta `GET /app/version` uma vez por dia. Para publicar uma versão:
+O app consulta `GET /app/version` assim que abre (e de novo ao voltar de 15 min
+em segundo plano). Para publicar uma versão:
 
 1. Suba o APK em algum lugar público (GitHub Releases serve) e copie a URL.
 2. No Render → Environment, ajuste:

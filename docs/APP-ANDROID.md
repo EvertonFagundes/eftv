@@ -1,7 +1,7 @@
 # EFTV Android — documentação técnica
 
 App do assinante para celular, tablet e **Android TV / TV box** (o mesmo APK).
-Versão atual: **1.5.31** (`versionCode 56`) · `minSdk 24` · `targetSdk 34` ·
+Versão atual: **1.5.32** (`versionCode 57`) · `minSdk 24` · `targetSdk 34` ·
 Media3/ExoPlayer 1.3.1 · Kotlin.
 
 > Regra do projeto: o usuário **não** cadastra playlist no app. O catálogo vem
@@ -199,13 +199,17 @@ O banco guarda só o hash da URL do canal, nunca a URL do provedor.
 ## 5. Assinatura e pagamento
 
 - `SubscriptionActivity` = "Minha assinatura": status, dias restantes,
-  pagamento (bandeira + últimos 4), **Assinar**, **Cancelar**, "Atualizar status".
+  pagamento (bandeira + últimos 4 ou Pix), **Assinar com cartão**, **Pagar com
+  Pix**, **Cancelar**, "Atualizar status".
 - Checkout: `POST /subscriptions/checkout` → abre `init_point` no navegador.
-  Só **cartão de crédito**; R$ 19,90/mês; 2 aparelhos e 1 tela.
+  - **Cartão**: assinatura recorrente de R$ 19,90/mês; 2 aparelhos e 1 tela.
+  - **Pix**: pagamento único de 30 dias, sem renovação automática; liberado
+    pelo webhook `payment` ou pela conciliação. O botão de cancelar fica
+    escondido porque não há cobrança recorrente.
 - Volta do navegador: deep link **`eftv://open`** reabre o app.
 - Conciliação do Mercado Pago roda a cada 5 min no backend e também ao abrir a
   tela — o webhook é otimização, não dependência.
-- Cancelamento mantém o acesso até o fim do período pago.
+- Cancelamento do cartão mantém o acesso até o fim do período pago.
 
 Ver `PAGAMENTOS.md` para o runbook completo.
 

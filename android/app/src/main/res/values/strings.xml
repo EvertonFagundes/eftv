@@ -204,12 +204,18 @@
     <!-- Minha assinatura -->
     <string name="subscription_title">Minha assinatura</string>
     <string name="subscription_price_caption">por mês · cobrança recorrente</string>
+    <string name="subscription_price_caption_pix">por 30 dias · pagamento único</string>
     <string name="subscription_benefits">✓ %1$d aparelhos por conta\n✓ %2$d tela por vez\n✓ HD e Full HD incluídos</string>
     <string name="subscription_subscribe_now">Assinar agora</string>
     <string name="subscription_continue_payment">Continuar pagamento</string>
+    <string name="subscription_pix_button">Pagar com Pix · 30 dias</string>
+    <string name="subscription_pix_title">Pagar com Pix</string>
+    <string name="subscription_pix_message">O Pix libera 30 dias de acesso e não renova automaticamente. Para renovação automática, use o cartão de crédito.</string>
+    <string name="subscription_pix_confirm">Continuar para o Pix</string>
+    <string name="subscription_payment_note">Cartão renova automaticamente todo mês. Pix é pagamento único de 30 dias, sem renovação.</string>
     <string name="subscription_refresh">Atualizar status</string>
     <string name="subscription_devices">Gerenciar aparelhos</string>
-    <string name="subscription_footnote">Pagamento processado pelo Mercado Pago. Você pode cancelar quando quiser e continua assistindo até o fim do período pago.</string>
+    <string name="subscription_footnote">Pagamento processado pelo Mercado Pago. No cartão, a renovação é mensal e você pode cancelar quando quiser. No Pix, o acesso é liberado por 30 dias, sem renovação automática.</string>
     <string name="subscription_payment_method">Pagamento: %1$s</string>
     <string name="subscription_payment_card">Pagamento: cartão %1$s final %2$s</string>
     <string name="subscription_status_active">Assinatura ativa</string>
@@ -217,6 +223,7 @@
     <string name="subscription_status_pending">Pagamento em análise</string>
     <string name="subscription_status_inactive">Assinatura inativa</string>
     <string name="subscription_active_detail">%1$s · renova em %2$s</string>
+    <string name="subscription_active_detail_pix">Acesso até %1$s · sem renovação automática</string>
     <string name="subscription_trial_detail">Teste grátis · %1$s · termina em %2$s</string>
     <string name="subscription_cancelled_detail">Cancelada · acesso até %1$s</string>
     <string name="subscription_pending_detail">Estamos aguardando a confirmação do Mercado Pago. Toque em Atualizar status.</string>

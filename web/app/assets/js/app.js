@@ -1836,10 +1836,15 @@
       pagamento:
         assinatura.pagamento ||
         (assinatura.payment_method
-          ? assinatura.payment_method + (assinatura.payment_last_four ? " •••• " + assinatura.payment_last_four : "")
+          ? (String(assinatura.payment_method).toLowerCase() === "pix"
+              ? "Pix"
+              : assinatura.payment_method) +
+            (assinatura.payment_last_four ? " •••• " + assinatura.payment_last_four : "")
           : assinatura.provider) ||
         "—",
       subscription_id: assinatura.subscription_id || assinatura.id || null,
+      auto_renew: assinatura.auto_renew !== false,
+      cancel_at_period_end: assinatura.cancel_at_period_end === true,
       max_dispositivos: assinatura.max_devices,
       max_telas: assinatura.max_streams,
     };
@@ -1872,10 +1877,24 @@
       statusDetalhe = "Assine o plano mensal para liberar o catálogo completo.";
     }
 
+    // Pix e pagamento unico: nao prometer renovacao automatica. Um cartao
+    // cancelado tambem tem auto_renew=false, mas continua valendo ate o fim.
+    const pixAvulso = status === "active" && assinatura.auto_renew === false &&
+      !assinatura.cancel_at_period_end;
+    if (status === "active" && assinatura.cancel_at_period_end) {
+      statusDetalhe = `Cancelada · acesso até ${assinatura.valido_ate || "—"}`;
+    }
+    if (pixAvulso) {
+      statusDetalhe = `Plano ${assinatura.plano || "Mensal"} · acesso até ${assinatura.valido_ate || "—"} · sem renovação automática`;
+    }
+
     const precoCompleto = state.planoPadrao ? formatarPreco(state.planoPadrao) : "R$ 19,90/mês";
     const partesPreco = String(precoCompleto).split("/");
     const precoValor = partesPreco[0] || "R$ 19,90";
     const precoPeriodo = partesPreco[1] || "mês";
+    const precoCaption = pixAvulso
+      ? "por 30 dias · pagamento único"
+      : `por ${precoPeriodo} · cobrança recorrente`;
     const maxAparelhos = assinatura.max_dispositivos ?? 2;
     const maxTelas = assinatura.max_telas ?? 1;
     const beneficios = [
@@ -1891,7 +1910,7 @@
       <div class="account-status">${escapeHtml(statusTitulo)}</div>
       <div class="account-detail">${escapeHtml(statusDetalhe)}</div>
       <div class="account-price">${escapeHtml(precoValor)}</div>
-      <div class="account-price-caption">por ${escapeHtml(precoPeriodo)} · cobrança recorrente</div>
+      <div class="account-price-caption">${escapeHtml(precoCaption)}</div>
       <div class="account-divider"></div>
       <div class="account-benefits">
         ${beneficios.map((b) => `<span>${icone("check-circle")} ${escapeHtml(b)}</span>`).join("")}
@@ -1903,19 +1922,28 @@
     `;
 
     acoes.hidden = false;
-    $("#btn-cancelar").hidden = !["active", "trial", "trialing"].includes(assinatura.status);
+    const podeCancelar = ["active", "trial", "trialing"].includes(assinatura.status) &&
+      !assinatura.cancel_at_period_end &&
+      !(assinatura.status === "active" && assinatura.auto_renew === false);
+    $("#btn-cancelar").hidden = !podeCancelar;
   }
 
   function configurarConta() {
-    $("#btn-assinar").addEventListener("click", async () => {
+    async function iniciarCheckout(paymentMethod) {
       if (!state.usuario) { abrirAuth("login"); return; }
       if (state.demo) {
         mostrarToast("Modo demonstração: checkout simulado");
         return;
       }
+      if (paymentMethod === "pix") {
+        const continuar = confirm(
+          "Pix é pagamento único de 30 dias, sem renovação automática. Deseja continuar?"
+        );
+        if (!continuar) return;
+      }
       try {
         const planoId = state.assinatura?.plano_id || (state.planoPadrao && state.planoPadrao.id) || 1;
-        const dados = await api.checkout(planoId);
+        const dados = await api.checkout(planoId, paymentMethod);
         const destino = dados.init_point || dados.checkout_url || dados.url || dados.sandbox_init_point;
         if (destino) {
           window.location.href = destino;
@@ -1925,7 +1953,10 @@
       } catch (erro) {
         mostrarToast("Não foi possível abrir o checkout: " + erro.message);
       }
-    });
+    }
+
+    $("#btn-assinar").addEventListener("click", () => iniciarCheckout("credit_card"));
+    $("#btn-assinar-pix").addEventListener("click", () => iniciarCheckout("pix"));
 
     $("#btn-cancelar").addEventListener("click", async () => {
       if (!confirm("Cancelar a assinatura? O acesso continua até o fim do período pago.")) return;

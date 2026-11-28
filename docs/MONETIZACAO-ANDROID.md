@@ -44,6 +44,10 @@ quem não paga. O que estava faltando eram os **fechamentos do ciclo**:
 - `backend/app/schemas/payment.py` + `backend/app/routes/subscriptions.py`
   - Campo opcional `app_platform`; para Android a `back_url` vira
     `checkout.html?app=1`.
+  - **Pix (1.5.32)**: `payment_method=pix` cria uma preferência do Checkout Pro
+    só com Pix (`/checkout/preferences`, cartão/boleto/ATM excluídos), pagamento
+    único de **30 dias**. O webhook `payment` + a conciliação liberam o acesso;
+    não há renovação automática. O cartão continua no fluxo `preapproval`.
 - `checkout.html`
   - Com `app=1`, reabre o app em `eftv://open` sozinho (com fallback para a
     página de download).
@@ -170,7 +174,9 @@ um instalador interno para cumprir a obrigatoriedade.
 - [ ] Instalar o APK assinado em aparelho limpo.
 - [ ] Criar conta, receber e-mail, confirmar pelo link.
 - [ ] Ver o aviso de trial e o preço de R$ 19,90.
-- [ ] Abrir o checkout, pagar (sandbox), voltar pelo `eftv://open`.
+- [ ] Abrir o checkout, pagar no cartão (sandbox), voltar pelo `eftv://open`.
+- [ ] Pagar com Pix: confirmar 30 dias de acesso, `auto_renew=false`, sem botão
+      de cancelar e sem nova cobrança.
 - [ ] Confirmar que "Minha assinatura" mostra ativa e o catálogo abre.
 - [ ] Abrir o mesmo canal em dois aparelhos: o segundo deve receber limite de
       tela.

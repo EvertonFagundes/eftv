@@ -64,7 +64,8 @@ class SubscriptionActivity : AppCompatActivity() {
 
         binding.toolbar.setNavigationOnClickListener { finish() }
 
-        binding.subscribeButton.setOnClickListener { startCheckout() }
+        binding.subscribeButton.setOnClickListener { startCheckout("credit_card") }
+        binding.pixButton.setOnClickListener { startCheckout("pix") }
         binding.refreshButton.setOnClickListener { load(silent = false) }
         binding.devicesButton.setOnClickListener { showDevices() }
         binding.cancelButton.setOnClickListener { confirmCancel() }
@@ -149,6 +150,13 @@ class SubscriptionActivity : AppCompatActivity() {
 
     private fun render(overview: EftvApi.SubscriptionOverview) {
         binding.priceText.text = currencyFormat.format(overview.priceCents / 100.0)
+        binding.priceCaption.setText(
+            if (overview.status == "active" && !overview.autoRenew && !overview.cancelAtPeriodEnd) {
+                R.string.subscription_price_caption_pix
+            } else {
+                R.string.subscription_price_caption
+            },
+        )
         binding.benefitsText.text = getString(
             R.string.subscription_benefits,
             overview.maxDevices,
@@ -177,10 +185,16 @@ class SubscriptionActivity : AppCompatActivity() {
 
             overview.hasAccess -> {
                 binding.statusTitle.text = getString(R.string.subscription_status_active)
-                binding.statusDetail.text = if (overview.cancelAtPeriodEnd) {
-                    getString(R.string.subscription_cancelled_detail, periodEnd.orEmpty())
-                } else {
-                    getString(
+                binding.statusDetail.text = when {
+                    overview.cancelAtPeriodEnd -> getString(
+                        R.string.subscription_cancelled_detail,
+                        periodEnd.orEmpty(),
+                    )
+                    overview.status == "active" && !overview.autoRenew -> getString(
+                        R.string.subscription_active_detail_pix,
+                        periodEnd.orEmpty(),
+                    )
+                    else -> getString(
                         R.string.subscription_active_detail,
                         days,
                         periodEnd.orEmpty(),
@@ -188,7 +202,14 @@ class SubscriptionActivity : AppCompatActivity() {
                 }
                 showSubscribe(false, R.string.subscription_subscribe_now)
                 binding.cancelButton.visibility =
-                    if (overview.cancelAtPeriodEnd) View.GONE else View.VISIBLE
+                    if (
+                        overview.cancelAtPeriodEnd ||
+                        (overview.status == "active" && !overview.autoRenew)
+                    ) {
+                        View.GONE
+                    } else {
+                        View.VISIBLE
+                    }
             }
 
             overview.status == "pending" -> {
@@ -241,6 +262,8 @@ class SubscriptionActivity : AppCompatActivity() {
 
     private fun showSubscribe(visible: Boolean, labelRes: Int) {
         binding.subscribeButton.visibility = if (visible) View.VISIBLE else View.GONE
+        binding.pixButton.visibility = if (visible) View.VISIBLE else View.GONE
+        binding.paymentNote.visibility = if (visible) View.VISIBLE else View.GONE
         binding.subscribeButton.setText(labelRes)
         binding.cancelButton.visibility = View.GONE
     }
@@ -248,6 +271,7 @@ class SubscriptionActivity : AppCompatActivity() {
     private fun setLoading(loading: Boolean) {
         binding.progress.visibility = if (loading) View.VISIBLE else View.GONE
         binding.subscribeButton.isEnabled = !loading
+        binding.pixButton.isEnabled = !loading
         binding.refreshButton.isEnabled = !loading
         binding.devicesButton.isEnabled = !loading
     }
@@ -264,7 +288,22 @@ class SubscriptionActivity : AppCompatActivity() {
     // Pagamento
     // ------------------------------------------------------------------
 
-    private fun startCheckout() {
+    private fun startCheckout(paymentMethod: String) {
+        if (paymentMethod == "pix") {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.subscription_pix_title)
+                .setMessage(R.string.subscription_pix_message)
+                .setPositiveButton(R.string.subscription_pix_confirm) { _, _ ->
+                    launchCheckout("pix")
+                }
+                .setNegativeButton(R.string.back, null)
+                .show()
+            return
+        }
+        launchCheckout("credit_card")
+    }
+
+    private fun launchCheckout(paymentMethod: String) {
         val current = overview ?: return
         val token = session.accessToken()
         if (token.isNullOrBlank()) {
@@ -273,6 +312,7 @@ class SubscriptionActivity : AppCompatActivity() {
         }
 
         binding.subscribeButton.isEnabled = false
+        binding.pixButton.isEnabled = false
         binding.progress.visibility = View.VISIBLE
         lifecycleScope.launch {
             try {
@@ -286,7 +326,12 @@ class SubscriptionActivity : AppCompatActivity() {
                     // app=1, que reabre o app em eftv://open. Sem isso o
                     // cliente terminava o pagamento no navegador e ficava
                     // sem saber se a assinatura tinha sido liberada.
-                    api.createCheckout(access, current.planId, appPlatform = "android")
+                    api.createCheckout(
+                        access,
+                        current.planId,
+                        appPlatform = "android",
+                        paymentMethod = paymentMethod,
+                    )
                 }
                 if (isTelevision) {
                     // TV: sem teclado e quase sempre sem navegador. O QR resolve
@@ -319,6 +364,7 @@ class SubscriptionActivity : AppCompatActivity() {
                 showLoadError(getString(R.string.subscription_checkout_error))
             } finally {
                 binding.subscribeButton.isEnabled = true
+                binding.pixButton.isEnabled = true
                 binding.progress.visibility = View.GONE
             }
         }

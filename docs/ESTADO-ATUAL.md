@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 28/11/2026, ~18:40 (America/Sao_Paulo).
+Última atualização: 28/11/2026, ~16:10 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -11,13 +11,13 @@ contexto. Leia junto com `TODO.md`.
 
 | Item | Valor |
 | --- | --- |
-| App Android | **1.5.31 (`versionCode 56`)** — release publicada pelo GitHub Actions |
-| Última tag/release | `v1.5.31` |
-| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.31/eftv-v1.5.31.apk |
-| SHA-256 do APK | `75e568eed88d6b9e9917c9e544283371fe4c38a3d0726c389e293bf00db8c71a` (40.028.128 bytes) |
-| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` |
+| App Android | **1.5.32 (`versionCode 57`)** — release em preparação |
+| Última tag/release | `v1.5.32` (em preparação) |
+| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.32/eftv-v1.5.32.apk |
+| SHA-256 do APK | a confirmar após o build do GitHub Actions |
+| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma da 1.5.30/1.5.31) |
 | Backend | Render, `https://eftv.onrender.com` |
-| PWA web | **1.4.0** — SW `eftv-web-v12` (<https://evertonfagundes.github.io/eftv/web/app/>) |
+| PWA web | **1.4.1** — SW `eftv-web-v13` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
 Commits recentes:
@@ -92,9 +92,12 @@ O endpoint do backend está implementado e deployado:
 - Execuções em cadeia confirmadas no GitHub Actions.
 - `backend/app/main.py` também tem `self_ping` a cada 5 min.
 
-### Web/PWA (versão 1.4.0)
+### Web/PWA (versão 1.4.1)
 
 - Publicado em <https://evertonfagundes.github.io/eftv/web/app/> (GitHub Pages).
+- **Pix (1.4.1)**: a tela de conta ganhou **Assinar com cartão** e **Pagar com
+  Pix · 30 dias**. O Pix é pagamento único, sem renovação; o botão de cancelar
+  fica escondido. O status mostra “acesso até … · sem renovação automática”.
 - **Perfis por conta (1.4.0)**: mesmo seletor/editor do Android, com até 5
   perfis; favoritos, recentes e progresso separados por perfil no
   `localStorage` e dados antigos adotados pelo primeiro perfil.
@@ -116,7 +119,8 @@ O endpoint do backend está implementado e deployado:
 - Validado em 27/11/2026 no Chrome headless: URL do backend, fallback de texto,
   cache e offline. Em 28/11/2026 o PWA 1.4.0 foi validado no navegador com SW
   `eftv-web-v12`: seletor de perfis, favoritos por perfil, legendas/estilo,
-  faixas HLS e logos sem iniciais.
+  faixas HLS e logos sem iniciais. A 1.4.1 (SW `eftv-web-v13`) adiciona o Pix e
+  ainda precisa ser validada no navegador após o deploy.
 - Testes: `node web/tools/testar-app.js` e `node web/tools/testar-playlist.js`.
 - Documentação: `web/CONTINUAR.md`, `web/README.md` e `docs/APP-WEB.md`.
 
@@ -347,9 +351,11 @@ horário do status é atualizado.
 Atualizar para a versão atual (o usuário faz isso manualmente no painel):
 
 ```
-APP_LATEST_VERSION_CODE=56
-APP_LATEST_VERSION_NAME=1.5.31
-APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.31/eftv-v1.5.31.apk
+APP_LATEST_VERSION_CODE=57
+APP_LATEST_VERSION_NAME=1.5.32
+APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.32/eftv-v1.5.32.apk
+APP_UPDATE_NOTES=Pagamento com Pix (30 dias, sem renovação automática) e manutenção geral do app.
+APP_UPDATE_MANDATORY=false
 ```
 
 E, para a importação em 4G:
@@ -379,20 +385,26 @@ repositório. Não commitar credenciais.
 
 1. [x] Importação em 4G validada em 27/11 (~19:57), com o backend 1.2.2:
    234.000 itens, 2.264 canais, 33.162 filmes, 9.738 séries e capas em 4G.
-2. [ ] Atualizar o Render para `APP_LATEST_VERSION_CODE=56`,
-   `APP_LATEST_VERSION_NAME=1.5.31` e a URL da release `v1.5.31`.
-3. [ ] Instalar a 1.5.31 no aparelho e testar o ciclo de atualização pelo
+2. [ ] Atualizar o Render para `APP_LATEST_VERSION_CODE=57`,
+   `APP_LATEST_VERSION_NAME=1.5.32` e a URL da release `v1.5.32` (o dashboard
+   ainda responde 53/1.5.28; `render.yaml` já está em 57/1.5.32).
+3. [ ] Instalar a 1.5.32 no aparelho e testar o ciclo de atualização pelo
    próprio app (abrir o app e ver o aviso na hora; depois download → autorizar →
    instalar por cima). Login, assinatura e dispositivos devem permanecer.
    Validar também: seletor/editor de perfis (criar, trocar, renomear, foto e
    excluir), favoritos separados por perfil, legendas com “Desligadas” e estilo,
    e logos dos canais ao vivo sem as iniciais aparecendo atrás.
-4. [ ] No aparelho que ficava com tela preta, validar série, filme e canal ao
+4. [ ] Testar o Pix no aparelho: **Pagar com Pix · 30 dias** → confirmar aviso →
+   pagar o QR → conferir `active`, `auto_renew=false`, sem botão de cancelar.
+   Confirmar que o cartão continua abrindo o checkout recorrente.
+5. [ ] Validar o PWA 1.4.1 (SW `eftv-web-v13`) no navegador: botões de cartão e
+   Pix, status de 30 dias, cancelamento escondido e checkout do cartão intacto.
+6. [ ] No aparelho que ficava com tela preta, validar série, filme e canal ao
    vivo em Wi-Fi e 4G. Se persistir, anotar modelo/Android e o texto de
    diagnóstico exibido (código do erro e codec).
-5. [ ] Primeira montagem do índice em instalação limpa (v5 → v6): medir em um
+7. [ ] Primeira montagem do índice em instalação limpa (v5 → v6): medir em um
    aparelho sem o índice pronto. Se passar de ~20 s, montar em segundo plano.
-6. [ ] Opcional: investigar o logo trocado de "Round 6 O Desafio" (o provedor
+8. [ ] Opcional: investigar o logo trocado de "Round 6 O Desafio" (o provedor
    entrega uma capa que não é a do IMDb).
 
 ## 8. Arquivos-chave

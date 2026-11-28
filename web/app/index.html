@@ -236,8 +236,12 @@
         </div>
         <div class="account-actions" id="account-actions" hidden>
           <button class="btn btn-primary btn-block" id="btn-assinar">
-            <span class="icon" data-icon="card"></span> Assinar agora
+            <span class="icon" data-icon="card"></span> Assinar com cartão
           </button>
+          <button class="btn btn-outline btn-block" id="btn-assinar-pix">
+            <span class="icon" data-icon="pix"></span> Pagar com Pix · 30 dias
+          </button>
+          <p class="footnote" id="payment-method-note">Cartão renova automaticamente todo mês. Pix é pagamento único de 30 dias, sem renovação.</p>
           <button class="btn btn-text btn-block" id="btn-restaurar">
             <span class="icon" data-icon="refresh"></span> Atualizar status
           </button>
@@ -253,7 +257,7 @@
           </div>
           <div id="lista-dispositivos"></div>
         </div>
-        <p class="footnote">Pagamento processado pelo Mercado Pago. Você pode cancelar quando quiser e continua assistindo até o fim do período pago.</p>
+        <p class="footnote">Pagamento processado pelo Mercado Pago. No cartão, a renovação é mensal e você pode cancelar quando quiser. No Pix, o acesso é liberado por 30 dias, sem renovação automática.</p>
       </section>
 
       <!-- Ajustes -->
@@ -370,7 +374,7 @@
             <span class="row-icon" data-icon="info"></span>
             <span class="row-text">
               <strong>Versão do app</strong>
-              <small id="app-version">Web PWA · v1.4.0</small>
+              <small id="app-version">Web PWA · v1.4.1</small>
             </span>
           </button>
         </div>
@@ -686,7 +690,7 @@
       </div>
 
       <p class="auth-legal">Ao continuar você concorda com os <a href="../../termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="../../privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</p>
-      <p class="auth-version">Versão <span data-app-version>1.4.0</span></p>
+      <p class="auth-version">Versão <span data-app-version>1.4.1</span></p>
     </div>
   </dialog>
 

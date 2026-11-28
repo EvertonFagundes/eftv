@@ -9,12 +9,12 @@ EFTV.
 
 | Item | Valor |
 | --- | --- |
-| Versão | `1.5.31` (`versionCode 56`) |
-| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.31> |
-| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.31/eftv-v1.5.31.apk> |
-| SHA-256 | `75e568eed88d6b9e9917c9e544283371fe4c38a3d0726c389e293bf00db8c71a` |
-| Tamanho | 40.028.128 bytes |
-| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma da 1.5.30) |
+| Versão | `1.5.32` (`versionCode 57`) |
+| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.32> |
+| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.32/eftv-v1.5.32.apk> |
+| SHA-256 | a confirmar após o build do GitHub Actions |
+| Tamanho | a confirmar após o build do GitHub Actions |
+| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma da 1.5.30/1.5.31) |
 
 O APK publicado é baixado de volta do GitHub, verificado com `apksigner` e
 conferido contra o SHA-256 acima. O DEX contém `UpdateActivity` e
@@ -50,9 +50,9 @@ concedida, o download continua sozinho.
 
    ```json
    {
-     "version_code": 56,
-     "version_name": "1.5.31",
-     "apk_url": "https://github.com/.../eftv-v1.5.31.apk",
+     "version_code": 57,
+     "version_name": "1.5.32",
+     "apk_url": "https://github.com/.../eftv-v1.5.32.apk",
      "notes": "novidades desta versao",
      "mandatory": false,
      "update_available_from": true
@@ -94,12 +94,12 @@ Arquivos principais:
 >
 > ```powershell
 > git push origin main
-> git tag -a v1.5.31 -m "EFTV 1.5.31 (versionCode 56)"
-> git push origin v1.5.31
+> git tag -a v1.5.32 -m "EFTV 1.5.32 (versionCode 57)"
+> git push origin v1.5.32
 > ```
 >
 > O asset fica em
-> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.31/eftv-v1.5.31.apk`.
+> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.32/eftv-v1.5.32.apk`.
 > Acompanhe em **Actions → Android Release**. O build local abaixo é apenas
 > para validar antes de publicar.
 

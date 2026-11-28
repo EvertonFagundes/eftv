@@ -60,7 +60,7 @@
 
     <div class="icon" id="icone">⏳</div>
     <h1 id="titulo">Verificando pagamento…</h1>
-    <p id="mensagem">Aguarde enquanto confirmamos sua assinatura com o Mercado Pago.</p>
+    <p id="mensagem">Aguarde enquanto confirmamos seu pagamento com o Mercado Pago.</p>
     <p class="status" id="status"></p>
     <div class="spinner" id="carregando"></div>
 
@@ -105,9 +105,9 @@
       }
 
       if (!status) {
-        pintar("info", "Confirmação de pagamento", "Esta página mostra o resultado do checkout do Mercado Pago. Abra o EFTV para ver sua assinatura.", "");
+        pintar("info", "Confirmação de pagamento", "Esta página mostra o resultado do checkout do Mercado Pago. Abra o EFTV para ver seu acesso.", "");
       } else if (status === "approved" || status === "success" || status === "authorized") {
-        pintar("ok", "Pagamento aprovado!", "Sua assinatura está ativa. Bom filme!", "Pagamento confirmado.");
+        pintar("ok", "Pagamento aprovado!", "Seu acesso está liberado. Bom filme!", "Pagamento confirmado.");
       } else if (status === "pending" || status === "in_process") {
         pintar("warn", "Pagamento em análise", "Assim que o Mercado Pago confirmar, seu acesso será liberado automaticamente.", "Status: pendente.");
       } else if (status === "rejected" || status === "failure" || status === "cancelled" || status === "canceled") {
@@ -123,7 +123,7 @@
           .then((dados) => {
             const situacao = String((dados && (dados.status || dados.subscription_status)) || "").toLowerCase();
             if (situacao === "active" || situacao === "trialing") {
-              pintar("ok", "Assinatura ativa!", "Tudo certo: seu acesso já está liberado.", "Status: " + situacao + ".");
+              pintar("ok", "Acesso liberado!", "Tudo certo: seu acesso já está liberado.", "Status: " + situacao + ".");
             }
           })
           .catch(() => {});

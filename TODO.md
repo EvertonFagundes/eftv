@@ -160,8 +160,48 @@ Android e APK de release assinado OK.
     o DEX não contém as classes do cast.
 - [ ] **Atualizar o Render** para 56/1.5.31 e a URL da release (o dashboard
   ainda responde 53/1.5.28; `render.yaml` já está em 56/1.5.31).
+  — **substituído pela 1.5.32** (ver seção abaixo).
 - [ ] **Testar no aparelho:** confirmar que o app instala por cima da 1.5.30,
   que o menu não tem mais transmissão de tela e que player/perfis seguem ok.
+
+## Pix no checkout (1.5.32 / web 1.4.1)
+
+O Mercado Pago **não aceita Pix na assinatura recorrente** (`preapproval` é
+cartão-only). A solução foi oferecer Pix como **pagamento único de 30 dias**
+via Checkout Pro, mantendo o cartão recorrente como está.
+
+- [x] **Backend**: `create_pix_preference` cria preferência só com Pix
+  (`credit_card`, `debit_card`, `ticket` e `atm` excluídos), com
+  `external_reference=usuario:pagamento`.
+- [x] **Webhook `payment`**: consulta `GET /v1/payments/{id}`, acha o checkout
+  pelo `preference_id` ou pelo `external_reference`, grava o `Payment` e libera
+  **30 dias** (`auto_renew=false`, sem botão de cancelar).
+- [x] **Idempotência/ordem**: reenvio não estende de novo; pending/rejected
+  tardio não rebaixa um Pix aprovado; approved tardio não ressuscita estorno.
+- [x] **Conciliação**: `sync_pending_subscriptions` busca o Pix aprovado pelo
+  `external_reference` exato quando o webhook atrasa.
+- [x] **Linha de pagamento antes do link**: o `Payment` pendente é commitado
+  antes de criar a preferência, então uma resposta perdida não impede o
+  crédito de um pagamento real.
+- [x] **Testes**: `backend/tests/test_pix_checkout.py` (12 testes). Suíte
+  completa: **274 passed**; ruff, black e mypy verdes.
+- [x] **Web 1.4.1** (SW `eftv-web-v13`): botões **Assinar com cartão** e
+  **Pagar com Pix · 30 dias**, aviso de pagamento único, status sem renovação
+  e cancelamento escondido.
+- [x] **Android 1.5.32 (`versionCode 57`)**: botão Pix, diálogo de confirmação,
+  textos de 30 dias, cancelamento escondido e `createCheckout` com
+  `payment_method`.
+- [x] **Docs**: `PAGAMENTOS.md`, `docs/APP-ANDROID.md`, `docs/APP-WEB.md`,
+  `docs/MONETIZACAO-ANDROID.md`, `render.yaml` e `docs/ESTADO-ATUAL.md`.
+- [ ] **Commit/push** das mudanças e **tag `v1.5.32`**; acompanhar o workflow
+  Android Release e conferir SHA-256, tamanho e assinatura do APK.
+- [ ] **Atualizar o Render** para 57/1.5.32 e a URL da release; conferir
+  `GET https://eftv.onrender.com/app/version`.
+- [ ] **Testar no aparelho**: instalar 1.5.32 por cima da 1.5.31, abrir
+  **Pagar com Pix**, pagar o QR e conferir 30 dias sem renovação; confirmar que
+  o cartão continua funcionando.
+- [ ] **Validar o PWA 1.4.1** no navegador: cartão e Pix, status de 30 dias e
+  cancelamento escondido.
 
 ## Atualização imediata ao abrir o app (1.5.28)
 

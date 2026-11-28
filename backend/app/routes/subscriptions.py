@@ -1,7 +1,7 @@
 # routes/subscriptions.py - Rotas de assinaturas e webhooks
 import logging
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
@@ -24,6 +24,7 @@ from app.services.email_service import email_service
 from app.services.mercadopago import (
     cancel_preapproval,
     create_checkout_preference,
+    create_pix_preference,
     get_account_info,
     process_webhook,
     sync_preapproval,
@@ -46,6 +47,11 @@ def _card_last_four(payment: Payment) -> str | None:
         if last_four:
             return str(last_four)
     return None
+
+
+def _is_pix_subscription(subscription: Subscription) -> bool:
+    """Diz se a linha nasceu de um Pix avulso (sem recorrencia)."""
+    return (subscription.extra_metadata or {}).get("kind") == "pix_30d"
 
 
 @router.get("", response_model=list[SubscriptionResponse])
@@ -256,16 +262,109 @@ async def create_checkout(
             },
         )
 
-    # Cria a assinatura no Mercado Pago
-    try:
-        # O app Android precisa voltar para a pagina com app=1; nela o
-        # checkout.html reabre o app pelo deep link eftv://open. Sem isso o
-        # cliente terminava o pagamento no navegador e nao voltava.
-        back_urls = data.back_urls
-        if data.app_platform == "android":
-            frontend = settings.FRONTEND_URL.rstrip("/")
-            back_urls = {"success": f"{frontend}/checkout.html?app=1"}
+    # O app Android precisa voltar para a pagina com app=1; nela o
+    # checkout.html reabre o app pelo deep link eftv://open. Sem isso o
+    # cliente terminava o pagamento no navegador e nao voltava.
+    back_urls = data.back_urls
+    if data.app_platform == "android":
+        frontend = settings.FRONTEND_URL.rstrip("/")
+        back_urls = {"success": f"{frontend}/checkout.html?app=1"}
 
+    now = datetime.now(UTC)
+
+    if data.payment_method == "pix":
+        # Pix nao existe na assinatura recorrente. E um pagamento avulso de
+        # 30 dias, sem renovacao automatica, conciliado pelo webhook.
+        payment_id = uuid4()
+        reference = f"{user.id}:{payment_id}"
+
+        subscription = next(
+            (
+                sub
+                for sub in existing_subscriptions
+                if sub.status == "pending" and _is_pix_subscription(sub)
+            ),
+            None,
+        )
+        if subscription is not None:
+            subscription.plan_id = plan.id
+            subscription.current_period_start = now
+            subscription.current_period_end = now
+            subscription.extra_metadata = {
+                **(subscription.extra_metadata or {}),
+                "kind": "pix_30d",
+            }
+        else:
+            subscription = Subscription(
+                user_id=user.id,
+                plan_id=plan.id,
+                status="pending",
+                current_period_start=now,
+                current_period_end=now,
+                auto_renew=False,
+                extra_metadata={"kind": "pix_30d"},
+            )
+            db.add(subscription)
+            await db.flush()
+
+        # Grava a linha ANTES de criar o link: se o Mercado Pago aprovar o
+        # pagamento e a resposta se perder, o webhook ainda acha o checkout
+        # pelo external_reference ``usuario:pagamento``.
+        payment = Payment(
+            id=payment_id,
+            user_id=user.id,
+            subscription_id=subscription.id,
+            plan_id=plan.id,
+            amount_cents=plan.price_cents,
+            currency=plan.currency or "BRL",
+            status="pending",
+            payment_method="pix",
+            extra_metadata={
+                "kind": "pix_30d",
+                "external_reference": reference,
+            },
+        )
+        db.add(payment)
+        await db.commit()
+
+        try:
+            preference = await create_pix_preference(
+                user=user,
+                plan=plan,
+                payer_email=data.payer_email or user.email,
+                back_urls=back_urls,
+                external_reference=reference,
+            )
+        except RuntimeError as exc:
+            payment.status = "cancelled"
+            await db.commit()
+            logger.error("Mercado Pago recusou o checkout Pix: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={
+                    "code": "checkout_failed",
+                    "message": "Nao foi possivel iniciar o pagamento agora. "
+                    f"Detalhe tecnico: {str(exc)[:280]}",
+                },
+            ) from exc
+
+        payment.mercadopago_preference_id = preference["id"]
+        payment.extra_metadata = {
+            **(payment.extra_metadata or {}),
+            "preference_id": preference["id"],
+        }
+        await db.commit()
+
+        return CheckoutResponse(
+            preference_id=preference["id"],
+            init_point=preference["init_point"],
+            sandbox_init_point=preference.get("sandbox_init_point"),
+            # O Pix e pago em minutos; 24h e um teto pratico para o link.
+            expires_at=now + timedelta(days=1),
+        )
+
+    # Cartao: assinatura recorrente (preapproval).
+    try:
         preference = await create_checkout_preference(
             user=user,
             plan=plan,
@@ -290,10 +389,18 @@ async def create_checkout(
             },
         ) from exc
 
-    # Reaproveita um checkout pendente em vez de acumular linhas.
-    now = datetime.now(UTC)
+    # Reaproveita um checkout pendente em vez de acumular linhas. Um checkout
+    # Pix pendente nao serve para o cartao (e vice-versa): sao fluxos
+    # diferentes, com ciclos de vida diferentes.
     preapproval_id = preference.get("preapproval_id")
-    subscription = next((sub for sub in existing_subscriptions if sub.status == "pending"), None)
+    subscription = next(
+        (
+            sub
+            for sub in existing_subscriptions
+            if sub.status == "pending" and not _is_pix_subscription(sub)
+        ),
+        None,
+    )
     if subscription is not None:
         subscription.plan_id = plan.id
         subscription.mercadopago_subscription_id = preapproval_id

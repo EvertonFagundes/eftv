@@ -89,7 +89,10 @@ cliente vê hoje é a das páginas estáticas.
 
 1. Cliente escolhe o plano (`plans.html` ou pelo app).
 2. `POST /subscriptions/checkout` (autenticado) devolve `init_point`.
-3. Navegador abre o Mercado Pago — **só cartão de crédito**.
+3. Navegador abre o Mercado Pago:
+   - **Cartão** (`payment_method: "credit_card"`): assinatura recorrente.
+   - **Pix** (`payment_method: "pix"`): Checkout Pro só com Pix, pagamento
+     único que libera 30 dias sem renovação automática.
 4. Mercado Pago volta para `checkout.html` com `status`, ou abre o app por
    `eftv://open`.
 5. Backend ativa por webhook **ou** pela conciliação de 5 min (`sync_pending_subscriptions`).
@@ -187,7 +190,7 @@ release, `PlaylistConfig.PLAYLIST_URL` fica vazio e o app busca
 `local.properties`. O PWA segue o mesmo modelo: sem `PLAYLIST_URL` no build
 público, depende do backend, de um build privado ou do modo self-hosted. O
 catálogo fica no IndexedDB local (cache versão 3) e é apagado no logout. Versão
-atual do código: **1.4.0**, service worker **`eftv-web-v12`**. Hoje o Render recebe uma
+atual do código: **1.4.1**, service worker **`eftv-web-v13`**. Hoje o Render recebe uma
 página do nginx do provedor; para o live funcionar sem build privado, é preciso
 popular o cache da playlist no backend
 (`backend/scripts/upload_playlist_cache.py`).

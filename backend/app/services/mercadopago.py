@@ -27,6 +27,10 @@ logger = logging.getLogger(__name__)
 # Estados da preapproval no Mercado Pago que liberam o acesso.
 _ACTIVE_PREAPPROVAL_STATUSES = {"authorized"}
 
+# O Pix nao existe no fluxo de assinatura recorrente (preapproval): e um
+# pagamento avulso que libera 30 dias e nao agenda nova cobranca.
+PIX_ACCESS_DAYS = 30
+
 # Janela aceita entre o ts assinado e agora (anti-replay do webhook).
 WEBHOOK_TOLERANCE_SECONDS = 600
 
@@ -363,6 +367,100 @@ async def create_checkout_preference(
     }
 
 
+async def create_pix_preference(
+    user: User,
+    plan: Plan,
+    payer_email: str | None = None,
+    back_urls: dict | None = None,
+    external_reference: str | None = None,
+) -> dict:
+    """Cria um Checkout Pro somente com Pix (pagamento unico de 30 dias).
+
+    O fluxo de assinatura recorrente (``preapproval``) do Mercado Pago aceita
+    apenas cartao. Para oferecer Pix sem perder a renovacao automatica do
+    cartao, o Pix e um pagamento avulso: o webhook libera 30 dias de acesso e
+    nao agenda nova cobranca.
+
+    ``external_reference`` leva ``usuario:pagamento`` para o webhook achar a
+    linha exata do checkout, mesmo quando o Mercado Pago nao devolve o
+    ``preference_id`` no pagamento.
+    """
+    if not settings.MERCADOPAGO_ACCESS_TOKEN:
+        raise RuntimeError("MERCADOPAGO_ACCESS_TOKEN não configurado")
+
+    reference = external_reference or str(user.id)
+    frontend = settings.FRONTEND_URL.rstrip("/")
+    default_back = f"{frontend}/checkout.html"
+    success = (back_urls or {}).get("success") or default_back
+    failure = (back_urls or {}).get("failure") or success
+    pending = (back_urls or {}).get("pending") or success
+
+    payload: dict = {
+        "items": [
+            {
+                "id": str(getattr(plan, "id", "") or "eftv-mensal"),
+                "title": f"EFTV - {plan.name} (30 dias)",
+                "description": "Acesso ao EFTV por 30 dias. Pagamento unico via Pix.",
+                "quantity": 1,
+                "currency_id": plan.currency or "BRL",
+                "unit_price": round(plan.price_cents / 100, 2),
+            }
+        ],
+        "external_reference": reference,
+        "notification_url": (
+            f"{settings.API_BASE_URL.rstrip('/')}"
+            "/subscriptions/webhook/mercadopago?source_news=webhooks"
+        ),
+        "back_urls": {
+            "success": success,
+            "failure": failure,
+            "pending": pending,
+        },
+        "auto_return": "approved",
+        # Pix e ``bank_transfer``: exclui cartao, boleto e caixa eletronico
+        # para o cliente cair direto no QR do Pix.
+        "payment_methods": {
+            "excluded_payment_types": [
+                {"id": "credit_card"},
+                {"id": "debit_card"},
+                {"id": "ticket"},
+                {"id": "atm"},
+            ],
+            "installments": 1,
+        },
+        "metadata": {
+            "kind": "pix_30d",
+            "user_id": str(user.id),
+            "plan_id": str(getattr(plan, "id", "") or ""),
+        },
+    }
+    if payer_email:
+        payload["payer"] = {"email": payer_email}
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        response = await client.post(
+            f"{MERCADOPAGO_BASE_URL}/checkout/preferences",
+            json=payload,
+            headers=_get_headers(),
+        )
+
+    if response.status_code >= 400:
+        raise RuntimeError(
+            f"Erro ao criar preferencia Pix: {response.status_code} - {response.text}"
+        )
+
+    data = response.json()
+    if not data.get("id") or not data.get("init_point"):
+        raise RuntimeError("Mercado Pago nao devolveu o link do checkout Pix")
+
+    return {
+        "id": data.get("id"),
+        "init_point": data.get("init_point"),
+        "sandbox_init_point": data.get("sandbox_init_point"),
+        "mode": "pix",
+    }
+
+
 async def get_preapproval(preapproval_id: str) -> dict:
     """Busca detalhes de uma preapproval (assinatura)."""
     async with httpx.AsyncClient(timeout=30.0) as client:
@@ -557,8 +655,28 @@ async def process_webhook(payload: dict, db, data_id: str | None = None) -> None
         await _handle_preapproval(resource_id, db)
     elif event_type in ("subscription_authorized_payment", "authorized_payment"):
         await _handle_authorized_payment(resource_id, db)
+    elif event_type == "payment":
+        # Checkout Pro: pagamento avulso (Pix de 30 dias).
+        await _handle_pix_payment(resource_id, db)
     else:
         logger.info("Webhook do Mercado Pago ignorado: %s", event_type)
+
+
+async def search_payments(**params) -> list[dict]:
+    """Consulta pagamentos avulsos (Checkout Pro/Pix) no Mercado Pago."""
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        response = await client.get(
+            f"{MERCADOPAGO_BASE_URL}/v1/payments/search",
+            params={"sort": "date_created", "criteria": "desc", "limit": 20, **params},
+            headers=_get_headers(),
+        )
+
+    if response.status_code >= 400:
+        raise RuntimeError(
+            f"Erro ao buscar pagamentos MP: {response.status_code} - {response.text}"
+        )
+
+    return list(response.json().get("results") or [])
 
 
 async def search_preapprovals(**params) -> list[dict]:
@@ -658,7 +776,12 @@ async def sync_preapproval(subscription_id: UUID) -> bool:
             return False
 
         try:
-            if subscription.mercadopago_subscription_id:
+            if (subscription.extra_metadata or {}).get("kind") == "pix_30d":
+                # Pix avulso: nao existe preapproval para consultar. Procura o
+                # pagamento aprovado da preferencia pendente.
+                if not await sync_pix_payment(subscription, db):
+                    return False
+            elif subscription.mercadopago_subscription_id:
                 await _handle_preapproval(subscription.mercadopago_subscription_id, db)
             else:
                 # Checkout por plano: a assinatura so existe no Mercado Pago
@@ -737,6 +860,238 @@ async def _handle_preapproval(preapproval_id: str, db) -> None:
         end = _next_period_end(start, data.get("auto_recurring") or {})
     if end is not None:
         subscription.current_period_end = end
+
+
+def _pix_status(status: str | None) -> str:
+    """Converte o status do pagamento do Mercado Pago no status local."""
+    if status == "approved":
+        return "approved"
+    if status in ("refunded", "charged_back"):
+        return "refunded"
+    if status in ("cancelled", "canceled"):
+        return "cancelled"
+    if status == "rejected":
+        return "rejected"
+    return "pending"
+
+
+async def _find_pix_payment(db, data: dict) -> Payment | None:
+    """Localiza a linha de pagamento criada no checkout Pix."""
+    metadata = data.get("metadata") or {}
+    preference_id = data.get("preference_id") or metadata.get("preference_id")
+    if preference_id:
+        result = await db.execute(
+            select(Payment).where(Payment.mercadopago_preference_id == str(preference_id))
+        )
+        payment = result.scalar_one_or_none()
+        if payment is not None:
+            return cast(Payment | None, payment)
+
+    # O external_reference do Pix leva ``usuario:pagamento``. E a ligacao mais
+    # confiavel: o Mercado Pago nem sempre devolve o preference_id no pagamento.
+    external_reference = str(data.get("external_reference") or "")
+    if ":" in external_reference:
+        user_part, _, payment_part = external_reference.partition(":")
+        try:
+            reference_user_id = UUID(user_part)
+            reference_payment_id = UUID(payment_part)
+        except ValueError:
+            pass
+        else:
+            result = await db.execute(
+                select(Payment).where(
+                    Payment.id == reference_payment_id,
+                    Payment.user_id == reference_user_id,
+                )
+            )
+            payment = result.scalar_one_or_none()
+            if payment is not None:
+                return cast(Payment | None, payment)
+
+    mp_payment_id = data.get("id")
+    if mp_payment_id:
+        result = await db.execute(
+            select(Payment).where(Payment.mercadopago_payment_id == str(mp_payment_id))
+        )
+        payment = result.scalar_one_or_none()
+        if payment is not None:
+            return cast(Payment | None, payment)
+
+    # Ultimo recurso: um unico checkout Pix pendente do usuario.
+    if external_reference:
+        try:
+            fallback_user_id = UUID(external_reference.partition(":")[0])
+        except ValueError:
+            fallback_user_id = None
+        if fallback_user_id is not None:
+            result = await db.execute(
+                select(Payment)
+                .where(
+                    Payment.user_id == fallback_user_id,
+                    Payment.payment_method == "pix",
+                    Payment.status == "pending",
+                )
+                .order_by(Payment.created_at.desc())
+                .limit(1)
+            )
+            payment = result.scalar_one_or_none()
+            if payment is not None:
+                return cast(Payment | None, payment)
+
+    return None
+
+
+async def _handle_pix_payment(payment_id: str, db) -> None:
+    """Confirma um Pix avulso e libera/estende 30 dias de acesso.
+
+    Idempotente: o Mercado Pago reenvia o evento e a conciliacao tambem pode
+    consultar o mesmo pagamento.
+    """
+    data = await get_payment(payment_id)
+
+    payment = await _find_pix_payment(db, data)
+    if payment is None:
+        logger.warning("Pix %s sem checkout correspondente", payment_id)
+        return
+
+    status = _pix_status(data.get("status"))
+    same_payment = str(payment.mercadopago_payment_id or "") == str(payment_id)
+    if payment.status == "approved":
+        if status == "approved":
+            if same_payment:
+                return
+            logger.warning(
+                "Pix %s ignorado: o checkout %s ja foi aprovado pelo pagamento %s",
+                payment_id,
+                payment.mercadopago_preference_id,
+                payment.mercadopago_payment_id,
+            )
+            return
+        if status not in ("refunded", "cancelled"):
+            logger.info(
+                "Pix %s ignorado: status %s tardio apos a aprovacao",
+                payment_id,
+                status,
+            )
+            return
+        if not same_payment:
+            # Estorno de outro pagamento do mesmo checkout: nao mexe neste.
+            logger.warning(
+                "Pix %s ignorado: nao e o pagamento aprovado do checkout %s",
+                payment_id,
+                payment.mercadopago_preference_id,
+            )
+            return
+    elif payment.status in ("refunded", "cancelled") and status == "approved" and same_payment:
+        # Evento de aprovacao atrasado depois do estorno: o dinheiro ja
+        # voltou, entao nao devolve o acesso.
+        logger.warning("Pix %s ignorado: pagamento ja estornado/cancelado", payment_id)
+        return
+
+    now = datetime.now(UTC)
+    previous_metadata = payment.extra_metadata or {}
+    payment.mercadopago_payment_id = str(payment_id)
+    payment.status = status
+    payment.payment_method = "pix"
+    # Preserva a referencia do checkout: o webhook de "Pix gerado" (pending)
+    # tambem chega e nao pode apagar o que a conciliacao usa.
+    payment.extra_metadata = {
+        **previous_metadata,
+        **data,
+        "external_reference": previous_metadata.get("external_reference")
+        or data.get("external_reference"),
+        "preference_id": previous_metadata.get("preference_id") or data.get("preference_id"),
+    }
+    if status == "approved":
+        payment.paid_at = now
+
+    subscription = None
+    if payment.subscription_id is not None:
+        result = await db.execute(
+            select(Subscription).where(Subscription.id == payment.subscription_id)
+        )
+        subscription = result.scalar_one_or_none()
+    if subscription is None and payment.user_id is not None and payment.plan_id is not None:
+        subscription = Subscription(
+            user_id=payment.user_id,
+            plan_id=payment.plan_id,
+            status="pending",
+            current_period_start=now,
+            current_period_end=now,
+            auto_renew=False,
+            extra_metadata={"kind": "pix_30d"},
+        )
+        db.add(subscription)
+        await db.flush()
+        payment.subscription_id = subscription.id
+
+    if subscription is None:
+        logger.warning("Pix %s sem assinatura para liberar", payment_id)
+        return
+
+    if status == "approved":
+        period_end = subscription.current_period_end
+        if period_end is not None and period_end.tzinfo is None:
+            period_end = period_end.replace(tzinfo=UTC)
+        base = period_end if period_end is not None and period_end > now else now
+        subscription.status = "active"
+        subscription.auto_renew = False
+        subscription.cancel_at_period_end = False
+        subscription.cancelled_at = None
+        subscription.current_period_start = now
+        subscription.current_period_end = base + timedelta(days=PIX_ACCESS_DAYS)
+        subscription.extra_metadata = {
+            **(subscription.extra_metadata or {}),
+            "kind": "pix_30d",
+            "last_pix_payment_id": str(payment_id),
+        }
+    elif status == "refunded":
+        subscription.status = "cancelled"
+        subscription.cancelled_at = now
+        subscription.auto_renew = False
+
+
+async def sync_pix_payment(subscription: Subscription, db) -> bool:
+    """Procura um Pix aprovado para uma assinatura pendente, sem webhook."""
+    result = await db.execute(
+        select(Payment)
+        .where(
+            Payment.subscription_id == subscription.id,
+            Payment.payment_method == "pix",
+            Payment.status == "pending",
+        )
+        .order_by(Payment.created_at.desc())
+        .limit(3)
+    )
+    pending_payments = result.scalars().all()
+    if not pending_payments:
+        return False
+
+    # O cliente pode ter gerado mais de um QR e pago o mais antigo. Consulta
+    # cada referencia pendente (no maximo 3) em vez de olhar so a ultima.
+    for pending_payment in pending_payments:
+        try:
+            reference = str(
+                (pending_payment.extra_metadata or {}).get("external_reference")
+                or subscription.user_id
+            )
+            payments = await search_payments(external_reference=reference)
+        except Exception:  # noqa: BLE001
+            logger.warning(
+                "Falha ao buscar Pix da assinatura %s",
+                subscription.id,
+                exc_info=True,
+            )
+            continue
+
+        for item in payments:
+            if item.get("status") != "approved":
+                continue
+            await _handle_pix_payment(str(item.get("id")), db)
+            if pending_payment.status == "approved":
+                return True
+
+    return False
 
 
 async def _handle_authorized_payment(authorized_payment_id: str, db) -> None:
@@ -825,7 +1180,7 @@ async def _record_authorized_payment(data: dict, db) -> bool:
         status=status_label,
         payment_method=payment_info.get("payment_method_id"),
         paid_at=datetime.now(UTC) if approved else None,
-        metadata=data,
+        extra_metadata=data,
     )
     db.add(payment)
 

@@ -479,14 +479,20 @@ class EftvApi(
         )
     }
 
-    /** Cria a assinatura recorrente no Mercado Pago e devolve a URL de pagamento. */
+    /** Cria o checkout no Mercado Pago e devolve a URL de pagamento.
+     *
+     * ``paymentMethod``: ``credit_card`` (assinatura recorrente) ou ``pix``
+     * (pagamento unico de 30 dias).
+     */
     suspend fun createCheckout(
         accessToken: String,
         planId: String,
         appPlatform: String? = null,
+        paymentMethod: String? = null,
     ): CheckoutSession {
         val body = JSONObject().put("plan_id", planId)
         appPlatform?.takeIf { it.isNotBlank() }?.let { body.put("app_platform", it) }
+        paymentMethod?.takeIf { it.isNotBlank() }?.let { body.put("payment_method", it) }
         val json = request("POST", "/subscriptions/checkout", accessToken = accessToken, body = body)
         val initPoint = json.optString("init_point")
         if (initPoint.isBlank()) {

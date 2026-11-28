@@ -216,7 +216,7 @@ function verificar(condicao, mensagem) {
     verificar(inicial.trialBanner === true, "aviso de fim de teste existe");
     verificar(inicial.proxyCampo === true, "ajuste de proxy local existe");
     verificar(inicial.overscanCampo === true, "ajuste de overscan existe");
-    verificar(inicial.versao.includes("1.4.0"), "versão web exibida");
+    verificar(inicial.versao.includes("1.4.1"), "versão web exibida");
     verificar(
       inicial.categoriaLabel.includes("Categoria:") && inicial.categoriaLabel.includes("Todos"),
       "botão de categoria mostra 'Categoria: Todos'"

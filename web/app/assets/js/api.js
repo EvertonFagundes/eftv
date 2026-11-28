@@ -303,19 +303,21 @@
       return request("/plans");
     },
 
-    async checkout(planoId) {
+    async checkout(planoId, paymentMethod) {
       const base = new URL("checkout.html", location.href).href;
+      const body = {
+        plan_id: planoId,
+        back_urls: {
+          success: base + "?status=success",
+          failure: base + "?status=failure",
+          pending: base + "?status=pending",
+        },
+      };
+      if (paymentMethod) body.payment_method = paymentMethod;
       return request("/subscriptions/checkout", {
         method: "POST",
         auth: true,
-        body: {
-          plan_id: planoId,
-          back_urls: {
-            success: base + "?status=success",
-            failure: base + "?status=failure",
-            pending: base + "?status=pending",
-          },
-        },
+        body,
       });
     },
 
