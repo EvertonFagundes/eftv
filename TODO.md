@@ -155,6 +155,9 @@ Android e APK de release assinado OK.
     (40.028.128 bytes), conferido no asset baixado do GitHub.
   - Assinatura SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d`,
     a mesma da 1.5.30: instala por cima sem desinstalar.
+  - No APK publicado, `aapt dump permissions` não mostra `RECORD_AUDIO`,
+    `FOREGROUND_SERVICE_MEDIA_PROJECTION` nem `CHANGE_WIFI_MULTICAST_STATE`, e
+    o DEX não contém as classes do cast.
 - [ ] **Atualizar o Render** para 56/1.5.31 e a URL da release (o dashboard
   ainda responde 53/1.5.28; `render.yaml` já está em 56/1.5.31).
 - [ ] **Testar no aparelho:** confirmar que o app instala por cima da 1.5.30,
