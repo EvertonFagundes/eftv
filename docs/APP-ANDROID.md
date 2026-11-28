@@ -1,7 +1,7 @@
 # EFTV Android — documentação técnica
 
 App do assinante para celular, tablet e **Android TV / TV box** (o mesmo APK).
-Versão atual: **1.5.30** (`versionCode 55`) · `minSdk 24` · `targetSdk 34` ·
+Versão atual: **1.5.31** (`versionCode 56`) · `minSdk 24` · `targetSdk 34` ·
 Media3/ExoPlayer 1.3.1 · Kotlin.
 
 > Regra do projeto: o usuário **não** cadastra playlist no app. O catálogo vem
@@ -21,14 +21,11 @@ android/app/src/main/java/com/eftv/android/
 ├── MainActivity.kt         # catálogo, abas, busca, categorias, atualização
 ├── CategoriesActivity.kt   # escolha de categoria com busca e contagem (1.2.1)
 ├── DetailsActivity.kt      # detalhes do filme (sinopse, ano, elenco, favorito)
-├── CastSendActivity.kt     # transmitir a tela do celular para a TV (1.4.1, parado)
-├── CastReceiveActivity.kt  # receber a tela na TV / outro aparelho (1.4.1)
 ├── SeriesActivity.kt       # temporadas/episódios + detalhes/favorito da série
 ├── PlayerActivity.kt       # player, sessão de stream, áudio/qualidade/legenda
 ├── ProfilesActivity.kt     # "Quem está assistindo?": criar, editar e trocar perfil
 ├── SubscriptionActivity.kt # plano, status, assinar, cancelar
 ├── SettingsActivity.kt     # configurações (opção adulta escondida por gesto)
-├── cast/                    # transmissão de tela (protocolo, encoder, decoder)
 ├── data/
 │   ├── api/EftvApi.kt      # cliente HTTP do backend (sem libs externas)
 │   ├── CatalogStore.kt     # SQLite do catálogo, favoritos, histórico, progresso
@@ -110,13 +107,12 @@ de TV pedir o código. Ver `docs/TV.md`.
   digitar no Downloader do Fire TV ou no navegador do box. O backend responde
   `302` direto no APK (`/tv` e `/app/tv`); sem `APP_APK_URL` configurada, `503`
   e o app avisa que o APK ainda não foi publicado.
-- **Transmitir tela (1.4.1, parado na 1.4.7)**: as telas
-  `CastSendActivity`/`CastReceiveActivity` continuam no APK e testadas, mas
-  **saíram do menu**: espelhar do celular para uma TV que já tem o EFTV piora
-  tudo (720p, atraso, bateria) e, sem o app na TV, o app-to-app não funciona.
-  O recurso só serve para mostrar outros apps na TV. Para reativar, devolver os
-  itens em `res/menu/menu_main.xml` e os dois `when` em `setupToolbar()`.
-  Detalhes de implementação em `docs/TV.md` (seção 3).
+- **Transmissão de tela removida (1.5.31)**: as telas
+  `CastSendActivity`/`CastReceiveActivity`, o serviço de captura e o protocolo
+  local saíram do APK. O recurso já estava sem entrada no menu desde a 1.4.7
+  (espelhar o celular para uma TV que já tem o EFTV piora qualidade, atraso e
+  bateria). Também saíram as permissões `RECORD_AUDIO`,
+  `FOREGROUND_SERVICE_MEDIA_PROJECTION` e `CHANGE_WIFI_MULTICAST_STATE`.
 - **Detalhes de filmes e séries (1.5.26)**: o card do filme abre
   `DetailsActivity` com sinopse, ano, elenco, direção, gêneros, duração e nota.
   A tela da série ganhou o mesmo bloco de informações. Os dados vêm primeiro dos
@@ -292,13 +288,6 @@ Detalhes em `docs/TV.md`.
   build de debug. Sem isso um problema no aparelho do cliente ("não conecta",
   "fecha sozinho") chegava sem pista nenhuma e a investigação era às cegas.
   `adb logcat` continua sendo leitura privada do sistema desde o Android 4.1.
-- **Erro de conexão do cast (1.4.5)**: antes a mensagem real ("não foi possível
-  conectar", "PIN incorreto") era trocada por "o Android encerrou a captura" e
-  o serviço morria em ~100 ms. Agora a causa aparece na tela e fica 6 s.
-- O receptor (`CastServer`) loga tentativas, PIN errado, quedas e abertura do
-  socket com a tag `Receber tela:`. Ao conferir a porta, lembre que o Java pode
-  abrir o `ServerSocket` em IPv6: nesse caso ele aparece em `/proc/net/tcp6`,
-  não em `/proc/net/tcp`.
 - O servidor local embutido (proxy) existe para contornar bloqueio de DNS em
   dados móveis; em TV box ele sobe igual. Desde a 1.4.2 ele **não** é mais um
   serviço de primeiro plano, então não aparece notificação fixa — em troca, o

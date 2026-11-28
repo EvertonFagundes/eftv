@@ -11,9 +11,9 @@ contexto. Leia junto com `TODO.md`.
 
 | Item | Valor |
 | --- | --- |
-| App Android | **1.5.30 (`versionCode 55`)** — release publicada pelo GitHub Actions |
-| Última tag/release | `v1.5.30` |
-| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.30/eftv-v1.5.30.apk |
+| App Android | **1.5.31 (`versionCode 56`)** — release em publicação pelo GitHub Actions |
+| Última tag/release | `v1.5.31` (após o workflow) |
+| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.31/eftv-v1.5.31.apk |
 | Backend | Render, `https://eftv.onrender.com` |
 | PWA web | **1.4.0** — SW `eftv-web-v12` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
@@ -73,6 +73,15 @@ O endpoint do backend está implementado e deployado:
 - A versão publicada vem de `GET /app/version` (`APP_LATEST_*` e
   `APP_UPDATE_*` no Render).
 - Documentação completa: `docs/ATUALIZACAO-APP.md`.
+
+### Transmissão de tela removida (1.5.31)
+
+- O cast app-to-app já estava sem entrada no menu desde a 1.4.7. Na 1.5.31 o
+  código morto saiu do APK: `CastSendActivity`, `CastReceiveActivity`, o pacote
+  `cast/`, layouts, testes e as permissões `RECORD_AUDIO`,
+  `FOREGROUND_SERVICE_MEDIA_PROJECTION` e `CHANGE_WIFI_MULTICAST_STATE`.
+- O login por código na TV (`Autorizar TV` + `Entrar pelo celular`) continua;
+  só a transmissão de tela foi removida.
 
 ### Keepalive do Render
 
@@ -336,9 +345,9 @@ horário do status é atualizado.
 Atualizar para a versão atual (o usuário faz isso manualmente no painel):
 
 ```
-APP_LATEST_VERSION_CODE=55
-APP_LATEST_VERSION_NAME=1.5.30
-APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.30/eftv-v1.5.30.apk
+APP_LATEST_VERSION_CODE=56
+APP_LATEST_VERSION_NAME=1.5.31
+APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.31/eftv-v1.5.31.apk
 ```
 
 E, para a importação em 4G:
@@ -368,9 +377,9 @@ repositório. Não commitar credenciais.
 
 1. [x] Importação em 4G validada em 27/11 (~19:57), com o backend 1.2.2:
    234.000 itens, 2.264 canais, 33.162 filmes, 9.738 séries e capas em 4G.
-2. [ ] Atualizar o Render para `APP_LATEST_VERSION_CODE=55`,
-   `APP_LATEST_VERSION_NAME=1.5.30` e a URL da release `v1.5.30`.
-3. [ ] Instalar a 1.5.30 no aparelho e testar o ciclo de atualização pelo
+2. [ ] Atualizar o Render para `APP_LATEST_VERSION_CODE=56`,
+   `APP_LATEST_VERSION_NAME=1.5.31` e a URL da release `v1.5.31`.
+3. [ ] Instalar a 1.5.31 no aparelho e testar o ciclo de atualização pelo
    próprio app (abrir o app e ver o aviso na hora; depois download → autorizar →
    instalar por cima). Login, assinatura e dispositivos devem permanecer.
    Validar também: seletor/editor de perfis (criar, trocar, renomear, foto e

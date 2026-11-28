@@ -136,10 +136,25 @@ Android e APK de release assinado OK.
     a mesma da 1.5.29: instala por cima sem desinstalar.
   - O keystore local não está nesta máquina; o workflow assina com os secrets
     `ANDROID_KEYSTORE_*` do repositório.
-- [ ] **Atualizar o Render** para 55/1.5.30 e a URL da release (o dashboard
-  ainda responde 53/1.5.28; `render.yaml` já está em 55/1.5.30).
+- [x] ~~Atualizar o Render para 55/1.5.30~~ — substituído pela 1.5.31.
 - [ ] **Testar no aparelho:** perfis (criar, trocar, renomear, foto, excluir),
   favoritos separados, legendas/estilo e logos ao vivo sem iniciais.
+
+## Remoção da transmissão de tela (1.5.31)
+
+- [x] **Código morto do cast removido**: `CastSendActivity`,
+  `CastReceiveActivity`, o pacote `cast/` (protocolo, servidor, serviço,
+  encoder/decoder), os layouts e os testes unitários saíram do APK.
+- [x] **Permissões removidas do manifesto**: `RECORD_AUDIO`,
+  `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION` e
+  `CHANGE_WIFI_MULTICAST_STATE`; a feature opcional de microfone também saiu.
+- [x] **Versão 1.5.31 (`versionCode 56`)** compilada e testada localmente.
+- [ ] **Publicar a release** `v1.5.31` pelo workflow do GitHub Actions e
+  conferir a assinatura `b23096e6...` no asset.
+- [ ] **Atualizar o Render** para 56/1.5.31 e a URL da release (o dashboard
+  ainda responde 53/1.5.28; `render.yaml` já está em 56/1.5.31).
+- [ ] **Testar no aparelho:** confirmar que o app instala por cima da 1.5.30,
+  que o menu não tem mais transmissão de tela e que player/perfis seguem ok.
 
 ## Atualização imediata ao abrir o app (1.5.28)
 

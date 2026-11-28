@@ -62,13 +62,13 @@ services:
       - key: FREE_TRIAL_DAYS
         value: "7"
       - key: APP_LATEST_VERSION_CODE
-        value: "55"
+        value: "56"
       - key: APP_LATEST_VERSION_NAME
-        value: "1.5.30"
+        value: "1.5.31"
       - key: APP_APK_URL
-        value: https://github.com/EvertonFagundes/eftv/releases/download/v1.5.30/eftv-v1.5.30.apk
+        value: https://github.com/EvertonFagundes/eftv/releases/download/v1.5.31/eftv-v1.5.31.apk
       - key: APP_UPDATE_NOTES
-        value: "Perfis por conta, ajustes de qualidade/áudio/legenda e correção das logos dos canais ao vivo."
+        value: "Remoção da transmissão de tela (recurso parado) e manutenção geral do app."
       - key: CORS_ORIGINS
         value: https://evertonfagundes.github.io
       - key: FRONTEND_URL

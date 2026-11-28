@@ -131,10 +131,10 @@ um instalador interno para cumprir a obrigatoriedade.
   injetá-lo nas URLs do player. Isso também protege a playlist local.
 - **Crash público sem limite**: `POST /app/crashes` grava em banco sem rate
   limit. Aplicar o mesmo `rate_limit_dependency` das rotas de auth.
-- **Permissões de cast**: o app declara `RECORD_AUDIO` e
-  `FOREGROUND_SERVICE_MEDIA_PROJECTION`, mas o recurso está escondido na UI.
-  Se não for vender cast, remover código/permissões reduz atrito e revisão de
-  loja.
+- **Permissões de cast (resolvido na 1.5.31)**: o app declarava `RECORD_AUDIO`,
+  `FOREGROUND_SERVICE_MEDIA_PROJECTION` e `CHANGE_WIFI_MULTICAST_STATE` para um
+  recurso que estava escondido na UI. O código e as permissões foram removidos,
+  reduzindo atrito e revisão de loja.
 - **Sem Play Integrity / checagem de assinatura**: APK remontado pode ser
   distribuído como "EFTV grátis". R8 ajuda, mas não impede. Uma checagem de
   assinatura do pacote + validação server-side eleva a barreira.

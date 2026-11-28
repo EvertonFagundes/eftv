@@ -4,22 +4,15 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Atualizacao do APK dentro do app (fora da loja) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Transmitir tela: descobrir a TV na rede e manter a captura viva -->
-    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 
     <!-- Android TV -->
     <uses-feature android:name="android.hardware.type.television" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <!-- Captura de som da reproducao: TV box sem microfone continua compativel -->
-    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!--
       Android 11+ esconde outros apps por padrao. Sem estas consultas o botao
@@ -149,24 +142,6 @@
             android:name=".DetailsActivity"
             android:exported="false"
             android:theme="@style/Theme.EFTV.NoActionBar" />
-
-        <!-- Transmitir a tela do celular para a TV (rede local) -->
-        <activity
-            android:name=".CastSendActivity"
-            android:exported="false"
-            android:theme="@style/Theme.EFTV.NoActionBar" />
-
-        <activity
-            android:name=".CastReceiveActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize"
-            android:exported="false"
-            android:theme="@style/Theme.EFTV.Player" />
-
-        <service
-            android:name=".cast.CastService"
-            android:exported="false"
-            android:foregroundServiceType="mediaProjection"
-            android:stopWithTask="false" />
 
         <service
             android:name=".EftvServerService"

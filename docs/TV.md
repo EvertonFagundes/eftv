@@ -63,50 +63,21 @@ Para instalar no box, a partir da 1.4.7 o app no celular mostra o link curto
   e a tela mostra o novo estado.
 - No celular continua abrindo o navegador como antes.
 
-### 3. Transmitir a tela do celular ⏸️ (parado na 1.4.7)
+### 3. Transmitir a tela do celular — removido na 1.5.31
 - **Decisão de produto (17/11/2026)**: se a TV já tem o EFTV, espelhar do celular
   é pior em tudo (720p, atraso, bateria, DRM preto) — basta abrir o app na TV. E
   se a TV **não** tem o EFTV, o app-to-app não funciona, porque depende do
-  receptor Android. O recurso só serve para mostrar conteúdo de **outros apps**
+  receptor Android. O recurso só servia para mostrar conteúdo de **outros apps**
   (fotos, galeria, navegador) numa TV que já tem o EFTV.
-- Por isso as entradas **Transmitir tela / Receber tela saíram do menu** na
-  1.4.7. As telas e o protocolo continuam no APK, testados, sem entrada — para
-  reativar basta devolver os itens em `res/menu/menu_main.xml` e os dois
-  `when` em `MainActivity.setupToolbar()`.
-- Limites conhecidos, se um dia voltar: mesma rede Wi-Fi (não passa pela
-  internet); **som** exige Android 10+ e a permissão de gravação (negada,
-  transmite só imagem); apps com DRM (Netflix, Globoplay) podem aparecer pretos
-  ou mudos; um celular por vez; girar a tela no meio da transmissão distorce a
-  imagem.
+- As entradas **Transmitir tela / Receber tela** saíram do menu na 1.4.7. Na
+  1.5.31 o código morto foi removido de vez: `CastSendActivity`,
+  `CastReceiveActivity`, o pacote `cast/`, os layouts e as permissões de captura
+  (`RECORD_AUDIO`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`,
+  `CHANGE_WIFI_MULTICAST_STATE`) não fazem mais parte do APK.
+- Para reativar no futuro será preciso reintroduzir o protocolo e o serviço, não
+  apenas devolver itens ao menu.
 
-<details>
-<summary>Como o cast app-to-app funcionava (implementação preservada)</summary>
-
-- Na TV: `CastReceiveActivity` mostra um PIN de
-  4 dígitos, o endereço `IP:porta` e anuncia o serviço `_eftvcast._tcp` na rede
-  (mDNS/NSD).
-- No celular: `CastSendActivity`. O cliente digita
-  o PIN, escolhe a TV encontrada (ou informa o endereço) e autoriza a captura no
-  diálogo do Android.
-- Pipeline: `MediaProjection` → `MediaCodec` H.264 (720p, 4 Mbps, 30 fps) →
-  TCP → `MediaCodec` decodificando direto na `Surface` da TV. O som vai no
-  mesmo socket em AAC-LC (44,1 kHz estéreo, 128 kbps) e toca num `AudioTrack`.
-- **Sincronia de som e imagem (1.4.1)**: as duas trilhas são carimbadas no mesmo
-  relógio (`System.nanoTime()`) e a TV usa um `PresentationClock` — a primeira
-  amostra define a âncora (com 150 ms de folga para o buffer) e cada quadro é
-  agendado em `releaseOutputBuffer(index, instanteNs)`. Assim o som não
-  escorrega ao longo do tempo, e quadro/som com mais de 400/250 ms de atraso é
-  descartado em vez de acumular fila. O som só começa a ser capturado depois do
-  primeiro quadro de vídeo: aí a base de tempo da imagem já é conhecida.
-- **Não usa Miracast nem Chromecast**: funciona em qualquer Android 5.0+,
-  inclusive nos aparelhos sem a opção "Transmitir tela" nas configurações.
-- A captura roda em `CastService` (primeiro plano,
-  `foregroundServiceType="mediaProjection"`), então continua com o EFTV em
-  segundo plano: pode abrir YouTube, galeria, qualquer app.
-
-</details>
-
-### 3.2 Instalar o APK na TV (1.4.7)
+### 3.1 Instalar o APK na TV (1.4.7)
 - Menu ⋮ → **Instalar na TV** mostra o link curto e um botão **Copiar link**.
 - O backend responde `302` direto no APK em `/tv` (alias curto, digitável no
   controle) e `/app/tv`. Não é página HTML de propósito: o Downloader do Fire TV
@@ -118,30 +89,6 @@ Para instalar no box, a partir da 1.4.7 o app no celular mostra o link curto
   desconhecidas" → instalar → entrar com o código de TV.
 
 
-
-### 3.1 Diagnóstico do cast (17/11/2026)
-
-- **Android 14+**: o diálogo do sistema abre em "Share one app". É preciso
-  trocar para **Tela inteira**, senão a TV espelha só o EFTV. O texto da tela
-  já avisa desde a 1.4.4.
-- **`CastService` encerrava ~100 ms depois de subir** (corrigido na 1.4.5): a
-  falha de conexão fazia o `CastSender` soltar a projeção; o callback da
-  projeção interpretava isso como captura interrompida pelo sistema,
-  sobrescrevia a mensagem real e chamava `stopSelf()`. Agora o `CastService`
-  distingue a limpeza feita por ele mesmo (`CastSender.isStopping`), mantém a
-  mensagem de rede/PIN na tela e só encerra depois dos 6 s de aviso.
-  - O callback também ficou preso à sessão que o registrou: conectar de novo
-    fecha a projeção antiga sem derrubar a transmissão nova.
-  - Queda do socket durante a transmissão agora vira **"A conexão com a TV
-    caiu"** em vez de deixar "Transmitindo" na tela para sempre.
-- O socket do `CastServer` (porta 8765) e o anúncio mDNS da tela "Receber
-  tela" **podem não ter sumido**: a checagem anterior lia só
-  `/proc/net/tcp`, mas o `ServerSocket` do Java também pode abrir em IPv6
-  (`/proc/net/tcp6`). Na 1.4.5 a TV loga abertura/fechamento do socket,
-  tentativas de conexão, PIN errado e quedas com a tag `Receber tela:`, então
-  o próximo teste no aparelho confirma (ou descarta) o problema.
-- Fechar a tela da TV agora derruba também a conexão em andamento (antes a
-  thread ficava presa no `read`), liberando a porta e o celular na hora.
 
 ### 4. Interface 10 pés
 - [x] Configurações no menu (além do toque longo no título).
