@@ -90,6 +90,36 @@ pública, deixe vazio e use o backend.
   (como no Android). O fallback /playlist-text evita expor a URL ao navegador,
   mas depende de o backend alcançar o provedor.
 
+## Proxy HTTPS para qualquer navegador (28/11/2026)
+
+O PWA já aceita um proxy em **Ajustes → Servidor/proxy** ou em `PROXY_URL`
+(`config.js`). Para funcionar em qualquer dispositivo, sem depender de um PC
+na mesma rede, o repositório agora tem um Worker em `proxy/`:
+
+- `GET /api/status` — o `source.js` detecta o proxy;
+- `GET /api/playlist-remote?url=...` — baixa a M3U do provedor com
+  User-Agent/Referer e devolve o texto;
+- `GET /api/proxy?url=...` — repassa streams e reescreve manifestos HLS/DASH
+  para que segmentos e chaves também passem pelo proxy.
+
+O Worker libera CORS apenas para `ALLOWED_ORIGINS`, só acessa hosts em
+`ALLOWED_HOSTS` e bloqueia IPs privados. O passo a passo está em
+`proxy/README.md`. Depois de publicar, cole a URL do Worker em Ajustes e toque
+em **Testar**; o catálogo e o player passam a usar o proxy automaticamente.
+
+Para diagnosticar a rede antes de publicar:
+
+```powershell
+$env:IPTV_PLAYLIST_URL = "<url completa do provedor>"
+node web/tools/diagnostico-provedor.js
+node web/tools/diagnostico-provedor.js --proxy https://seu-worker.workers.dev
+```
+
+O script não imprime a URL nem as credenciais. Ele mostra se a playlist baixa,
+se o primeiro stream tem CORS e se o proxy alcança os dois. Se o provedor
+bloquear a Cloudflare, o README do proxy traz o caminho alternativo com
+`server.py` + Cloudflare Tunnel (IP residencial).
+
 ## O que já está pronto
 
 - [x] Landing page PT-BR premium (hero cinematográfico, bento de experiência, pilares Ao Vivo/Filmes/Séries, catálogo filtrável, planos R$ 19,90, PWA e CTA), com animações de entrada, menu mobile e OG image atualizada.

@@ -81,6 +81,15 @@ PROXY_ALLOW_PRIVATE = os.environ.get("EFTV_PROXY_ALLOW_PRIVATE", "").strip().low
     "yes",
 )
 
+# Hosts publicos extras aceitos no cabecalho Host. O padrao recusa qualquer
+# dominio publico para impedir DNS rebinding; com um tunel Cloudflare o Host
+# chega como "algo.trycloudflare.com" e precisa ser liberado explicitamente.
+HOSTS_EXTRAS = tuple(
+    item.strip().lower()
+    for item in os.environ.get("EFTV_ALLOWED_HOSTS", "").split(",")
+    if item.strip()
+)
+
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -1146,6 +1155,28 @@ def rewrite_playlist(text: str, base_url: str) -> str:
     return "\n".join(out)
 
 
+def host_local_permitido(nome: str) -> bool:
+    """True para nomes locais ou hosts extras liberados explicitamente.
+
+    O padrao continua bloqueando dominios publicos (DNS rebinding). Para usar
+    um tunel Cloudflare, defina ``EFTV_ALLOWED_HOSTS=algo.trycloudflare.com``.
+    """
+    nome = (nome or "").strip().lower()
+    if not nome:
+        return False
+    if nome in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
+        return True
+    if nome.endswith(".local") or "." not in nome:
+        return True
+    if nome in HOSTS_EXTRAS:
+        return True
+    try:
+        ip = ipaddress.ip_address(nome)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_private or ip.is_link_local
+
+
 class Handler(SimpleHTTPRequestHandler):
     server_version = "EFTV/1.0"
     protocol_version = "HTTP/1.1"
@@ -1174,8 +1205,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         self.send_header("Access-Control-Allow-Origin", origem or ORIGEM_PUBLICA)
         self.send_header("Vary", "Origin")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-EFTV-Local")
+        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-EFTV-Local, Range")
+        self.send_header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
         self.send_header("Access-Control-Max-Age", "600")
 
     def _origem_permitida(self, origem: str) -> bool:
@@ -1204,15 +1236,7 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             nome = host
 
-        if nome in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
-            return True
-        if nome.endswith(".local") or "." not in nome:
-            return True
-        try:
-            ip = ipaddress.ip_address(nome)
-        except ValueError:
-            return False
-        return ip.is_loopback or ip.is_private or ip.is_link_local
+        return host_local_permitido(nome)
 
     def _same_origin(self) -> bool:
         """Bloqueia POST/DELETE disparados por outras páginas (CSRF local)."""
@@ -1379,8 +1403,9 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Access-Control-Allow-Origin", origem or ORIGEM_PUBLICA)
         self.send_header("Vary", "Origin")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-EFTV-Local")
+        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-EFTV-Local, Range")
+        self.send_header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
         self.send_header("Access-Control-Max-Age", "600")
         self.send_header("Content-Length", "0")
         self.end_headers()
@@ -1737,7 +1762,10 @@ class Handler(SimpleHTTPRequestHandler):
         }
         partes = urlsplit(target)
         referer = (self.headers.get("Referer") or "").strip()
-        if not referer or "127.0.0.1" in referer or "localhost" in referer:
+        # Quando o PWA usa um tunel, o Referer recebido e o do GitHub Pages,
+        # nao o do provedor. Usa a origem do proprio alvo para nao entregar um
+        # Referer estranho ao CDN; um Referer do mesmo host e preservado.
+        if not referer or not referer.startswith(f"{partes.scheme}://{partes.netloc}"):
             referer = f"{partes.scheme}://{partes.netloc}/"
         headers["Referer"] = referer
 
@@ -1756,6 +1784,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(data)))
                 self.send_header("Cache-Control", "no-store")
+                self._cors_publico()
                 self.end_headers()
                 self.wfile.write(data)
         except HTTPError as exc:
@@ -1787,7 +1816,8 @@ class Handler(SimpleHTTPRequestHandler):
         }
         parts = urlsplit(target)
         referer = (self.headers.get("Referer") or "").strip()
-        if not referer or "127.0.0.1" in referer or "localhost" in referer:
+        # Ver _handle_playlist_remote: com tunel o Referer do PWA nao serve.
+        if not referer or not referer.startswith(f"{parts.scheme}://{parts.netloc}"):
             referer = f"{parts.scheme}://{parts.netloc}/"
         headers["Referer"] = referer
         range_header = self.headers.get("Range")
@@ -1835,6 +1865,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_header("Content-Type", "application/vnd.apple.mpegurl")
                 self.send_header("Content-Length", str(len(rewritten)))
                 self.send_header("Cache-Control", "no-store")
+                self._cors_publico()
                 self.end_headers()
                 self.wfile.write(rewritten)
                 return
@@ -1852,6 +1883,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.close_connection = True
             self.send_header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
             self.send_header("Cache-Control", "no-store")
+            self._cors_publico()
             self.end_headers()
             if first:
                 self.wfile.write(first)

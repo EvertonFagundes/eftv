@@ -36,6 +36,7 @@ web/
     ├── testar-playlist.js       # Testes do parser M3U (Node, sem dependências)
     ├── testar-app.js            # Smoke test do app via Chrome headless/CDP
     ├── exportar-playlist.js     # Backup do catálogo em CSV/JSON (Node, sem dependências)
+    ├── diagnostico-provedor.js  # Testa playlist/CORS/HTTPS e o proxy, sem expor credenciais
     ├── gerar-icones.ps1         # Gera ícones PNG + OG image
     ├── og.html                  # Layout da imagem OG (1200x630)
     └── capturar.js              # Prints reais via Chrome DevTools Protocol
@@ -105,9 +106,9 @@ Edite `web/app/assets/js/config.js`:
 ```js
 window.EFTV_CONFIG = {
   API_URL: "https://eftv.onrender.com", // troque por https://api.eftv.com.br em produção
-  APP_VERSION: "1.3.1",
+  APP_VERSION: "1.4.1",
   PLAYLIST_URL: "",     // opcional: só em build privado; nunca comite credenciais
-  PROXY_URL: "",        // opcional: server.py local ou proxy HTTPS próprio
+  PROXY_URL: "",        // opcional: Worker HTTPS (proxy/) ou server.py local
   TRIAL_NUDGE_DAYS: 3,  // aviso de fim de teste nos últimos N dias
   DEMO_FALLBACK: false, // não troca por demo quando a rede falha
   DEMO_MODE: true,      // mantém ?demo=1 explícito para landing/testes
@@ -185,6 +186,7 @@ Implementado em `api.js`, alinhado ao backend em `backend/app/routes/`:
 - Índice **A-Z** nos canais ao vivo.
 - Favoritos, recentes e **continuar assistindo** com carrossel compacto 16:9 (título sobreposto, barra de progresso e minutos restantes).
 - **Modo self-hosted**: detecta o `server.py` na mesma origem ou em `PROXY_URL`, carrega o catálogo magro (`/api/catalogo.json`), resolve fontes em `/api/canal?slug=` e usa o proxy com headers/DoH/Range.
+- **Proxy HTTPS público (opcional)**: o Worker em `proxy/` expõe `/api/status`, `/api/playlist-remote` e `/api/proxy`, reescreve HLS/DASH e libera CORS. Configure a URL em Ajustes ou em `PROXY_URL`; veja `proxy/README.md`.
 - Player **HLS (hls.js), MPEG-TS (mpegts.js), DASH (dash.js) e MP4**, com:
   - qualidade, faixa de áudio e legenda;
   - voltar 10 s / avançar 10 s, mudo, tela cheia, Picture-in-Picture;
@@ -286,7 +288,7 @@ O app usa `API_URL` em `config.js`. Garanta CORS liberado para o domínio da lan
 
 ## 9. Limitações e cuidados
 
-- **CORS:** sem proxy, se o provedor de streams não liberar o domínio web, o canal não toca no navegador. O modo self-hosted (`python server.py` e abrir `http://127.0.0.1:8124/web/app/`) resolve CORS, headers, DoH e streams HTTP; em página HTTPS, um proxy `http://127.0.0.1` é bloqueado por mixed content, então use um proxy HTTPS.
+- **CORS:** sem proxy, se o provedor de streams não liberar o domínio web, o canal não toca no navegador. O modo self-hosted (`python server.py` e abrir `http://127.0.0.1:8124/web/app/`) resolve CORS, headers, DoH e streams HTTP; em página HTTPS, um proxy `http://127.0.0.1` é bloqueado por mixed content. Use o Worker em `proxy/` (HTTPS, funciona em qualquer rede) ou `server.py` + Cloudflare Tunnel. O PWA detecta o proxy por `/api/status` e passa playlist/streams por ele.
 - **Playlist provisionada:** a URL licenciada contém credenciais do provedor e não é logada. Quando vem de `/player/playlist`, fica visível apenas na rede/memória do cliente autenticado (como no Android); o fallback `/playlist-text` evita expor a URL ao navegador. O catálogo (com as URLs dos streams) fica no IndexedDB local e é apagado no logout.
 - **Autoplay:** navegadores bloqueiam áudio automático; o usuário pode precisar tocar em ▶.
 - **iOS:** instalação é manual (Compartilhar → Adicionar à Tela de Início) e HLS usa o player nativo.
@@ -299,9 +301,10 @@ O app usa `API_URL` em `config.js`. Garanta CORS liberado para o domínio da lan
 
 Veja `CONTINUAR.md` para o checklist detalhado. Resumo:
 
-1. Testar com a M3U real do provedor (~84 MB) pelo fluxo automático (`/player/playlist` ou build privado) e confirmar quais streams tocam no navegador (CORS/hotlink).
-2. Validar login/catálogo/player/checkout contra o backend real com uma conta de assinante.
-3. Popular o cache da playlist no backend (`backend/scripts/upload_playlist_cache.py`) ou corrigir a URL do provedor no Render (hoje o backend recebe uma página de erro do nginx em vez da M3U).
+1. Publicar o Worker de `proxy/` e configurar `PROXY_URL` no PWA; rodar `node web/tools/diagnostico-provedor.js --proxy ...` na rede do provedor.
+2. Testar com a M3U real do provedor (~84 MB) pelo fluxo automático (`/player/playlist` + Worker) e confirmar quais streams tocam no navegador (CORS/hotlink).
+3. Validar login/catálogo/player/checkout contra o backend real com uma conta de assinante.
+4. Se o provedor bloquear a Cloudflare, usar `server.py` + Cloudflare Tunnel ou popular o cache da playlist no backend (`backend/scripts/upload_playlist_cache.py`).
 4. Trocar `demo.mp4` e os canais de exemplo por conteúdo autorizado.
 5. Testar em Android Chrome, iPhone Safari e desktop.
 6. Opcional: empacotar como TWA (Bubblewrap) para publicar na Play Store.

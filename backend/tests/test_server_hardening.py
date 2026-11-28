@@ -46,6 +46,17 @@ def test_proxy_blocks_loopback_and_private_targets():
     assert server.proxy_alvo_permitido("http://localhost:8080/") is False
 
 
+def test_host_publico_extra_para_tunel(monkeypatch):
+    """O tunel Cloudflare manda um Host publico; so passa se liberado."""
+    assert server.host_local_permitido("localhost") is True
+    assert server.host_local_permitido("192.168.0.10") is True
+    assert server.host_local_permitido("evil.example") is False
+    assert server.host_local_permitido("8.8.8.8") is False
+
+    monkeypatch.setattr(server, "HOSTS_EXTRAS", ("abc.trycloudflare.com",))
+    assert server.host_local_permitido("abc.trycloudflare.com") is True
+
+
 def test_proxy_allows_a_public_host(monkeypatch):
     def fake_getaddrinfo(host, port, *args, **kwargs):
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]

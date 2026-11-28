@@ -28,6 +28,8 @@ htmlcov/
 # Frontend (Node)
 frontend/node_modules/
 frontend/dist/
+proxy/node_modules/
+proxy/.wrangler/
 
 # Banco de dados local
 backend/eftv.db

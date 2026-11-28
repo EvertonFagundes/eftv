@@ -1,0 +1,18 @@
+name = "eftv-proxy"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+# O Worker é opcional: sem ele o PWA tenta a URL direta do provedor e o
+# fallback de texto do backend. Com ele, playlist e streams passam por HTTPS.
+#
+# ALLOWED_HOSTS: hosts do provedor que o proxy pode acessar. Inclua o host da
+# playlist e os hosts/CDNs dos streams. "rtv30t.com" já cobre subdomínios.
+# ALLOWED_ORIGINS: páginas que podem usar o proxy (GitHub Pages e testes locais).
+# PROVIDER_REFERER: deixe vazio para usar a origem do próprio alvo.
+[vars]
+ALLOWED_HOSTS = "rtv30t.com"
+ALLOWED_ORIGINS = "https://evertonfagundes.github.io,http://localhost:4173,http://127.0.0.1:4173"
+PROVIDER_USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
+PROVIDER_REFERER = ""
+PROXY_TOKEN = ""

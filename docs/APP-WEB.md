@@ -179,6 +179,13 @@ independente em [`web/`](../web/), com paridade com o app Android:
   `PROXY_URL`, carrega o catálogo magro (`/api/catalogo.json`), resolve a fonte
   sob demanda (`/api/canal?slug=`) e usa o proxy com headers/DoH/Range. O player
   tenta proxy↔direto, HLS derivado de `.ts` e backoff exponencial;
+- **Proxy HTTPS público (28/11/2026)**: o Worker em `proxy/` implementa
+  `/api/status`, `/api/playlist-remote` e `/api/proxy`, reescreve HLS/DASH e
+  libera CORS para o domínio do PWA. Configure a URL em Ajustes ou em
+  `PROXY_URL`; o diagnóstico `web/tools/diagnostico-provedor.js` valida
+  playlist, CORS, HTTPS e o proxy sem imprimir credenciais. Se o provedor
+  bloquear a Cloudflare, o `server.py` aceita `EFTV_ALLOWED_HOSTS` para uso com
+  Cloudflare Tunnel;
 - aviso de fim do teste grátis (`TRIAL_NUDGE_DAYS`, uma vez por dia) e ajuste de
   overscan de TV (aplicado à interface, não ao player em tela cheia);
 - checkout Mercado Pago com retorno em `web/app/checkout.html`;
@@ -191,8 +198,9 @@ release, `PlaylistConfig.PLAYLIST_URL` fica vazio e o app busca
 público, depende do backend, de um build privado ou do modo self-hosted. O
 catálogo fica no IndexedDB local (cache versão 3) e é apagado no logout. Versão
 atual do código: **1.4.1**, service worker **`eftv-web-v13`**. Hoje o Render recebe uma
-página do nginx do provedor; para o live funcionar sem build privado, é preciso
-popular o cache da playlist no backend
+página do nginx do provedor; para o live funcionar sem build privado, configure
+o Worker de `proxy/` no PWA (ele baixa a playlist e os streams por HTTPS) ou
+popule o cache da playlist no backend
 (`backend/scripts/upload_playlist_cache.py`).
 
 Documentação completa: [`web/README.md`](../web/README.md) e

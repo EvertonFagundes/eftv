@@ -1,0 +1,53 @@
+# .github/workflows/proxy.yml — proxy HTTPS opcional (Cloudflare Worker)
+#
+# O deploy só acontece se os secrets CLOUDFLARE_API_TOKEN e
+# CLOUDFLARE_ACCOUNT_ID existirem no repositório. Sem eles, o workflow
+# apenas roda os testes do proxy e termina com sucesso.
+name: Proxy HTTPS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'proxy/**'
+
+permissions:
+  contents: read
+
+jobs:
+  testar-e-publicar:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./proxy
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Testes do proxy
+        run: node --test test/proxy.test.js
+
+      - name: Publicar Worker
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: proxy
+          command: deploy
+
+      - name: Aviso quando não configurado
+        if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
+        run: |
+          echo "Secrets da Cloudflare ausentes; Worker não publicado."
+          echo "Veja proxy/README.md para publicar manualmente."

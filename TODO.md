@@ -3,6 +3,44 @@
 > **Retomada em outra máquina:** leia `docs/ESTADO-ATUAL.md`. Ele tem versões,
 > comandos de teste em 4G, hipóteses e o que falta para concluir.
 
+## Web/PWA em qualquer navegador (28/11/2026)
+
+O bloqueio do catálogo no navegador não é falta de tela: é provisionamento
+(backend vazio/geobloqueado) + CORS/mixed content nos streams. O PWA já sabe
+usar um proxy HTTPS quando `PROXY_URL` está configurado; faltava um proxy
+público pronto para deploy.
+
+- [x] **Worker de proxy HTTPS** em `proxy/` com `/api/status`,
+  `/api/playlist-remote` e `/api/proxy`; reescreve HLS/DASH, repassa Range,
+  libera CORS só para `ALLOWED_ORIGINS`, bloqueia IPs privados e só acessa
+  hosts em `ALLOWED_HOSTS`.
+- [x] **Testes do Worker** (`proxy/test/proxy.test.js`): 12 testes de
+  segurança, CORS, HLS/DASH e rotas.
+- [x] **Diagnóstico seguro** em `web/tools/diagnostico-provedor.js`: baixa a
+  playlist, testa CORS/HTTPS do primeiro stream e valida o proxy sem imprimir
+  URL/credenciais.
+- [x] **Túnel residencial**: `server.py` aceita `EFTV_ALLOWED_HOSTS` para o
+  Host público de um Cloudflare Tunnel; teste em
+  `backend/tests/test_server_hardening.py`.
+- [x] **Documentação**: `proxy/README.md`, `web/README.md` e
+  `web/CONTINUAR.md`.
+- [ ] **Publicar o Worker** (Cloudflare): `cd proxy`, `npx wrangler login`,
+  ajustar `ALLOWED_HOSTS` e `npx wrangler deploy`; ou configurar os secrets
+  `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` e rodar o workflow
+  **Proxy HTTPS** (copie `proxy/workflow-proxy.yml` para
+  `.github/workflows/proxy.yml` pela interface do GitHub).
+- [ ] **Rodar o diagnóstico na rede do provedor** com a URL real e `--proxy`;
+  guardar apenas o resumo (sem URL). Se o provedor bloquear a Cloudflare, usar
+  `server.py` + Cloudflare Tunnel.
+- [ ] **Configurar o proxy no PWA**: Ajustes → Servidor/proxy → colar a URL →
+  Testar; para fixar em todas as instalações, preencher `PROXY_URL` em
+  `web/app/assets/js/config.js` e publicar nova versão do PWA.
+- [ ] **Validar conteúdo real** em Android Chrome, iPhone Safari e desktop:
+  catálogo, canal ao vivo, filme, série, legenda e retomada.
+- [ ] **Se o Worker não alcançar o provedor**, popular o cache do backend com
+  `backend/scripts/upload_playlist_cache.py` em uma rede autorizada; o
+  `/player/playlist-text` passa a servir a cópia.
+
 ## Correção de 27/11/2026 — keepalive e importação em dados móveis
 
 - [x] **Backend dormindo.** O cron do GitHub agendava 5 min, mas entregava só

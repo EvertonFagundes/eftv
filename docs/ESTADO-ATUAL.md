@@ -279,6 +279,39 @@ Estado em 27/11: backend **1.2.7** em produção (`/health` = 1.2.7,
 rodar o script em uma rede que alcance o provedor; até lá, o endpoint continua
 tentando o provedor e devolve 502 quando não há cache.
 
+### Proxy HTTPS para o PWA (28/11/2026)
+
+O backend continuar bloqueado não impede o navegador de assistir se o cliente
+tiver um proxy HTTPS. O PWA já usava `PROXY_URL` para detectar `server.py`;
+agora existe um Worker pronto em `proxy/`:
+
+- `/api/status` — detecção pelo `source.js`;
+- `/api/playlist-remote?url=...` — baixa a M3U com User-Agent/Referer;
+- `/api/proxy?url=...` — repassa streams e reescreve HLS/DASH para que
+  segmentos, chaves e init maps também passem pelo proxy;
+- CORS restrito a `ALLOWED_ORIGINS`, destinos restritos a `ALLOWED_HOSTS`,
+  bloqueio de IPs privados/loopback e suporte a `Range`.
+
+Também foi adicionado `web/tools/diagnostico-provedor.js`, que testa a
+playlist, o CORS do primeiro stream, a variante HTTPS e o proxy sem imprimir a
+URL nem as credenciais. No `server.py`, `EFTV_ALLOWED_HOSTS` libera o Host de
+um Cloudflare Tunnel (alternativa com IP residencial quando a Cloudflare for
+bloqueada pelo provedor).
+
+Passos pendentes:
+
+1. Publicar o Worker (`cd proxy`, `npx wrangler login`, ajustar
+   `ALLOWED_HOSTS`, `npx wrangler deploy`) ou copiar
+   `proxy/workflow-proxy.yml` para `.github/workflows/proxy.yml` pela
+   interface do GitHub, configurar os secrets da Cloudflare e rodar o workflow
+   **Proxy HTTPS**.
+2. Rodar o diagnóstico na rede do provedor com `--proxy` e confirmar
+   `Playlist: OK` e `Stream: OK · manifesto sim · reescrito sim`.
+3. Colar a URL em **Ajustes → Servidor/proxy** no PWA (ou em `PROXY_URL`) e
+   testar catálogo/player em um navegador real.
+4. Se o provedor bloquear a Cloudflare, usar `server.py` + Cloudflare Tunnel
+   (`EFTV_ALLOWED_HOSTS=<host-do-tunel>`) ou popular o cache do backend.
+
 ### Outras hipóteses, em ordem
 
 1. Deploy do Render ainda não concluído quando o teste rodou (retestar depois).
