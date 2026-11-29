@@ -112,6 +112,10 @@ Se o GitHub estiver fora do ar, a release não tiver `version.json` ou o
 variáveis do Render. Isso mantém a possibilidade de publicar um hotfix só pelo
 painel, sem release no GitHub.
 
+**Validado em produção em 28/11/2026:** com o backend 1.2.8, o
+`GET https://eftv.onrender.com/app/version` responde `58/1.5.33` lendo o
+`version.json` da release, sem alterar as env vars do Render.
+
 Variáveis novas (todas opcionais):
 
 ```text

@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 28/11/2026, ~20:00 (America/Sao_Paulo).
+Última atualização: 28/11/2026, ~22:05 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -16,7 +16,7 @@ contexto. Leia junto com `TODO.md`.
 | APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk |
 | SHA-256 do APK | `8530ecc9706f20cfa94fb21d772c05ac5eac855142bd6a095da2c6f22c1a162b` (40.066.952 bytes) |
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.32) |
-| Backend | Código **1.2.8**; produção ainda **1.2.7** até o deploy — Render, `https://eftv.onrender.com` |
+| Backend | **1.2.8** em produção (deploy pelo CI em 28/11) — Render, `https://eftv.onrender.com` |
 | Feed de versão | `version.json` anexado à release `v1.5.33`; lido pelo backend 1.2.8 |
 | PWA web | **1.4.2** — SW `eftv-web-v14` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
@@ -477,14 +477,13 @@ repositório. Não commitar credenciais.
 
 1. [x] Importação em 4G validada em 27/11 (~19:57), com o backend 1.2.2:
    234.000 itens, 2.264 canais, 33.162 filmes, 9.738 séries e capas em 4G.
-2. [ ] **Deploy do backend 1.2.8 no Render.** É a única ação que falta para o
-   aviso de atualização passar a ler o `version.json` da release: o
-   `version.json` da `v1.5.33` já foi anexado, então depois do deploy
-   `GET /app/version` deve responder 58/1.5.33 sem editar env var. O job
-   `deploy-render` do CI continua pulado porque o secret
-   `RENDER_DEPLOY_HOOK` está vazio: publique pelo dashboard ou configure o
-   secret. O código do Pix **já está no Render**: o `/openapi.json` de produção
-   expõe `payment_method` com `pix|credit_card|boleto`.
+2. [x] **Deploy do backend 1.2.8 no Render.** Concluído em 28/11: o
+   `deploy-render` do CI rodou (secret `RENDER_DEPLOY_HOOK` configurado) e a
+   produção responde `version=1.2.8`, `/app/version` = `58/1.5.33` e `/health`
+   com `app_version_code=58` após a primeira consulta. Não é mais preciso
+   editar as env vars de versão a cada release. O código do Pix **já está no
+   Render**: o `/openapi.json` de produção expõe `payment_method` com
+   `pix|credit_card|boleto`.
 3. [ ] Instalar a 1.5.33 no aparelho e testar o ciclo de atualização pelo
    próprio app (abrir o app e ver o aviso na hora; depois download → autorizar →
    instalar por cima). Login, assinatura e dispositivos devem permanecer.
