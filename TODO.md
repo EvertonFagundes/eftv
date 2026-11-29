@@ -242,8 +242,8 @@ Android e APK de release assinado OK.
   - No APK publicado, `aapt dump permissions` não mostra `RECORD_AUDIO`,
     `FOREGROUND_SERVICE_MEDIA_PROJECTION` nem `CHANGE_WIFI_MULTICAST_STATE`, e
     o DEX não contém as classes do cast.
-- [ ] **Atualizar o Render** para 56/1.5.31 e a URL da release (o dashboard
-  ainda responde 53/1.5.28; `render.yaml` já está em 56/1.5.31).
+- [x] ~~**Atualizar o Render** para 56/1.5.31 e a URL da release (o dashboard
+  ainda responde 53/1.5.28; `render.yaml` já está em 56/1.5.31).~~
   — **substituído pela 1.5.32** (ver seção abaixo).
 - [ ] **Testar no aparelho:** confirmar que o app instala por cima da 1.5.30,
   que o menu não tem mais transmissão de tela e que player/perfis seguem ok.
@@ -286,11 +286,12 @@ via Checkout Pro, mantendo o cartão recorrente como está.
   `bfb06c0a7928aeaad76de495db2ff8cb821899ac0e757e6b8552e79ef01b82b7`,
   assinatura SHA-256 `b23096e6…` (a mesma da 1.5.31), `versionCode 57` e
   `versionName 1.5.32`.
-- [ ] **Atualizar o Render** para 58/1.5.33 e a URL da release; conferir
+- [x] ~~**Atualizar o Render** para 58/1.5.33 e a URL da release; conferir
   `GET https://eftv.onrender.com/app/version`. O job `deploy-render` do CI foi
   pulado porque o secret `RENDER_DEPLOY_HOOK` está vazio: publique manualmente
-  pelo dashboard (ou configure o secret com a URL do deploy hook do Render).
-  — **substituído pela 1.5.33** (ver seção de metadados acima).
+  pelo dashboard (ou configure o secret com a URL do deploy hook do Render).~~
+  — **substituído pelo feed da release (backend 1.2.8)**; falta só o deploy,
+  registrado na seção de metadados acima.
 - [ ] **Testar no aparelho**: instalar 1.5.32 por cima da 1.5.31, abrir
   **Pagar com Pix**, pagar o QR e conferir 30 dias sem renovação; confirmar que
   o cartão continua funcionando.
