@@ -3,6 +3,31 @@
 > **Retomada em outra máquina:** leia `docs/ESTADO-ATUAL.md`. Ele tem versões,
 > comandos de teste em 4G, hipóteses e o que falta para concluir.
 
+## Catálogo e streams pelo Render, sem o PC ligado (1.4.11, 29/11/2026)
+
+- [x] **Backend: catálogo sem URLs** (`GET /player/catalogo`): autenticado por
+  assinatura ativa + aparelho, baixa a playlist licenciada, monta até 50.000
+  canais com `ref` opaca (sha256), `streamType`, `categoria`, `aoVivo` e
+  `logo`, e devolve `streamToken` de 6 h + URL do proxy. Nenhuma URL do
+  provedor chega ao navegador.
+- [x] **Backend: renovação do token** (`GET /player/catalogo/token`) sem
+  baixar o catálogo de novo.
+- [x] **Backend: proxy de streams** (`GET /player/proxy?ref=&token=`): valida
+  `type=stream` + `scope=catalog`, resolve a ref no servidor, repassa `Range`
+  e reescreve manifestos HLS para os segmentos também passarem pelo proxy.
+  A URL pública do manifesto respeita `X-Forwarded-Proto/Host` do Render.
+- [x] **PWA 1.4.11 (SW `eftv-web-v24`)**: quando não há `server.py`, a lista
+  vem do Render; o player monta `/player/proxy?ref=...&token=...`; o token
+  fica só em memória e é renovado perto de expirar. Cache sanitizado aceita
+  `fonte: "render"` e continua tocando offline por 6 h.
+- [x] **Testes**: `backend/tests/test_catalog.py` (parser, refs, token,
+  reescrita HLS, auth do proxy) e `testar-app.js` com o caminho Render
+  (catálogo e URL do player). Backend: 365 testes passando.
+- [ ] **Deploy do backend no Render** para ativar as rotas novas (a produção
+  ainda está na 1.2.9). Sem isso, o PWA 1.4.11 cai no fallback antigo.
+- [ ] **Validar no link público** com o PC desligado: catálogo, canal ao vivo,
+  filme e troca de qualidade/segmentos HLS.
+
 ## Metadados completos de filmes e séries (28/11/2026 — web 1.4.2 / Android 1.5.33)
 
 - [x] **Web/PWA 1.4.2 (SW `eftv-web-v14`)**: `metadata.js` reescrito com

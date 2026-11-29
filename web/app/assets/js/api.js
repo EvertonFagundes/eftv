@@ -273,6 +273,17 @@
       return request("/player/playlist-text", { auth: true, timeout: 130000 });
     },
 
+    // Catálogo sem URLs servido pelo Render: funciona sem o PC ligado.
+    // Pode demorar na primeira chamada (o backend baixa a playlist).
+    async catalogoRender() {
+      return request("/player/catalogo", { auth: true, timeout: 130000 });
+    },
+
+    // Renova só o token curto do proxy, sem baixar o catálogo de novo.
+    async tokenCatalogo() {
+      return request("/player/catalogo/token", { auth: true, timeout: 20000 });
+    },
+
     async iniciarPlayer(channelUrl, channelName) {
       return request("/player/play", {
         method: "POST",

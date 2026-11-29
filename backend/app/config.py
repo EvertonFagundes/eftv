@@ -169,6 +169,13 @@ class Settings(BaseSettings):
     PLAYLIST_EXPIRY_EMAILS: str = "evertonfagundes1510@gmail.com"
     PLAYLIST_EXPIRY_CACHE_SECONDS: int = 6 * 60 * 60
     PLAYLIST_EXPIRY_TIMEOUT_SECONDS: float = 20.0
+    # Catalogo sem URLs servido ao PWA (lista vem do Render, sem o PC ligado).
+    # O limite evita montar dezenas de MB de JSON numa instancia pequena.
+    CATALOG_MAX_CHANNELS: int = 50000
+    # Token curto usado so no proxy de streams do catalogo (nao abre a API).
+    CATALOG_STREAM_TOKEN_TTL_SECONDS: int = 6 * 60 * 60
+    # Tempo de leitura do stream no proxy (filmes longos podem demorar).
+    CATALOG_PROXY_TIMEOUT_SECONDS: float = 120.0
     # Tolerancia offline: usa o catalogo salvo mesmo sem falar com o servidor
     OFFLINE_GRACE_MINUTES: int = 720
     # Limite de aparelhos quando o plano nao define um valor proprio

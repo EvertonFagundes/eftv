@@ -12,6 +12,50 @@
   const playlist = window.EFTV_PLAYLIST;
   const source = window.EFTV_SOURCE;
 
+  // Acesso curto ao proxy de streams do Render (não é o access token).
+  // Fica só em memória: o token vai na URL do manifesto/segmento.
+  const acessoRender = { token: "", exp: 0, proxy: "" };
+
+  function guardarAcessoRender(dados) {
+    if (!dados) return;
+    if (dados.streamToken) acessoRender.token = String(dados.streamToken);
+    if (dados.streamTokenExp) acessoRender.exp = Number(dados.streamTokenExp) || 0;
+    if (dados.proxy) acessoRender.proxy = String(dados.proxy);
+  }
+
+  async function garantirTokenRender() {
+    const agora = Math.floor(Date.now() / 1000);
+    if (acessoRender.token && acessoRender.exp - agora > 300) return acessoRender.token;
+    const dados = await window.EFTV_API.tokenCatalogo();
+    guardarAcessoRender(dados);
+    if (!acessoRender.token) throw new Error("O servidor não entregou o token do player.");
+    return acessoRender.token;
+  }
+
+  function baseProxyRender() {
+    if (acessoRender.proxy) return acessoRender.proxy;
+    const api = String(window.EFTV_CONFIG.API_URL || "").replace(/\/+$/, "");
+    return api + "/player/proxy";
+  }
+
+  async function fonteRender(item) {
+    if (!item || !item.ref) throw new Error("Este canal não tem referência de stream.");
+    const token = await garantirTokenRender();
+    const url =
+      baseProxyRender() +
+      "?ref=" +
+      encodeURIComponent(item.ref) +
+      "&token=" +
+      encodeURIComponent(token);
+    return {
+      url,
+      tipo: item.streamType || "hls",
+      headers: null,
+      fallbackUrl: null,
+      fallbackTipo: null,
+    };
+  }
+
   // O catálogo persistido não guarda a URL real do stream (credencial do
   // provedor). A reprodução resolve a URL no servidor local pelo slug; no
   // caminho do backend, a lista é buscada de novo a cada sessão.
@@ -188,6 +232,50 @@
     return { canais, categorias };
   }
 
+  /**
+   * Catálogo do Render: itens com ref opaca e sem URL. O stream é montado no
+   * proxy do backend na hora de reproduzir (token curto em memória).
+   */
+  function normalizarCanaisRender(dados) {
+    const categorias = [{ id: "todos", nome: "Todos", icone: "📺" }];
+    const vistos = new Set(["todos"]);
+    (dados.categorias || []).forEach((cat) => {
+      const id = String(cat.id || cat.slug || "").trim();
+      if (!id || vistos.has(id)) return;
+      vistos.add(id);
+      categorias.push({
+        id,
+        nome: cat.nome || cat.name || id,
+        icone: cat.icone || cat.icon || ICONES_CATEGORIA[id] || "📺",
+      });
+    });
+
+    const canais = (dados.canais || []).map((canal, indice) => {
+      const categoria = String(canal.categoria || "outros");
+      const tipo = tipoDoCanalLocal(canal);
+      const nome = canal.nome || canal.name || "Canal " + (indice + 1);
+      const slug = canal.slug || "render-" + indice;
+      return {
+        id: "r" + slug,
+        nome,
+        slug,
+        grupo: canal.grupo || canal.group || "",
+        categoria,
+        aoVivo: tipo === "canal" || !!canal.aoVivo,
+        tipo,
+        streamType: canal.streamType || null,
+        adulto: categoria === "adultos" || ehAdulto({ nome, grupo: canal.grupo, categoria }),
+        logo: canal.logo || null,
+        url: null,
+        local: false,
+        remoto: true,
+        ref: canal.ref || null,
+      };
+    });
+
+    return { canais, categorias };
+  }
+
   const catalog = {
     canais: [],
     categorias: [],
@@ -197,6 +285,7 @@
     erro: null,
     erroPlaylist: null,
     erroLocal: null,
+    erroRender: null,
     fonte: null,
     _mapa: new Map(),
 
@@ -230,9 +319,9 @@
         (mesmaVersao || dentroDaJanela) &&
         Array.isArray(cache.canais) &&
         cache.canais.length &&
-        // Cache sem URLs só serve para o modo local; no caminho do backend é
+        // Cache sem URLs serve para local e Render; nos demais caminhos é
         // preciso buscar a lista de novo para tocar (sem persistir a URL).
-        !(cache.sanitizado && cache.fonte !== "local")
+        !(cache.sanitizado && !["local", "render"].includes(cache.fonte))
       ) {
         this.aplicar(
           cache.canais,
@@ -248,6 +337,7 @@
         cache && !cache.demo && Array.isArray(cache.canais) && cache.canais.length ? cache : null;
       this.erroPlaylist = null;
       this.erroLocal = null;
+      this.erroRender = null;
       let erro = null;
 
       try {
@@ -260,6 +350,12 @@
           dados.fonte,
           dados.fonte === "local"
         );
+        let versaoFonte = "";
+        if (dados.fonte === "local" && source) {
+          versaoFonte = source.status().atualizadoEm || "";
+        } else if (dados.fonte === "render") {
+          versaoFonte = dados.atualizadoEm || "";
+        }
         await store.setCatalogCacheAsync({
           version: 3,
           fonte: dados.fonte,
@@ -268,8 +364,7 @@
           demo: false,
           local: this.local,
           sanitizado: true,
-          fonteAtualizadaEm:
-            dados.fonte === "local" && source ? source.status().atualizadoEm || "" : "",
+          fonteAtualizadaEm: versaoFonte,
         });
         return this;
       } catch (e) {
@@ -430,6 +525,27 @@
         }
       } catch (_) {}
 
+      // Sem servidor local (PC desligado): o Render entrega o catálogo sem
+      // URLs e faz o proxy dos streams por ref opaca. Funciona em qualquer
+      // aparelho, sem instalar nada.
+      if (temSessao && window.EFTV_API && window.EFTV_API.catalogoRender) {
+        try {
+          const dados = await window.EFTV_API.catalogoRender();
+          const normalizado = normalizarCanaisRender(dados || {});
+          if (normalizado.canais.length) {
+            guardarAcessoRender(dados);
+            return {
+              canais: normalizado.canais,
+              categorias: normalizado.categorias,
+              fonte: "render",
+              atualizadoEm: (dados && dados.atualizadoEm) || "",
+            };
+          }
+        } catch (e) {
+          this.erroRender = e;
+        }
+      }
+
       // Fallback: catálogo centralizado da API (pode estar vazio hoje).
       const [categorias, canais] = await Promise.all([
         window.EFTV_API.categorias(true),
@@ -437,6 +553,12 @@
       ]);
       const lista = normalizarCanais(canais);
       if (!lista.length) {
+        if (this.erroRender) {
+          throw new Error(
+            "Não foi possível carregar a lista pelo servidor: " +
+              (this.erroRender.message || "erro desconhecido")
+          );
+        }
         if (this.erroLocal) {
           throw new Error(
             "Não foi possível carregar a lista pelo servidor local: " +
@@ -444,8 +566,8 @@
           );
         }
         throw new Error(
-          "Conecte o servidor local (server.py) para carregar a lista. " +
-            "É ele que busca o catálogo no Render, sem expor a playlist."
+          "Entre na sua conta para carregar a lista. O catálogo vem do servidor, " +
+            "sem expor a playlist."
         );
       }
       return {
@@ -588,6 +710,15 @@
         fallbackTipo: principal.fallbackTipo || (alternativa && alternativa.tipo) || null,
         canal,
       };
+    },
+
+    /**
+     * Resolve a fonte de qualquer item sem URL: servidor local (slug) ou
+     * Render (ref opaca + token curto do proxy).
+     */
+    async fonteItem(item) {
+      if (item && item.ref) return fonteRender(item);
+      return this.fonteLocal(item && item.slug);
     },
 
     // ---------- Consultas ----------

@@ -3,10 +3,12 @@ import hashlib
 import logging
 import uuid
 from datetime import UTC, datetime
+from typing import cast
+from urllib.parse import urlsplit
 
 import httpx
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,7 +16,9 @@ from app.config import settings
 from app.database import get_db
 from app.models.subscription import Subscription
 from app.security.dependencies import get_current_active_subscription, get_device_id
+from app.services import catalog as catalog_service
 from app.services import trials
+from app.services.auth_service import decode_token
 from app.services.devices import (
     DeviceLimitError,
     active_devices,
@@ -518,3 +522,195 @@ async def stop_playback(
         session_id=payload.session_id,
     )
     return MessageResponse(message="ok")
+
+
+# ----------------------------------------------------------------------
+# Catalogo e proxy do PWA publicado (funciona sem o PC ligado)
+# ----------------------------------------------------------------------
+
+
+class CatalogoResponse(BaseModel):
+    canais: list[dict[str, object]]
+    categorias: list[dict[str, str]]
+    atualizadoEm: str  # noqa: N815 - contrato JSON com o PWA
+    streamToken: str  # noqa: N815
+    streamTokenExp: int  # noqa: N815
+    proxy: str
+
+
+class CatalogoTokenResponse(BaseModel):
+    streamToken: str  # noqa: N815 - contrato JSON com o PWA
+    streamTokenExp: int  # noqa: N815
+
+
+MANIFEST_TYPES = {
+    "application/vnd.apple.mpegurl",
+    "application/x-mpegurl",
+    "audio/mpegurl",
+    "audio/x-mpegurl",
+}
+
+
+def _eh_manifesto(url: str, content_type: str) -> bool:
+    tipo = (content_type or "").split(";")[0].strip().lower()
+    if tipo in MANIFEST_TYPES:
+        return True
+    return urlsplit(url).path.lower().endswith(".m3u8")
+
+
+def _base_publica(request: Request) -> str:
+    """URL publica do backend, respeitando o proxy do Render.
+
+    Sem ``--proxy-headers`` o uvicorn enxerga ``http://``; usar isso no
+    manifesto faria o hls.js bloquear por mixed content em pagina HTTPS.
+    """
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    host = (
+        request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    )
+    return f"{proto}://{host}".rstrip("/")
+
+
+@router.get("/catalogo", response_model=CatalogoResponse)
+async def get_catalogo_render(
+    request: Request,
+    subscription: Subscription = Depends(get_current_active_subscription),
+    device_id: str = Depends(get_device_id),
+    db: AsyncSession = Depends(get_db),
+):
+    """Catalogo sem URLs para o PWA publicado.
+
+    O Render baixa a playlist licenciada, monta os canais e devolve apenas
+    refs opacas. A URL real do provedor nunca chega ao navegador.
+    """
+    del device_id  # O dependency ja vincula o aparelho.
+    dados = await catalog_service.get_catalogo(db, subscription)
+    if not dados.get("canais"):
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Catalogo indisponivel no momento. Tente novamente em instantes.",
+        )
+    token, expira = catalog_service.create_stream_token(str(subscription.user_id))
+    base = _base_publica(request)
+    return CatalogoResponse(
+        canais=cast(list[dict[str, object]], dados.get("canais") or []),
+        categorias=cast(list[dict[str, str]], dados.get("categorias") or []),
+        atualizadoEm=str(dados.get("atualizadoEm") or ""),
+        streamToken=token,
+        streamTokenExp=expira,
+        proxy=base + "/player/proxy",
+    )
+
+
+@router.get("/catalogo/token", response_model=CatalogoTokenResponse)
+async def get_catalogo_token(
+    subscription: Subscription = Depends(get_current_active_subscription),
+    device_id: str = Depends(get_device_id),
+):
+    """Renova so o token curto do proxy, sem baixar o catalogo de novo."""
+    del device_id
+    token, expira = catalog_service.create_stream_token(str(subscription.user_id))
+    return CatalogoTokenResponse(streamToken=token, streamTokenExp=expira)
+
+
+@router.get("/proxy")
+async def proxy_catalogo(
+    request: Request,
+    ref: str = Query(..., min_length=8, max_length=64),
+    token: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+):
+    """Proxy de streams por referencia opaca.
+
+    O hls.js busca o manifesto e os segmentos aqui; a URL do provedor fica
+    so no servidor. Manifests HLS sao reescritos para os segmentos tambem
+    passarem pelo proxy.
+    """
+    payload = decode_token(token)
+    if not payload or payload.get("type") != "stream" or payload.get("scope") != "catalog":
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "Token de stream invalido ou expirado.",
+        )
+
+    url = await catalog_service.resolver_ref(db, ref)
+    if not url:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Stream nao encontrado.")
+
+    headers = playlist_headers()
+    faixa = request.headers.get("range")
+    if faixa:
+        headers["Range"] = faixa
+    if_range = request.headers.get("if-range")
+    if if_range:
+        headers["If-Range"] = if_range
+
+    timeout = httpx.Timeout(
+        settings.CATALOG_PROXY_TIMEOUT_SECONDS,
+        connect=settings.IPTV_PLAYLIST_CONNECT_TIMEOUT_SECONDS,
+    )
+    cliente = httpx.AsyncClient(timeout=timeout, follow_redirects=True)
+    try:
+        upstream = await cliente.send(
+            cliente.build_request("GET", url, headers=headers), stream=True
+        )
+    except httpx.HTTPError as exc:
+        await cliente.aclose()
+        logger.warning("Proxy do catalogo: falha de conexao (%s)", exc.__class__.__name__)
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            "Nao foi possivel abrir o stream.",
+        ) from exc
+
+    if upstream.status_code >= 400:
+        codigo = upstream.status_code
+        await upstream.aclose()
+        await cliente.aclose()
+        logger.warning("Proxy do catalogo: provedor respondeu HTTP %s", codigo)
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            f"Provedor respondeu HTTP {codigo}.",
+        )
+
+    tipo = upstream.headers.get("content-type", "")
+    if _eh_manifesto(str(upstream.url), tipo):
+        try:
+            corpo = await upstream.aread()
+        finally:
+            await upstream.aclose()
+            await cliente.aclose()
+        texto = corpo.decode("utf-8", errors="replace")
+        prefixo = _base_publica(request) + "/player/proxy"
+        reescrito = catalog_service.reescrever_manifesto(texto, str(upstream.url), token, prefixo)
+        return Response(
+            content=reescrito.encode("utf-8"),
+            media_type="application/vnd.apple.mpegurl",
+            headers={"Cache-Control": "no-store"},
+        )
+
+    async def repassar():
+        try:
+            async for pedaco in upstream.aiter_bytes():
+                yield pedaco
+        finally:
+            await upstream.aclose()
+            await cliente.aclose()
+
+    cabecalhos: dict[str, str] = {}
+    for nome in (
+        "content-length",
+        "content-range",
+        "accept-ranges",
+        "content-type",
+        "last-modified",
+        "etag",
+    ):
+        valor = upstream.headers.get(nome)
+        if valor:
+            cabecalhos[nome] = valor
+
+    return StreamingResponse(
+        repassar(),
+        status_code=upstream.status_code,
+        headers=cabecalhos,
+    )

@@ -80,7 +80,7 @@
   }
 
   function ehUrlProxy(url) {
-    return /\/api\/proxy\?/i.test(String(url || ""));
+    return /\/api\/proxy\?|\/player\/proxy\?/i.test(String(url || ""));
   }
 
   function proxyUrl(url) {

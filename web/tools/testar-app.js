@@ -446,9 +446,13 @@ function verificar(condicao, mensagem) {
         const acessoOriginal = api.playlistAcesso;
         const categoriasOriginal = api.categorias;
         const canaisOriginal = api.canaisTodas;
+        const renderOriginal = api.catalogoRender;
         api.playlistAcesso = async () => {
           pediuPlaylist = true;
           return { playlist_url: 'https://provedor.example/lista.m3u' };
+        };
+        api.catalogoRender = async () => {
+          throw new Error('catálogo indisponível no teste');
         };
         api.categorias = async () => [];
         api.canaisTodas = async () => [];
@@ -459,6 +463,7 @@ function verificar(condicao, mensagem) {
           return { erro: String(e.message || e), pediuPlaylist };
         } finally {
           api.playlistAcesso = acessoOriginal;
+          api.catalogoRender = renderOriginal;
           api.categorias = categoriasOriginal;
           api.canaisTodas = canaisOriginal;
           restaurar();
@@ -466,10 +471,99 @@ function verificar(condicao, mensagem) {
       })()`
     );
     verificar(
-      !!semLocal.erro && semLocal.erro.includes("servidor local"),
+      !!semLocal.erro && semLocal.erro.includes("servidor"),
       "sem servidor local mostra mensagem clara"
     );
     verificar(semLocal.pediuPlaylist === false, "sem servidor local o navegador nao tenta a playlist");
+
+    // Sem servidor local, o Render entrega o catalogo sem URLs e o player usa
+    // o proxy por ref opaca (funciona sem o PC ligado).
+    const render = await avaliar(
+      cdp,
+      sessionId,
+      `(async () => {
+        const restaurar = window.__eftvMockLocal();
+        await window.EFTV_STORE.clearCatalogCacheAsync();
+        const fonte = window.EFTV_SOURCE;
+        const indisponivel = {
+          disponivel: false,
+          base: '',
+          atualizadoEm: '',
+          canais: 0,
+          playlists: 0,
+        };
+        fonte.detectar = async () => ({ ...indisponivel });
+        fonte.catalogoLocal = async () => null;
+        fonte.catalogoFresco = () => false;
+        fonte.status = () => ({ ...indisponivel });
+        const api = window.EFTV_API;
+        const original = {
+          catalogoRender: api.catalogoRender,
+          tokenCatalogo: api.tokenCatalogo,
+          iniciarPlayer: api.iniciarPlayer,
+          playlistAcesso: api.playlistAcesso,
+        };
+        let pediuPlaylist = false;
+        api.playlistAcesso = async () => {
+          pediuPlaylist = true;
+          return { playlist_url: 'https://provedor.example/lista.m3u' };
+        };
+        api.catalogoRender = async () => ({
+          categorias: [
+            { id: 'abertos', nome: 'Abertos' },
+            { id: 'filmes', nome: 'Filmes' }
+          ],
+          canais: [
+            {
+              slug: 'r-0', nome: 'Canal Render', grupo: 'Canais | Abertos',
+              categoria: 'abertos', aoVivo: true, streamType: 'hls',
+              ref: 'ref-render-0', logo: ''
+            },
+            {
+              slug: 'r-1', nome: 'Filme Render', grupo: 'Filmes | Ação',
+              categoria: 'filmes', aoVivo: false, streamType: 'mp4',
+              ref: 'ref-render-1', logo: ''
+            }
+          ],
+          atualizadoEm: '2026-11-29T03:00:00Z',
+          streamToken: 'token-render',
+          streamTokenExp: Math.floor(Date.now() / 1000) + 3600,
+          proxy: 'https://eftv.onrender.com/player/proxy'
+        });
+        api.tokenCatalogo = async () => ({
+          streamToken: 'token-novo',
+          streamTokenExp: Math.floor(Date.now() / 1000) + 3600
+        });
+        api.iniciarPlayer = async () => ({ session_id: null });
+        try {
+          const c = await window.EFTV_CATALOG.carregar(true);
+          document.querySelector('.nav-link[data-view="ao-vivo"]').click();
+          await new Promise((r) => setTimeout(r, 400));
+          const card = document.querySelector('#grid-ao-vivo .item-card');
+          const nomeCard = card ? card.textContent : '';
+          if (card) card.click();
+          await new Promise((r) => setTimeout(r, 900));
+          const fontes = (window.EFTV_PLAYER && window.EFTV_PLAYER._fontes) || [];
+          return {
+            fonte: c.fonte,
+            canais: c.canais.length,
+            pediuPlaylist,
+            nomeCard,
+            url: fontes[0] ? fontes[0].url : ''
+          };
+        } finally {
+          Object.assign(api, original);
+          restaurar();
+        }
+      })()`
+    );
+    verificar(render.fonte === "render", "catalogo veio do Render sem servidor local");
+    verificar(render.canais === 2, "catalogo do Render gerou 2 cards");
+    verificar(render.pediuPlaylist === false, "catalogo do Render nao pede a playlist");
+    verificar(
+      render.url.includes("/player/proxy?ref=ref-render-0") && render.url.includes("token="),
+      "player usa o proxy do Render com ref opaca"
+    );
 
     // Listas grandes: a grade mostra 240 por vez e o botão carrega o restante.
     const paginacao = await avaliar(

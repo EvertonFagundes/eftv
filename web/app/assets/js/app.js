@@ -1640,7 +1640,7 @@
     // Catálogo local (server.py): as URLs só são resolvidas agora, sob demanda.
     if (!streamUrl && (item.local || modoLocal)) {
       try {
-        const fonte = await catalog.fonteLocal(item.slug);
+        const fonte = await catalog.fonteItem(item);
         streamUrl = fonte.url;
         tipo = fonte.tipo || tipo;
         fallbackUrl = fonte.fallbackUrl || null;
@@ -1654,9 +1654,12 @@
     }
 
     // Sessão no backend apenas para catálogo autenticado (não demo/local).
-    if (!state.demo && !modoLocal && item.url && store.getSession()) {
+    if (!state.demo && !modoLocal && store.getSession() && (item.url || item.ref)) {
       try {
-        const dados = await api.iniciarPlayer(item.url, item.nome);
+        const dados = await api.iniciarPlayer(
+          item.url || "catalog:" + item.ref,
+          item.nome
+        );
         sessionId = dados.session_id || dados.sessionId || null;
       } catch (erro) {
         if (erro.status === 403 || (erro.corpo && erro.corpo.detail === "stream_limit")) {
@@ -1669,11 +1672,11 @@
       }
     }
 
-    // Sem URL no item (catálogo local ou cache sanitizado): resolve no
-    // servidor local pelo slug. A URL real do provedor nunca vai ao navegador.
-    if (!streamUrl && item.slug && !state.demo) {
+    // Sem URL no item (catálogo local ou Render): resolve pelo slug/ref.
+    // A URL real do provedor nunca vai ao navegador.
+    if (!streamUrl && item.slug && (!state.demo || item.ref || item.local)) {
       try {
-        const fonte = await catalog.fonteLocal(item.slug);
+        const fonte = await catalog.fonteItem(item);
         if (fonte && fonte.url) {
           streamUrl = fonte.url;
           tipo = fonte.tipo || tipo;

@@ -18,7 +18,7 @@ contexto. Leia junto com `TODO.md`.
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.32) |
 | Backend | **1.2.9** em produção (deploy pelo CI em 28/11) — Render, `https://eftv.onrender.com` |
 | Feed de versão | `version.json` anexado à release `v1.5.33`; lido pelo backend 1.2.9 |
-| PWA web | **1.4.10** — SW `eftv-web-v23` (<https://evertonfagundes.github.io/eftv/web/app/>) |
+| PWA web | **1.4.11** — SW `eftv-web-v24` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
 Commits recentes:
@@ -110,9 +110,15 @@ O endpoint do backend está implementado e deployado:
   reserva da logo e o link da fonte clicável.
 - Testes: `.\gradlew.bat :app:testDebugUnitTest` e `assembleRelease`.
 
-### Web/PWA (versão 1.4.10)
+### Web/PWA (versão 1.4.11)
 
 - Publicado em <https://evertonfagundes.github.io/eftv/web/app/> (GitHub Pages).
+- **Catálogo e streams pelo Render (1.4.11, SW `eftv-web-v24`)**: quando o
+  `server.py` não está disponível, a lista vem de `GET /player/catalogo` (sem
+  URLs) e o player usa `GET /player/proxy?ref=...&token=...`. O token curto
+  fica só em memória e é renovado perto de expirar; o cache sanitizado aceita
+  `fonte: "render"` e toca offline por 6 h. Manifestos HLS são reescritos no
+  servidor para os segmentos também passarem pelo proxy.
 - **Lista pelo servidor local (1.4.10, SW `eftv-web-v23`)**: a PWA publicado
   procura o `server.py` em `127.0.0.1:3000`/`localhost:3000` e usa o catálogo
   que ele monta a partir do Render. O navegador não chama mais
