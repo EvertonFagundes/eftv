@@ -16,8 +16,8 @@ contexto. Leia junto com `TODO.md`.
 | APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk |
 | SHA-256 do APK | `8530ecc9706f20cfa94fb21d772c05ac5eac855142bd6a095da2c6f22c1a162b` (40.066.952 bytes) |
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.32) |
-| Backend | **1.2.8** em produção (deploy pelo CI em 28/11) — Render, `https://eftv.onrender.com` |
-| Feed de versão | `version.json` anexado à release `v1.5.33`; lido pelo backend 1.2.8 |
+| Backend | **1.2.9** em produção (deploy pelo CI em 28/11) — Render, `https://eftv.onrender.com` |
+| Feed de versão | `version.json` anexado à release `v1.5.33`; lido pelo backend 1.2.9 |
 | PWA web | **1.4.3** — SW `eftv-web-v16` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 

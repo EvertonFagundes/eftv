@@ -52,8 +52,12 @@
   as iniciais. O modal da série também ignora o logo do provedor.
 - [x] **Testes**: `node web/tools/testar-series-cover.js` 8/8, backend
   `tests/test_series_cover.py` 17/17 e suíte completa 325 testes.
-- [ ] **Validar no navegador real** uma série com logo trocado (ex.: “Round 6”)
-  e conferir a capa do IMDb nos cards e no modal.
+- [x] **Validado no navegador real (28/11)**: backend 1.2.9 publicado pelo CI
+  (`/health` = 1.2.9); `/app/series-cover?title=Round%206` devolve a capa do
+  IMDb com CORS liberado para o GitHub Pages. No PWA publicado, um card de
+  “Round 6” com `tvg-logo` errado ignorou o logo do provedor e carregou o
+  pôster do IMDb (1383×2048), com cache no `localStorage`; o modal segue o
+  mesmo caminho. Console sem erros novos (só o 404 antigo de `/api/status`).
 
 ## Web/PWA em qualquer navegador (28/11/2026)
 
