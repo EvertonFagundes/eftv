@@ -40,6 +40,16 @@
 - [ ] **Validar no aparelho** a ficha completa, o pôster da API e o link da
   fonte em um filme e em uma série reais.
 
+## Validação amigável nos formulários (1.4.9, 29/11/2026)
+
+- [x] **E-mail conferido antes da API**: login, cadastro e recuperação de senha
+  avisam “Informe um e-mail válido” na hora, sem ida ao backend.
+- [x] **Senha e código**: cadastro/redefinição exigem ao menos 8 caracteres e o
+  código recebido por e-mail, com mensagens em português.
+- [x] **422 sem texto em inglês**: erros de validação do FastAPI agora mostram
+  “Confira os dados informados.” em vez da mensagem crua do Pydantic.
+- [x] **PWA 1.4.9 (SW `eftv-web-v22`)**.
+
 ## Retorno visual em cada clique (1.4.8, 29/11/2026)
 
 - [x] **Botão ocupado**: ao tocar em ações que dependem da rede (entrar, criar

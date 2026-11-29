@@ -177,6 +177,11 @@
     return d.innerHTML;
   }
 
+  /** Validação simples de e-mail para dar retorno antes de chamar a API. */
+  function emailValido(valor) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(valor || "").trim());
+  }
+
   function tipoStream(item) {
     const url = (item.url || "").toLowerCase();
     if (url.includes(".mpd")) return "dash";
@@ -2362,6 +2367,11 @@
       const email = String(fd.get("email") || "").trim();
       const senha = String(fd.get("senha") || "");
       if (!email || !senha) return;
+      if (!emailValido(email)) {
+        mostrarToast("Informe um e-mail válido");
+        $("#login-email")?.focus();
+        return;
+      }
 
       const botao = e.submitter || e.currentTarget.querySelector('button[type="submit"]');
       const restaurar = marcarOcupado(botao, "Entrando…");
@@ -2398,6 +2408,18 @@
       const nome = String(fd.get("nome") || "").trim();
       const email = String(fd.get("email") || "").trim();
       const senha = String(fd.get("senha") || "");
+      if (!nome) {
+        mostrarToast("Informe seu nome");
+        return;
+      }
+      if (!emailValido(email)) {
+        mostrarToast("Informe um e-mail válido");
+        return;
+      }
+      if (senha.length < 8) {
+        mostrarToast("A senha precisa ter pelo menos 8 caracteres");
+        return;
+      }
       const botao = e.submitter || e.currentTarget.querySelector('button[type="submit"]');
       const restaurar = marcarOcupado(botao, "Criando conta…");
       try {
@@ -2436,6 +2458,10 @@
       e.preventDefault();
       const fd = new FormData(e.currentTarget);
       const email = String(fd.get("email") || "").trim();
+      if (!emailValido(email)) {
+        mostrarToast("Informe um e-mail válido");
+        return;
+      }
       const botao = e.submitter || e.currentTarget.querySelector('button[type="submit"]');
       if (!codigoEnviado) {
         const restaurar = marcarOcupado(botao, "Enviando…");
@@ -2455,6 +2481,14 @@
       }
       const codigo = String(fd.get("codigo") || "");
       const novaSenha = String(fd.get("novaSenha") || "");
+      if (codigo.trim().length < 4) {
+        mostrarToast("Informe o código recebido por e-mail");
+        return;
+      }
+      if (novaSenha.length < 8) {
+        mostrarToast("A nova senha precisa ter pelo menos 8 caracteres");
+        return;
+      }
       const restaurar = marcarOcupado(botao, "Redefinindo…");
       try {
         await api.redefinirSenha(email, codigo, novaSenha);

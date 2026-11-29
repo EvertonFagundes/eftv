@@ -88,8 +88,8 @@
       if (typeof detalhe === "string" && detalhe) {
         msg = detalhe;
       } else if (Array.isArray(detalhe) && detalhe.length) {
-        const primeiro = detalhe[0] || {};
-        msg = primeiro.msg || primeiro.message || "Confira os dados informados.";
+        // Erros de validação do FastAPI vêm em inglês; mostra algo útil e curto.
+        msg = "Confira os dados informados.";
       } else if (detalhe && (detalhe.message || detalhe.code)) {
         msg = detalhe.message || detalhe.code;
       } else if (resposta.status === 422) {
