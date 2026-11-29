@@ -18,7 +18,7 @@ contexto. Leia junto com `TODO.md`.
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.32) |
 | Backend | **1.2.9** em produção (deploy pelo CI em 28/11) — Render, `https://eftv.onrender.com` |
 | Feed de versão | `version.json` anexado à release `v1.5.33`; lido pelo backend 1.2.9 |
-| PWA web | **1.4.7** — SW `eftv-web-v20` (<https://evertonfagundes.github.io/eftv/web/app/>) |
+| PWA web | **1.4.8** — SW `eftv-web-v21` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
 Commits recentes:
@@ -110,9 +110,17 @@ O endpoint do backend está implementado e deployado:
   reserva da logo e o link da fonte clicável.
 - Testes: `.\gradlew.bat :app:testDebugUnitTest` e `assembleRelease`.
 
-### Web/PWA (versão 1.4.7)
+### Web/PWA (versão 1.4.8)
 
 - Publicado em <https://evertonfagundes.github.io/eftv/web/app/> (GitHub Pages).
+- **Retorno visual em cada clique (1.4.8, SW `eftv-web-v21`)**: ações de rede
+  desabilitam o botão, trocam o texto (“Entrando…”, “Abrindo checkout…”,
+  “Atualizando…”) e mostram spinner; botões só de ícone mantêm o `aria-label` e
+  trocam o ícone pelo spinner. Erros 422/429 passaram a mostrar mensagem útil em
+  vez de “Erro HTTP”. O `networkFirst` do service worker usa `cache: "no-cache"`
+  para revalidar HTML/JS/CSS e não servir versão velha. Validado no navegador:
+  login restaurou “Entrar” e “Atualizar lista” ativou `aria-busy` e voltou ao
+  normal.
 - **Conexão limpa (1.4.7, SW `eftv-web-v20`)**: o `/api/status` informa
   `atualizadoEm`; o PWA reaproveita o IndexedDB enquanto a versão não muda e só
   reimporta a M3U do backend quando o catálogo local está vazio, venceu (6h) ou

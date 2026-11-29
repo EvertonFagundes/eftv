@@ -61,6 +61,17 @@ async function esperarUrl(url, tentativas = 60) {
   return false;
 }
 
+/** Espera uma condição no app (evita falhas por tempo fixo curto). */
+async function esperarPor(cdp, sessionId, expressao, tentativas = 40) {
+  for (let i = 0; i < tentativas; i++) {
+    try {
+      if (await avaliar(cdp, sessionId, `!!(${expressao})`)) return true;
+    } catch (_) {}
+    await ESPERA(100);
+  }
+  return false;
+}
+
 async function conectarCDP(aoEvento) {
   const info = await (await fetch(`http://127.0.0.1:${PORTA_CDP}/json/version`)).json();
   const ws = new WebSocket(info.webSocketDebuggerUrl);
@@ -500,7 +511,11 @@ function verificar(condicao, mensagem) {
     );
 
     await avaliar(cdp, sessionId, `document.querySelector('#grid-series .item-card').click()`);
-    await ESPERA(400);
+    await esperarPor(
+      cdp,
+      sessionId,
+      `document.querySelector('#serie-fonte a') && document.querySelector('#serie-poster img')`
+    );
     const modal = await avaliar(
       cdp,
       sessionId,
@@ -647,7 +662,10 @@ function verificar(condicao, mensagem) {
           const card = document.querySelector('#grid-filmes .item-card');
           const id = card.dataset.id;
           card.click();
-          await new Promise((r) => setTimeout(r, 400));
+          for (let i = 0; i < 40; i++) {
+            if (document.querySelector('#details-fonte a') && document.querySelector('#details-poster img')) break;
+            await new Promise((r) => setTimeout(r, 100));
+          }
           const btnFav = document.querySelector('#btn-details-fav');
           btnFav.click();
           await new Promise((r) => setTimeout(r, 150));

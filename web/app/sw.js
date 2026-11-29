@@ -6,7 +6,7 @@
   - Vídeos, áudio, range requests e API: passam direto, sem cache.
   ======================================================================*/
 
-const CACHE = "eftv-web-v20";
+const CACHE = "eftv-web-v21";
 
 const CORE = [
   "./",
@@ -58,7 +58,10 @@ self.addEventListener("activate", (event) => {
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   try {
-    const resposta = await fetch(request);
+    // "no-cache" força revalidar com o servidor: o navegador não reaproveita
+    // uma cópia velha por heurística de Last-Modified. Se nada mudou, o
+    // servidor responde 304 e o download continua barato.
+    const resposta = await fetch(request, { cache: "no-cache" });
     if (resposta && resposta.ok) {
       cache.put(request, resposta.clone()).catch(() => {});
     }

@@ -84,10 +84,21 @@
 
     if (!resposta.ok) {
       const detalhe = corpo && (corpo.detail || corpo.error || corpo.message);
-      const msg =
-        (typeof detalhe === "string" && detalhe) ||
-        (detalhe && (detalhe.message || detalhe.code)) ||
-        "Erro HTTP " + resposta.status;
+      let msg = "";
+      if (typeof detalhe === "string" && detalhe) {
+        msg = detalhe;
+      } else if (Array.isArray(detalhe) && detalhe.length) {
+        const primeiro = detalhe[0] || {};
+        msg = primeiro.msg || primeiro.message || "Confira os dados informados.";
+      } else if (detalhe && (detalhe.message || detalhe.code)) {
+        msg = detalhe.message || detalhe.code;
+      } else if (resposta.status === 422) {
+        msg = "Confira os dados informados.";
+      } else if (resposta.status === 429) {
+        msg = "Muitas tentativas. Aguarde um pouco e tente de novo.";
+      } else {
+        msg = "Erro HTTP " + resposta.status;
+      }
       throw new ApiError(String(msg), resposta.status, corpo);
     }
     return corpo;

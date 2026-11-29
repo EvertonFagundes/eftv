@@ -40,6 +40,28 @@
 - [ ] **Validar no aparelho** a ficha completa, o pôster da API e o link da
   fonte em um filme e em uma série reais.
 
+## Retorno visual em cada clique (1.4.8, 29/11/2026)
+
+- [x] **Botão ocupado**: ao tocar em ações que dependem da rede (entrar, criar
+  conta, recuperar senha, checkout cartão/Pix, cancelar, restaurar, revogar
+  aparelhos, sair, atualizar catálogo, testar proxy, limpar cache, verificar
+  atualização, salvar/excluir perfil) o botão é desabilitado, troca o texto
+  (“Entrando…”, “Abrindo checkout…”, “Atualizando…”) e mostra um spinner.
+- [x] **Botões só de ícone** (ex.: “Atualizar lista”): o spinner substitui o
+  ícone, sem alargar o botão nem perder o `aria-label`.
+- [x] **Aviso de atualização do PWA**: o botão “Atualizar” também mostra
+  “Atualizando…” até o reload.
+- [x] **Mensagens de erro mais claras**: 422 agora mostra o primeiro erro de
+  validação do backend e 429 avisa para aguardar, em vez de “Erro HTTP 422”.
+- [x] **PWA 1.4.8 (SW `eftv-web-v21`)**.
+- [x] **Service worker revalida de verdade**: o `networkFirst` de HTML/JS/CSS
+  usa `cache: "no-cache"`, então o navegador não reaproveita uma cópia velha por
+  heurística de `Last-Modified`; se nada mudou, o servidor responde 304.
+- [x] **Validado no navegador**: login mostrou “Entrando…” e restaurou “Entrar”;
+  “Atualizar lista” ativou `aria-busy`, spinner e voltou ao normal.
+- [x] **Teste estável**: `testar-app.js` passou a esperar o modal de série/filme
+  ficar pronto em vez de usar tempo fixo, eliminando falha intermitente.
+
 ## Conexão limpa: cache por versão e menos reimportações (1.4.7, 29/11/2026)
 
 - [x] **`/api/status` expõe `atualizadoEm`**: o PWA sabe a versão do catálogo

@@ -2342,3 +2342,36 @@ video::cue {
   background-color: rgba(0, 0, 0, 0.6);
   text-shadow: 0 1px 2px #000, 0 0 4px #000;
 }
+
+/* Retorno visual de clique em ações demoradas (login, checkout, atualizar...) */
+.btn.is-busy,
+button.is-busy {
+  opacity: 0.72;
+  cursor: progress;
+  pointer-events: none;
+}
+.btn.is-busy::before,
+button.is-busy::before {
+  content: "";
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 0.5em;
+  vertical-align: -0.08em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: eftv-girar 0.7s linear infinite;
+}
+@keyframes eftv-girar {
+  to { transform: rotate(360deg); }
+}
+
+/* Botões que só têm ícone: o spinner substitui o ícone, sem alargar o botão */
+.icon-button.is-busy::before {
+  margin-right: 0;
+}
+.icon-button.is-busy > .icon,
+.icon-button.is-busy > svg {
+  display: none;
+}

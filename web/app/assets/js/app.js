@@ -147,6 +147,30 @@
     el._timer = setTimeout(() => el.classList.add("hidden"), ms);
   }
 
+  /**
+   * Dá retorno imediato ao clique: desabilita o botão, troca o texto e mostra
+   * um spinner. Devolve a função que restaura o conteúdo original.
+   *
+   * Em botões que só têm ícone (ex.: "Atualizar lista") o texto não é trocado:
+   * o ícone continua visível e só o spinner é acrescentado.
+   */
+  function marcarOcupado(botao, texto = "Aguarde…") {
+    if (!botao) return () => {};
+    const html = botao.innerHTML;
+    const desabilitado = botao.disabled;
+    const temTexto = !!botao.textContent.trim();
+    botao.disabled = true;
+    botao.setAttribute("aria-busy", "true");
+    botao.classList.add("is-busy");
+    if (texto && temTexto) botao.textContent = texto;
+    return () => {
+      botao.disabled = desabilitado;
+      botao.removeAttribute("aria-busy");
+      botao.classList.remove("is-busy");
+      if (texto && temTexto) botao.innerHTML = html;
+    };
+  }
+
   function escapeHtml(t) {
     const d = document.createElement("div");
     d.textContent = String(t ?? "");
@@ -2188,7 +2212,7 @@
   }
 
   function configurarConta() {
-    async function iniciarCheckout(paymentMethod) {
+    async function iniciarCheckout(paymentMethod, botao) {
       if (!state.usuario) { abrirAuth("login"); return; }
       if (state.demo) {
         mostrarToast("Modo demonstração: checkout simulado");
@@ -2200,6 +2224,10 @@
         );
         if (!continuar) return;
       }
+      const restaurar = marcarOcupado(
+        botao,
+        paymentMethod === "pix" ? "Gerando Pix…" : "Abrindo checkout…"
+      );
       try {
         const planoId = state.assinatura?.plano_id || (state.planoPadrao && state.planoPadrao.id) || 1;
         const dados = await api.checkout(planoId, paymentMethod);
@@ -2211,14 +2239,17 @@
         }
       } catch (erro) {
         mostrarToast("Não foi possível abrir o checkout: " + erro.message);
+      } finally {
+        restaurar();
       }
     }
 
-    $("#btn-assinar").addEventListener("click", () => iniciarCheckout("credit_card"));
-    $("#btn-assinar-pix").addEventListener("click", () => iniciarCheckout("pix"));
+    $("#btn-assinar").addEventListener("click", (e) => iniciarCheckout("credit_card", e.currentTarget));
+    $("#btn-assinar-pix").addEventListener("click", (e) => iniciarCheckout("pix", e.currentTarget));
 
-    $("#btn-cancelar").addEventListener("click", async () => {
+    $("#btn-cancelar").addEventListener("click", async (e) => {
       if (!confirm("Cancelar a assinatura? O acesso continua até o fim do período pago.")) return;
+      const restaurar = marcarOcupado(e.currentTarget, "Cancelando…");
       try {
         if (!state.assinatura || !state.assinatura.subscription_id) {
           mostrarToast("Assinatura não encontrada");
@@ -2229,15 +2260,22 @@
         carregarConta();
       } catch (erro) {
         mostrarToast("Erro ao cancelar: " + erro.message);
+      } finally {
+        restaurar();
       }
     });
 
-    $("#btn-restaurar").addEventListener("click", async () => {
+    $("#btn-restaurar").addEventListener("click", async (e) => {
+      const restaurar = marcarOcupado(e.currentTarget, "Verificando…");
       mostrarToast("Verificando assinatura…");
-      if (!state.demo) {
-        try { await api.sincronizarAssinatura(); } catch (_) {}
+      try {
+        if (!state.demo) {
+          try { await api.sincronizarAssinatura(); } catch (_) {}
+        }
+        carregarConta();
+      } finally {
+        restaurar();
       }
-      carregarConta();
     });
 
     $("#btn-dispositivos").addEventListener("click", async () => {
@@ -2266,14 +2304,17 @@
       }
     });
 
-    $("#btn-revogar-dispositivos").addEventListener("click", async () => {
+    $("#btn-revogar-dispositivos").addEventListener("click", async (e) => {
       if (!confirm("Desvincular todos os aparelhos? Você precisará entrar de novo em cada um.")) return;
+      const restaurar = marcarOcupado(e.currentTarget, "Desvinculando…");
       try {
         await api.revogarDispositivos();
         mostrarToast("Dispositivos desvinculados");
         $("#lista-dispositivos").innerHTML = "<p>Nenhum dispositivo vinculado.</p>";
       } catch (erro) {
         mostrarToast("Erro: " + erro.message);
+      } finally {
+        restaurar();
       }
     });
   }
@@ -2322,6 +2363,8 @@
       const senha = String(fd.get("senha") || "");
       if (!email || !senha) return;
 
+      const botao = e.submitter || e.currentTarget.querySelector('button[type="submit"]');
+      const restaurar = marcarOcupado(botao, "Entrando…");
       try {
         const dados = await api.login(email, senha);
         state.usuario = { email, ...dados };
@@ -2344,6 +2387,8 @@
         } else {
           mostrarToast(erro.message || "Falha no login");
         }
+      } finally {
+        restaurar();
       }
     });
 
@@ -2353,6 +2398,8 @@
       const nome = String(fd.get("nome") || "").trim();
       const email = String(fd.get("email") || "").trim();
       const senha = String(fd.get("senha") || "");
+      const botao = e.submitter || e.currentTarget.querySelector('button[type="submit"]');
+      const restaurar = marcarOcupado(botao, "Criando conta…");
       try {
         await api.registrar(nome, email, senha);
         mostrarToast("Conta criada! Confirme o e-mail para ativar o teste.");
@@ -2369,6 +2416,8 @@
         } else {
           mostrarToast(erro.message || "Falha no cadastro");
         }
+      } finally {
+        restaurar();
       }
     });
 
@@ -2387,7 +2436,9 @@
       e.preventDefault();
       const fd = new FormData(e.currentTarget);
       const email = String(fd.get("email") || "").trim();
+      const botao = e.submitter || e.currentTarget.querySelector('button[type="submit"]');
       if (!codigoEnviado) {
+        const restaurar = marcarOcupado(botao, "Enviando…");
         try {
           await api.esqueciSenha(email);
           codigoEnviado = true;
@@ -2397,11 +2448,14 @@
           mostrarToast("Código enviado para o e-mail");
         } catch (erro) {
           mostrarToast("Erro: " + erro.message);
+        } finally {
+          restaurar();
         }
         return;
       }
       const codigo = String(fd.get("codigo") || "");
       const novaSenha = String(fd.get("novaSenha") || "");
+      const restaurar = marcarOcupado(botao, "Redefinindo…");
       try {
         await api.redefinirSenha(email, codigo, novaSenha);
         mostrarToast("Senha redefinida! Faça login.");
@@ -2409,6 +2463,8 @@
         trocarAbaAuth("login");
       } catch (erro) {
         mostrarToast("Erro: " + erro.message);
+      } finally {
+        restaurar();
       }
     });
   }
@@ -2431,24 +2487,30 @@
     carregarPerfisRemoto({ mostrarSeletor: true });
   }
 
-  async function sair() {
-    fecharMenu();
-    await api.logout();
-    store.clearSession();
-    store.clearProfiles();
-    await store.clearCatalogCacheAsync();
-    state.usuario = null;
-    state.assinatura = null;
-    state.demo = true;
-    state.catalogError = null;
-    state.perfis = [];
-    state.perfilSelecionado = null;
-    state.perfisAberturaMostrada = false;
-    state.favoritos = store.getFavorites();
-    atualizarUsuarioUI();
-    mostrarToast("Você saiu da conta");
-    await carregarCatalogo(true);
-    navegar("ao-vivo");
+  async function sair(botao) {
+    const restaurar = marcarOcupado(botao, "Saindo…");
+    mostrarToast("Saindo da conta…");
+    try {
+      fecharMenu();
+      await api.logout();
+      store.clearSession();
+      store.clearProfiles();
+      await store.clearCatalogCacheAsync();
+      state.usuario = null;
+      state.assinatura = null;
+      state.demo = true;
+      state.catalogError = null;
+      state.perfis = [];
+      state.perfilSelecionado = null;
+      state.perfisAberturaMostrada = false;
+      state.favoritos = store.getFavorites();
+      atualizarUsuarioUI();
+      mostrarToast("Você saiu da conta");
+      await carregarCatalogo(true);
+      navegar("ao-vivo");
+    } finally {
+      restaurar();
+    }
   }
 
   /* ------------------------------------------------------------------
@@ -2558,7 +2620,7 @@
         const valor = ($("#set-proxy")?.value || "").trim();
         const status = $("#proxy-status");
         if (status) status.textContent = "Testando servidor local…";
-        btnProxy.disabled = true;
+        const restaurar = marcarOcupado(btnProxy, "Testando…");
         try {
           const estado = await source.definirProxy(valor);
           if (status) status.textContent = source.statusTexto();
@@ -2575,7 +2637,7 @@
             mostrarToast("Servidor local não respondeu");
           }
         } finally {
-          btnProxy.disabled = false;
+          restaurar();
         }
       });
     }
@@ -2592,11 +2654,17 @@
       });
     }
 
-    $("#btn-limpar-cache").addEventListener("click", async () => {
-      await store.clearCatalogCacheAsync();
-      mostrarToast("Cache limpo. Recarregando catálogo…");
-      await carregarCatalogo(true);
-      renderAoVivo();
+    $("#btn-limpar-cache").addEventListener("click", async (e) => {
+      const restaurar = marcarOcupado(e.currentTarget, "Limpando…");
+      try {
+        await store.clearCatalogCacheAsync();
+        mostrarToast("Cache limpo. Recarregando catálogo…");
+        await carregarCatalogo(true);
+        renderAoVivo();
+        mostrarToast("Catálogo recarregado");
+      } finally {
+        restaurar();
+      }
     });
 
     $("#btn-instalar-ajustes").addEventListener("click", () => {
@@ -2613,6 +2681,7 @@
           mostrarToast("Atualização disponível ao reabrir o app.");
           return;
         }
+        const restaurar = marcarOcupado(btnAtualizarApp, "Verificando…");
         mostrarToast("Verificando atualização…");
         try {
           const resultado = await pwa.verificarAtualizacao();
@@ -2623,6 +2692,8 @@
           }
         } catch (_) {
           mostrarToast("Não foi possível verificar agora. Confira sua conexão.");
+        } finally {
+          restaurar();
         }
       });
     }
@@ -3063,7 +3134,7 @@
 
     const editando = state.perfilEditando;
     const botao = $("#btn-profile-save");
-    if (botao) botao.disabled = true;
+    const restaurar = marcarOcupado(botao, editando ? "Salvando…" : "Criando…");
     const erro = $("#profile-edit-error");
     if (erro) erro.classList.add("hidden");
 
@@ -3105,7 +3176,7 @@
     } catch (e) {
       erroPerfil(e.message || "Não foi possível salvar o perfil.");
     } finally {
-      if (botao) botao.disabled = false;
+      restaurar();
     }
   }
 
@@ -3116,7 +3187,7 @@
       return;
     }
     const botao = $("#btn-profile-delete");
-    if (botao) botao.disabled = true;
+    const restaurar = marcarOcupado(botao, "Excluindo…");
     try {
       await api.excluirPerfil(perfil.id);
       state.perfis = state.perfis.filter((p) => p.id !== perfil.id);
@@ -3133,7 +3204,7 @@
     } catch (e) {
       erroPerfil(e.message || "Não foi possível excluir o perfil.");
     } finally {
-      if (botao) botao.disabled = false;
+      restaurar();
     }
   }
 
@@ -3319,7 +3390,7 @@
       else if (dialog) dialog.hidden = false;
     });
 
-    $("#btn-logout")?.addEventListener("click", sair);
+    $("#btn-logout")?.addEventListener("click", (e) => sair(e.currentTarget));
   }
 
   /* ------------------------------------------------------------------
@@ -3367,11 +3438,20 @@
     configurarPerfis();
     configurarEstiloLegenda();
 
-    $("#btn-atualizar-catalogo").addEventListener("click", async () => {
+    $("#btn-atualizar-catalogo").addEventListener("click", async (e) => {
+      if (state.carregando) {
+        mostrarToast("O catálogo já está sendo atualizado…");
+        return;
+      }
+      const restaurar = marcarOcupado(e.currentTarget, "Atualizando…");
       mostrarToast("Atualizando catálogo…");
-      await carregarCatalogo(true);
-      renderViewAtual();
-      mostrarToast("Catálogo atualizado");
+      try {
+        await carregarCatalogo(true);
+        renderViewAtual();
+        mostrarToast("Catálogo atualizado");
+      } finally {
+        restaurar();
+      }
     });
 
     window.addEventListener("hashchange", () => navegar(rotaDoHash(), { hash: false }));

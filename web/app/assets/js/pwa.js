@@ -174,12 +174,24 @@
 
   if (btnAtualizar) {
     btnAtualizar.addEventListener("click", () => {
+      // Retorno imediato: o reload pode levar alguns segundos.
+      const texto = btnAtualizar.textContent;
+      btnAtualizar.disabled = true;
+      btnAtualizar.classList.add("is-busy");
+      btnAtualizar.setAttribute("aria-busy", "true");
+      btnAtualizar.textContent = "Atualizando…";
       if (atualizacaoDisponivel) {
         recarregarAoAtivar = true;
         atualizacaoDisponivel.postMessage("SKIP_WAITING");
       } else {
         location.reload();
       }
+      setTimeout(() => {
+        btnAtualizar.disabled = false;
+        btnAtualizar.classList.remove("is-busy");
+        btnAtualizar.removeAttribute("aria-busy");
+        btnAtualizar.textContent = texto;
+      }, 8000);
     });
   }
 
