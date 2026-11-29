@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, datetime
 
 import httpx
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -157,8 +157,25 @@ async def _baixar_playlist(url: str, headers: dict[str, str]) -> bytes:
     return result.content
 
 
+async def block_browser_playlist(request: Request) -> None:
+    """Recusa a playlist para requisicoes feitas por navegador.
+
+    A URL da playlist e uma credencial do provedor: quem a copia assiste sem
+    pagar. O app Android e o servidor local buscam servidor-a-servidor, sem
+    ``Origin``. O navegador sempre manda ``Origin`` (CORS) ou ``Sec-Fetch-*``
+    em fetch/frame, entao o 403 impede que a lista vaze para uma pagina aberta
+    no navegador -- inclusive a PWA, que recebe o catalogo sem credenciais.
+    """
+    if request.headers.get("origin") or request.headers.get("sec-fetch-mode"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="A playlist so pode ser obtida pelo aplicativo.",
+        )
+
+
 @router.get("/playlist", response_model=PlaylistAccessResponse)
 async def get_playlist_access(
+    _: None = Depends(block_browser_playlist),
     subscription: Subscription = Depends(get_current_active_subscription),
     device_id: str = Depends(get_device_id),
     device_name: str | None = Header(default=None, alias="X-Device-Name"),
@@ -262,6 +279,7 @@ def _playlist_response(conteudo: bytes, cache: CacheInfo | None = None) -> Respo
 
 @router.get("/playlist-text", response_class=Response)
 async def get_playlist_text(
+    _: None = Depends(block_browser_playlist),
     subscription: Subscription = Depends(get_current_active_subscription),
     device_id: str = Depends(get_device_id),
     db: AsyncSession = Depends(get_db),

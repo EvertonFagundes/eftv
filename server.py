@@ -16,6 +16,7 @@ Uso:
 from __future__ import annotations
 
 import gzip
+import hashlib
 import ipaddress
 import json
 import mimetypes
@@ -69,6 +70,16 @@ PLAYLIST_TIMEOUT = int(os.environ.get("EFTV_PLAYLIST_TIMEOUT", "90"))
 # origem recebe a resposta sem Access-Control-Allow-Origin (o navegador
 # bloqueia a leitura), inclusive paginas maliciosas na mesma rede.
 ORIGEM_PUBLICA = "https://evertonfagundes.github.io"
+
+# Hosts de backend que o servidor local pode consultar ao importar a playlist
+# (POST /api/playlists/from-backend). Sem allowlist o endpoint viraria SSRF.
+BACKEND_HOSTS_PERMITIDOS = {"eftv.onrender.com", "app.eftv.com.br"}
+
+
+def backend_url_permitida(api_url: str) -> bool:
+    """Só HTTPS e um host conhecido: impede o endpoint de virar SSRF."""
+    partes = urlsplit(str(api_url or "").strip())
+    return partes.scheme == "https" and (partes.hostname or "").lower() in BACKEND_HOSTS_PERMITIDOS
 
 # Por padrao o proxy recusa alvos privados/loopback: sem isso uma pagina
 # qualquer conseguia usar o servidor local como ponte para a rede de casa
@@ -752,8 +763,29 @@ def escapar_url(valor: str) -> str:
     return valor.encode("utf-8").decode("latin-1").translate(_TABELA_ESCAPE)
 
 
+# Referências opacas de stream: o navegador recebe só o hash, nunca a URL do
+# provedor (que carrega usuário/senha). O mapa vive só na memória do processo.
+_URL_REFS: dict[str, str] = {}
+_URL_REFS_LOCK = threading.Lock()
+
+
+def url_ref(url: str) -> str:
+    """Cria (ou reaproveita) uma referência opaca para uma URL de stream."""
+    ref = hashlib.sha256(("eftv:" + url).encode("utf-8")).hexdigest()[:32]
+    with _URL_REFS_LOCK:
+        _URL_REFS[ref] = url
+    return ref
+
+
+def ref_url(ref: str) -> str:
+    """Resolve uma referência opaca de volta para a URL real (só no servidor)."""
+    with _URL_REFS_LOCK:
+        return _URL_REFS.get(ref, "")
+
+
 def proxy_url(url: str) -> str:
-    return "/api/proxy?url=" + escapar_url(url)
+    """URL do proxy local sem expor o endereço do provedor ao navegador."""
+    return "/api/proxy?ref=" + url_ref(url)
 
 
 def make_playlist(name: str, url: str, channels: list[dict]) -> dict:
@@ -1240,6 +1272,26 @@ class Handler(SimpleHTTPRequestHandler):
     server_version = "EFTV/1.0"
     protocol_version = "HTTP/1.1"
 
+    def end_headers(self) -> None:
+        """Cabecalhos de seguranca em toda resposta do servidor local."""
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; "
+            "img-src 'self' data: blob: https:; "
+            "media-src 'self' blob: http: https:; "
+            "connect-src 'self' http: https:; "
+            "style-src 'self' 'unsafe-inline'; "
+            "script-src 'self' 'unsafe-inline'; "
+            "font-src 'self' data:; "
+            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+        )
+        super().end_headers()
+
     def _negar_estatico(self):
         """Resposta 404 sem corpo para arquivos locais sensiveis."""
         self.send_response(404)
@@ -1528,6 +1580,7 @@ class Handler(SimpleHTTPRequestHandler):
             if playlists_readonly() and route in (
                 "/api/playlists",
                 "/api/playlists/upload",
+                "/api/playlists/from-backend",
                 "/api/playlists/refresh",
                 "/api/playlists/clear",
             ):
@@ -1537,6 +1590,11 @@ class Handler(SimpleHTTPRequestHandler):
             if route == "/api/playlists":
                 payload = self._read_json()
                 self._add_from_url(payload)
+                return
+
+            if route == "/api/playlists/from-backend":
+                payload = self._read_json()
+                self._importar_backend(payload)
                 return
 
             if route == "/api/playlists/upload":
@@ -1674,6 +1732,72 @@ class Handler(SimpleHTTPRequestHandler):
                 "ok": True,
                 "playlist": summarize(playlist),
                 "message": mensagem_importacao(len(channels), truncada, playlist["name"]),
+            }
+        )
+
+    def _importar_backend(self, payload: dict) -> None:
+        """Importa a playlist do backend sem passar a M3U pelo navegador.
+
+        O navegador envia apenas o token da sessão (curto) e o id do aparelho;
+        o servidor local busca a lista no backend e guarda as URLs reais só
+        aqui. Assim o navegador nunca vê a URL da playlist nem as credenciais
+        do provedor.
+        """
+        token = str(payload.get("access_token", "")).strip()
+        device_id = str(payload.get("device_id", "")).strip()
+        api_url = str(payload.get("api_url", "") or "https://eftv.onrender.com").strip().rstrip("/")
+        if not token:
+            raise ValueError("Sessão ausente. Entre na conta novamente.")
+        if not backend_url_permitida(api_url):
+            raise ValueError("Endereço de backend não permitido.")
+
+        req = Request(
+            api_url + "/player/playlist-text",
+            headers={
+                "Authorization": "Bearer " + token,
+                "X-Device-Id": device_id,
+                "Accept": "application/vnd.apple.mpegurl, text/plain, */*",
+                "User-Agent": USER_AGENT,
+                "Accept-Encoding": "identity",
+            },
+        )
+        try:
+            with abrir_url_resiliente(req, timeout=FETCH_TIMEOUT) as resp:
+                raw = resp.read(MAX_PLAYLIST_BYTES + 1)
+                final_url = resp.geturl()
+        except HTTPError as exc:
+            raise ValueError(f"O backend respondeu HTTP {exc.code}. Entre novamente na conta.") from exc
+        except (URLError, TimeoutError, OSError) as exc:
+            raise ValueError(f"Não foi possível falar com o backend: {exc}") from exc
+
+        if len(raw) > MAX_PLAYLIST_BYTES:
+            raise ValueError("A playlist do backend é grande demais.")
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = raw.decode("latin-1")
+        if not text.lstrip().startswith("#EXTM3U") and "#EXTINF" not in text:
+            raise ValueError("O backend não devolveu uma playlist válida.")
+
+        _, channels, truncada = parse_playlist_text(text, final_url, "Backend EFTV")
+        if not channels:
+            raise ValueError("A playlist do backend veio vazia.")
+
+        nome = "Backend EFTV"
+        with STORE_LOCK:
+            store = load_store()
+            store["playlists"] = [p for p in store["playlists"] if p.get("name") != nome]
+            playlist = make_playlist(nome, api_url + "/player/playlist-text", channels)
+            playlist["user_agent"] = USER_AGENT
+            playlist["origem"] = "backend"
+            store["playlists"].append(playlist)
+            save_store(store)
+
+        self._send_json(
+            {
+                "ok": True,
+                "playlist": summarize(playlist),
+                "message": mensagem_importacao(len(channels), truncada, nome),
             }
         )
 
@@ -1895,9 +2019,19 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _handle_proxy(self, query: str) -> None:
         params = parse_qs(query)
-        target = (params.get("url") or [""])[0].strip()
+        ref = (params.get("ref") or [""])[0].strip()
+        if ref:
+            target = ref_url(ref)
+            if not target:
+                # Referência de outro processo/restart: o app recarrega o
+                # catálogo e recebe referências novas.
+                self._error("Referência de stream expirada. Recarregue a lista.", 404)
+                return
+        else:
+            # Compatibilidade com o app Android antigo, que ainda manda a URL.
+            target = (params.get("url") or [""])[0].strip()
         if not target:
-            self._error("Parâmetro url ausente.", 400)
+            self._error("Parâmetro ref ausente.", 400)
             return
         if not is_http_url(target):
             self._error("Somente URLs http(s) podem ser reproduzidas.", 400)

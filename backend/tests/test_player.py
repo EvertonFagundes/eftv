@@ -329,3 +329,43 @@ def test_playlist_text_without_configuration_returns_503(client, monkeypatch):
     response = client.get("/player/playlist-text", headers=DEVICE_HEADERS)
 
     assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+
+
+@pytest.mark.parametrize("header", ["Origin", "Sec-Fetch-Mode"])
+def test_playlist_access_blocks_browser_requests(client, monkeypatch, header):
+    """A URL da playlist e uma credencial: navegador nao pode receber."""
+    monkeypatch.setattr(settings, "IPTV_PLAYLIST_URL", "https://provider.example/list.m3u")
+    headers = {**DEVICE_HEADERS, header: "https://evil.example" if header == "Origin" else "cors"}
+
+    response = client.get("/player/playlist", headers=headers)
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert "provider.example" not in response.text
+    assert "playlist_url" not in response.text
+
+
+@pytest.mark.parametrize("header", ["Origin", "Sec-Fetch-Mode"])
+def test_playlist_text_blocks_browser_requests(client, monkeypatch, header):
+    """O texto da M3U tambem carrega as credenciais do provedor."""
+    monkeypatch.setattr(settings, "IPTV_PLAYLIST_URL", "https://provider.example/list.m3u")
+
+    async def fake_download(*args, **kwargs):
+        raise AssertionError("O provedor nao pode ser consultado para um navegador.")
+
+    monkeypatch.setattr(player, "_baixar_playlist", fake_download)
+    headers = {**DEVICE_HEADERS, header: "https://evil.example" if header == "Origin" else "cors"}
+
+    response = client.get("/player/playlist-text", headers=headers)
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert "#EXTM3U" not in response.text
+
+
+def test_playlist_access_still_serves_the_android_app(client, monkeypatch):
+    """Requisicao servidor-a-servidor (sem Origin) continua liberada."""
+    monkeypatch.setattr(settings, "IPTV_PLAYLIST_URL", "https://provider.example/list.m3u")
+
+    response = client.get("/player/playlist", headers=DEVICE_HEADERS)
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["playlist_url"] == "https://provider.example/list.m3u"

@@ -6,7 +6,7 @@
   - Vídeos, áudio, range requests e API: passam direto, sem cache.
   ======================================================================*/
 
-const CACHE = "eftv-web-v16";
+const CACHE = "eftv-web-v17";
 
 const CORE = [
   "./",

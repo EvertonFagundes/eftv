@@ -257,6 +257,35 @@
     return dados && dados.canal ? dados.canal : null;
   }
 
+  /**
+   * Pede ao servidor local para buscar a playlist no backend usando o token
+   * da sessão. A M3U (com credenciais) nunca passa pelo navegador: só o token
+   * curto e o id do aparelho.
+   */
+  async function importarBackend() {
+    if (!status.disponivel) return null;
+    const sessao = store.getSession();
+    if (!sessao || !sessao.access) return null;
+    const resposta = await fetch(apiPath("/api/playlists/from-backend"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        access_token: sessao.access,
+        device_id: store.deviceId ? store.deviceId() : "",
+        api_url: cfg.API_URL || "https://eftv.onrender.com",
+      }),
+    });
+    if (!resposta.ok) {
+      let detalhe = "";
+      try {
+        const dados = await resposta.json();
+        detalhe = (dados && (dados.error || dados.detail)) || "";
+      } catch (_) {}
+      throw new Error(detalhe || "Não foi possível importar a playlist no servidor local.");
+    }
+    return resposta.json();
+  }
+
   function absolutizarCanal(canal) {
     if (!canal) return canal;
     const copia = { ...canal };
@@ -289,6 +318,7 @@
     candidatosFonte,
     catalogoLocal,
     canalLocal,
+    importarBackend,
     absolutizarCanal,
     absoluta,
     varianteHls,

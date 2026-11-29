@@ -172,3 +172,62 @@ def test_catalogo_json_tem_cors_para_o_pwa(monkeypatch, tmp_path):
     finally:
         servidor.shutdown()
         servidor.server_close()
+
+
+def test_proxy_url_uses_opaque_ref_not_the_stream_url():
+    """O navegador recebe so a referencia; a URL do provedor fica no servidor."""
+    url = "http://cliente:segredo@provedor.example/live/u/p/1.m3u8?token=abc"
+    proxy = server.proxy_url(url)
+
+    assert proxy.startswith("/api/proxy?ref=")
+    assert "provedor.example" not in proxy
+    assert "segredo" not in proxy
+    assert "abc" not in proxy
+
+    ref = proxy.split("ref=", 1)[1]
+    assert server.ref_url(ref) == url
+
+
+def test_ref_desconhecida_nao_resolve():
+    assert server.ref_url("inexistente") == ""
+
+
+@pytest.mark.parametrize(
+    ("api_url", "esperado"),
+    [
+        ("https://eftv.onrender.com", True),
+        ("https://app.eftv.com.br/", True),
+        ("http://eftv.onrender.com", False),
+        ("https://evil.example", False),
+        ("https://eftv.onrender.com.evil.example", False),
+        ("https://127.0.0.1", False),
+    ],
+)
+def test_backend_url_permitida(api_url, esperado):
+    assert server.backend_url_permitida(api_url) is esperado
+
+
+def test_resposta_do_servidor_local_tem_headers_de_seguranca(monkeypatch, tmp_path):
+    monkeypatch.setattr(server, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(server, "STORE_PATH", str(tmp_path / "playlists.json"))
+
+    servidor = server.Servidor(("127.0.0.1", 0), server.Handler)
+    thread = threading.Thread(target=servidor.serve_forever, daemon=True)
+    thread.start()
+    try:
+        porta = servidor.server_address[1]
+        conexao = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+        conexao.request("GET", "/api/status")
+        resposta = conexao.getresponse()
+        try:
+            assert resposta.status == 200
+            assert resposta.getheader("X-Content-Type-Options") == "nosniff"
+            assert resposta.getheader("X-Frame-Options") == "DENY"
+            assert resposta.getheader("Referrer-Policy") == "no-referrer"
+            assert "frame-ancestors 'none'" in (resposta.getheader("Content-Security-Policy") or "")
+            resposta.read()
+        finally:
+            conexao.close()
+    finally:
+        servidor.shutdown()
+        servidor.server_close()

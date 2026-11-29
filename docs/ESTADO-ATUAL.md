@@ -18,7 +18,7 @@ contexto. Leia junto com `TODO.md`.
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.32) |
 | Backend | **1.2.9** em produção (deploy pelo CI em 28/11) — Render, `https://eftv.onrender.com` |
 | Feed de versão | `version.json` anexado à release `v1.5.33`; lido pelo backend 1.2.9 |
-| PWA web | **1.4.3** — SW `eftv-web-v16` (<https://evertonfagundes.github.io/eftv/web/app/>) |
+| PWA web | **1.4.4** — SW `eftv-web-v17` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
 Commits recentes:
@@ -110,9 +110,16 @@ O endpoint do backend está implementado e deployado:
   reserva da logo e o link da fonte clicável.
 - Testes: `.\gradlew.bat :app:testDebugUnitTest` e `assembleRelease`.
 
-### Web/PWA (versão 1.4.3)
+### Web/PWA (versão 1.4.4)
 
 - Publicado em <https://evertonfagundes.github.io/eftv/web/app/> (GitHub Pages).
+- **Segurança (1.4.4, SW `eftv-web-v17`)**: a URL da playlist e as credenciais
+  do provedor nunca chegam ao navegador. O `server.py` busca a M3U
+  servidor-a-servidor (`POST /api/playlists/from-backend`, só token + device) e
+  devolve um catálogo sem URLs; a reprodução usa `/api/proxy?ref=<hash>`. O
+  cache no IndexedDB é sanitizado (`sem url/headers`) e o backend recusa
+  `/player/playlist` e `/player/playlist-text` quando há `Origin`/`Sec-Fetch-*`
+  (403). `app.py` (senha padrão e senha exibida na página) foi removido.
 - **Capas de série (1.4.3)**: o card da série ignora o `tvg-logo` do provedor e
   busca a capa pelo título no backend (`/app/series-cover`, IMDb → TVMaze),
   igual ao Android. A busca é preguiçosa (só cards visíveis), com cache no
@@ -143,9 +150,11 @@ O endpoint do backend está implementado e deployado:
   faixas de áudio/legenda do HLS vêm de `hls.audioTracks`/`hls.subtitleTracks`.
 - **Logos ao vivo (1.4.0)**: a classe `has-logo` esconde as iniciais e é
   removida quando a imagem falha, devolvendo o fallback.
-- **Provisionamento automático**: `PLAYLIST_URL` embutida (só build privado) →
-  `GET /player/playlist` + download direto no navegador → `GET
-  /player/playlist-text` (fallback quando o CORS bloqueia) → `/channels`.
+- **Provisionamento automático (1.4.4)**: com sessão e `server.py` na mesma
+  origem, o navegador pede `POST /api/playlists/from-backend` (só token +
+  device) e lê `/api/catalogo.json` sem URLs; a reprodução resolve cada item em
+  `/api/canal` e `/api/proxy?ref=…`. Sem servidor local, o backend recusa a
+  playlist para navegador (403) — a PWA não recebe credenciais.
 - Não há tela de importação para o assinante; o fluxo é o mesmo do Android de
   release, em que `PlaylistConfig.PLAYLIST_URL` fica vazio e a URL licenciada
   vem do backend depois do login.
@@ -161,6 +170,9 @@ O endpoint do backend está implementado e deployado:
   validada visualmente no navegador (botões de cartão/Pix e aviso de pagamento
   único). A 1.4.2 (SW `eftv-web-v14`) adiciona a ficha completa de metadados,
   pôster/link da API e o novo cache; o smoke test cobre ficha, fonte e pôster.
+  A 1.4.4 (SW `eftv-web-v17`) foi validada em `localhost:3000`: catálogo
+  `fonte=local` com 50.000 itens sem `url`, canal tocando com
+  `src=/api/proxy?ref=…` e cache `sanitizado: true`.
   Falta o pagamento Pix real com conta de teste.
 - Testes: `node web/tools/testar-app.js`, `node web/tools/testar-playlist.js`
   e `node web/tools/testar-metadados.js`.

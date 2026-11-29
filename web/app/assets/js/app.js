@@ -1640,10 +1640,38 @@
       }
     }
 
+    // Sem URL no item (catálogo local ou cache sanitizado): resolve no
+    // servidor local pelo slug. A URL real do provedor nunca vai ao navegador.
+    if (!streamUrl && item.slug && !state.demo) {
+      try {
+        const fonte = await catalog.fonteLocal(item.slug);
+        if (fonte && fonte.url) {
+          streamUrl = fonte.url;
+          tipo = fonte.tipo || tipo;
+          fallbackUrl = fonte.fallbackUrl || null;
+          fallbackTipo = fonte.fallbackTipo || null;
+        }
+      } catch (_) {}
+    }
+
     // Sem URL real (demo): usa o vídeo de demonstração local.
     if (!streamUrl) {
+      if (!state.demo) {
+        $("#player-error").classList.remove("hidden");
+        $("#player-error-text").textContent =
+          "Abra o app pelo servidor local para assistir sem expor a URL do provedor.";
+        return;
+      }
       streamUrl = "assets/media/demo.mp4";
       tipo = "mp4";
+    }
+
+    // Garante que o proxy local foi detectado antes de montar as fontes.
+    // Sem isso, um catálogo vindo do backend tocava direto no provedor.
+    if (source) {
+      try {
+        await source.detectar();
+      } catch (_) {}
     }
 
     fontes = montarFontesPlayer(streamUrl, tipo, headers, fallbackUrl, fallbackTipo);

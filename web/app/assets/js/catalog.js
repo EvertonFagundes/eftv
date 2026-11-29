@@ -12,6 +12,26 @@
   const playlist = window.EFTV_PLAYLIST;
   const source = window.EFTV_SOURCE;
 
+  // O catálogo persistido não guarda a URL real do stream (credencial do
+  // provedor). A reprodução resolve a URL no servidor local pelo slug; no
+  // caminho do backend, a lista é buscada de novo a cada sessão.
+  function semCredenciais(canais) {
+    return (canais || []).map((item) => {
+      const copia = { ...item };
+      delete copia.url;
+      delete copia.headers;
+      if (Array.isArray(copia.episodios)) {
+        copia.episodios = copia.episodios.map((ep) => {
+          const e = { ...ep };
+          delete e.url;
+          delete e.headers;
+          return e;
+        });
+      }
+      return copia;
+    });
+  }
+
   // Mesmas regras do FreeTv.kt: emissoras abertas + exclusões dos canais
   // pagos da mesma família. O grupo também pode marcar "aberto".
   const ABERTOS = [
@@ -184,6 +204,13 @@
       // Usa cache local por 6h (igual ao app Android). O catálogo real fica
       // no IndexedDB porque pode ter dezenas de milhares de itens.
       let cache = await store.getCatalogCacheAsync();
+      // Detecta o server.py mesmo quando o catálogo vem do backend: é o que
+      // ativa o proxy dos streams na mesma origem (localhost/LAN).
+      if (source) {
+        try {
+          await source.detectar();
+        } catch (_) {}
+      }
       if (cache && cache.fonte === "local") {
         const estado = await source.detectar();
         if (!estado.disponivel) cache = null;
@@ -197,7 +224,10 @@
         !cache.demo &&
         Date.now() - cache.salvoEm < seisHoras &&
         Array.isArray(cache.canais) &&
-        cache.canais.length
+        cache.canais.length &&
+        // Cache sem URLs só serve para o modo local; no caminho do backend é
+        // preciso buscar a lista de novo para tocar (sem persistir a URL).
+        !(cache.sanitizado && cache.fonte !== "local")
       ) {
         this.aplicar(
           cache.canais,
@@ -228,10 +258,11 @@
         await store.setCatalogCacheAsync({
           version: 3,
           fonte: dados.fonte,
-          canais: this.canais,
+          canais: semCredenciais(this.canais),
           categorias: this.categorias,
           demo: false,
           local: this.local,
+          sanitizado: true,
         });
         return this;
       } catch (e) {
@@ -291,10 +322,11 @@
         await store.setCatalogCacheAsync({
           version: 3,
           fonte: "local",
-          canais: this.canais,
+          canais: semCredenciais(this.canais),
           categorias: this.categorias,
           demo: false,
           local: true,
+          sanitizado: true,
         });
         return true;
       } catch (e) {
@@ -316,6 +348,23 @@
     async _buscar() {
       const temSessao = !!store.getSession();
       const embutida = String(window.EFTV_CONFIG.PLAYLIST_URL || "").trim();
+
+      // Caminho seguro: o servidor local busca a playlist no backend e devolve
+      // um catálogo sem URLs. A M3U e as credenciais nunca chegam ao navegador.
+      if (temSessao && source && source.importarBackend) {
+        try {
+          const estado = await source.detectar();
+          if (estado.disponivel) {
+            await source.importarBackend();
+            const local = await this.carregarLocal();
+            if (local) {
+              return { canais: this.canais, categorias: this.categorias, fonte: "local" };
+            }
+          }
+        } catch (e) {
+          this.erroLocal = e;
+        }
+      }
 
       if (embutida && playlist) {
         try {

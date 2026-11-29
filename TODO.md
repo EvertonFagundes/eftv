@@ -40,6 +40,36 @@
 - [ ] **Validar no aparelho** a ficha completa, o pôster da API e o link da
   fonte em um filme e em uma série reais.
 
+## Segurança: playlist e credenciais fora do navegador (1.4.4, 28/11/2026)
+
+- [x] **`app.py` removido**: tinha senha padrão hardcoded (`EFTV_API_PASSWORD`)
+  e mostrava a senha na página inicial. Não estava no ar (Render usa
+  `backend/`), mas era um risco latente.
+- [x] **Proxy por referência opaca**: `proxy_url()` passou a devolver
+  `/api/proxy?ref=<sha256>`; a URL do provedor (com usuário/senha) fica só na
+  memória do `server.py`. O `?url=` continua aceito apenas como compatibilidade
+  do app Android antigo.
+- [x] **Importação servidor-a-servidor**: `POST /api/playlists/from-backend`
+  recebe só o token da sessão e o `device_id`; o `server.py` busca a M3U no
+  Render (allowlist `eftv.onrender.com`/`app.eftv.com.br`, só HTTPS) e monta o
+  catálogo. A M3U e as credenciais nunca passam pelo navegador.
+- [x] **Cache sanitizado**: `catalog.js` remove `url`/`headers` (inclusive dos
+  episódios) antes de gravar no IndexedDB (`sanitizado: true`). Cache sem URLs
+  que não seja `fonte=local` força nova busca para poder tocar.
+- [x] **Backend recusa navegador**: `/player/playlist` e `/player/playlist-text`
+  respondem `403` quando a requisição tem `Origin` ou `Sec-Fetch-*`; só
+  app/servidor local (servidor-a-servidor) recebe a playlist. Testes em
+  `backend/tests/test_player.py`.
+- [x] **Headers de segurança no `server.py`**: CSP, `nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,
+  `Permissions-Policy`, COOP em todas as respostas.
+- [x] **PWA 1.4.4 (SW `eftv-web-v17`)**: reprodução resolve a URL pelo slug no
+  servidor local; item real sem URL mostra erro em vez do vídeo de demonstração.
+- [x] **Validado no navegador real (localhost:3000)**: catálogo `fonte=local`
+  com 50.000 itens e nenhum `url`; canal tocou com
+  `src=/api/proxy?ref=…`; cache `sanitizado: true`; `/api/canal` devolve só
+  refs. Testes do backend: 350 passando.
+
 ## Capas de série na web (1.4.3, 28/11/2026)
 
 - [x] **Cards de série ignoram o logo do provedor**: ele costuma apontar para
