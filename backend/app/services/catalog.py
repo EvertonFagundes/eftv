@@ -16,6 +16,7 @@ import asyncio
 import hashlib
 import logging
 import re
+import time
 import unicodedata
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urljoin, urlsplit
@@ -59,8 +60,17 @@ _STATE: dict[str, object] = {
     "canais": [],
     "categorias": [],
     "atualizadoEm": "",
+    "verificadoEm": 0.0,
+    "chaveAssinatura": "",
 }
+# Evita sondar o provedor a cada abertura do app quando o catalogo ja esta
+# montado. A lista muda pouco; 5 minutos e suficiente e alivia o Render free.
+CATALOG_RECHECK_SECONDS = 300
 _REFS: dict[str, str] = {}
+# Segmentos/manifestos filhos: mudam a cada bloco no ao vivo. Ficam num mapa
+# separado e limitado para nao crescer sem parar numa instancia de 512 MB.
+_REFS_TEMP: dict[str, str] = {}
+MAX_REFS_TEMP = 100_000
 _CACHE_CATEGORIA: dict[str, str] = {}
 
 
@@ -70,7 +80,10 @@ def limpar_cache() -> None:
     _STATE["canais"] = []
     _STATE["categorias"] = []
     _STATE["atualizadoEm"] = ""
+    _STATE["verificadoEm"] = 0.0
+    _STATE["chaveAssinatura"] = ""
     _REFS.clear()
+    _REFS_TEMP.clear()
     _CACHE_CATEGORIA.clear()
 
 
@@ -105,6 +118,18 @@ def _registrar_ref(url: str) -> str:
     ref = url_ref(url)
     if ref not in _REFS:
         _REFS[ref] = url
+    return ref
+
+
+def _registrar_ref_temporaria(url: str) -> str:
+    """Ref de segmento/manifesto filho, com limite de memoria."""
+    ref = url_ref(url)
+    if ref not in _REFS_TEMP:
+        if len(_REFS_TEMP) >= MAX_REFS_TEMP:
+            # Descarta os mais antigos (o player ja consumiu esses blocos).
+            for chave in list(_REFS_TEMP)[: MAX_REFS_TEMP // 10]:
+                _REFS_TEMP.pop(chave, None)
+        _REFS_TEMP[ref] = url
     return ref
 
 
@@ -344,6 +369,20 @@ async def _carregar_bruto(
 async def get_catalogo(db: AsyncSession, subscription: Subscription | None) -> dict[str, object]:
     """Catalogo magro (sem URLs) com refs opacas para o proxy."""
     global _STATE
+    # Catalogo recem-verificado: nao sonda o provedor de novo a cada abertura.
+    chave = (subscription.provider_playlist_url or "") if subscription else ""
+    verificado = _STATE.get("verificadoEm")
+    if (
+        _STATE["canais"]
+        and _STATE.get("chaveAssinatura") == chave
+        and isinstance(verificado, float)
+        and time.monotonic() - verificado < CATALOG_RECHECK_SECONDS
+    ):
+        return {
+            "canais": _STATE["canais"],
+            "categorias": _STATE["categorias"],
+            "atualizadoEm": _STATE["atualizadoEm"],
+        }
     carregado = await _carregar_bruto(db, subscription)
     if not carregado:
         return {"canais": [], "categorias": [], "atualizadoEm": "", "erro": "sem_playlist"}
@@ -352,6 +391,8 @@ async def get_catalogo(db: AsyncSession, subscription: Subscription | None) -> d
     sha = hashlib.sha256(bruto).hexdigest()
     async with _LOCK:
         if _STATE["sha"] == sha and _STATE["canais"]:
+            _STATE["verificadoEm"] = time.monotonic()
+            _STATE["chaveAssinatura"] = chave
             return {
                 "canais": _STATE["canais"],
                 "categorias": _STATE["categorias"],
@@ -365,6 +406,8 @@ async def get_catalogo(db: AsyncSession, subscription: Subscription | None) -> d
             "canais": canais,
             "categorias": CATEGORIAS if canais else [],
             "atualizadoEm": atualizado_em,
+            "verificadoEm": time.monotonic(),
+            "chaveAssinatura": chave,
         }
         logger.info("Catalogo montado: %s canais", len(canais))
         return {
@@ -378,6 +421,8 @@ async def resolver_ref(db: AsyncSession, ref: str) -> str | None:
     """Resolve a referencia opaca. Reconstroi o mapa se o processo reiniciou."""
     if ref in _REFS:
         return _REFS[ref]
+    if ref in _REFS_TEMP:
+        return _REFS_TEMP[ref]
     # Primeira chamada apos o boot: monta o catalogo a partir do cache/lista.
     await get_catalogo(db, None)
     return _REFS.get(ref)
@@ -395,7 +440,7 @@ def reescrever_manifesto(
     separador = "&" if "?" in prefixo else "?"
 
     def url_proxy(url: str) -> str:
-        return f"{prefixo}{separador}ref={_registrar_ref(url)}&token={token}"
+        return f"{prefixo}{separador}ref={_registrar_ref_temporaria(url)}&token={token}"
 
     saida: list[str] = []
     for linha in texto.splitlines():
