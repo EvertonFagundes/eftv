@@ -103,9 +103,37 @@ público pronto para deploy.
   `web/app/assets/js/config.js` e publicar nova versão do PWA.
 - [ ] **Validar conteúdo real** em Android Chrome, iPhone Safari e desktop:
   catálogo, canal ao vivo, filme, série, legenda e retomada.
-- [ ] **Se o Worker não alcançar o provedor**, popular o cache do backend com
-  `backend/scripts/upload_playlist_cache.py` em uma rede autorizada; o
-  `/player/playlist-text` passa a servir a cópia.
+- [x] **Cache da playlist no Render**: upload feito com
+  `backend/scripts/upload_playlist_cache.py` (85.371.452 bytes crus,
+  7.949.141 gzip). `/player/playlist-text` responde `200` com M3U de
+  332.971 entradas, então o catálogo real carrega mesmo quando o provedor
+  não é alcançável direto pelo backend.
+- [ ] **Se o Worker não alcançar o provedor**, repetir o upload do cache em uma
+  rede autorizada; o `/player/playlist-text` já serve a cópia.
+
+### Conteúdo real validado no servidor local (28/11/2026)
+
+Fluxo confirmado: catálogo vem do Render (cache) e o `server.py` local faz o
+proxy dos streams na mesma origem do PWA.
+
+- [x] **Catálogo real**: `http://localhost:3000/web/app/` carregou 55.556
+  itens (`demo=false`, `fonte=playlist`) — 1.549 canais, 33.274 filmes e
+  8.892 séries.
+- [x] **Proxy local detectado** na mesma origem (`disponivel=true`,
+  `mesmoServidor=true`, "servidor local na mesma origem").
+- [x] **Canal ao vivo**: "Globo Brasilia FHD" tocou via `/api/proxy`
+  (`readyState=4`, tempo avançando, sem erro).
+- [x] **Filme**: "...E o Vento Levou" abriu detalhes → Assistir e tocou via
+  `/api/proxy` (duração ~3,8 h, tempo avançando).
+- [x] **Série**: "(Des)encanto" abriu o modal (temporadas/episódios) e o
+  episódio T4 E1 tocou via `/api/proxy` (duração ~28 min, tempo avançando).
+- [x] **Porta 3000**: usada porque o CORS do backend já libera
+  `http://localhost:3000` (a 8124 não é liberada por padrão).
+- [x] **`NO_PROXY=*`**: necessário neste ambiente por causa do proxy HTTP do
+  sandbox; numa máquina normal sem esse proxy o `server.py` funciona direto.
+- [ ] **HTTPS público**: para usar no PWA do GitHub Pages (fora do localhost) é
+  preciso um proxy HTTPS — Worker Cloudflare (requer conta) ou Quick Tunnel
+  (`node web/tools/tunel.js`, sem conta, URL muda a cada execução).
 
 ## Correção de 27/11/2026 — keepalive e importação em dados móveis
 

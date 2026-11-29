@@ -315,10 +315,10 @@ Saídas possíveis:
 - Enquanto o provedor bloquear o Render, repita o upload periodicamente (ex.:
   semanal) para o catálogo não ficar defasado.
 
-Estado em 27/11: backend **1.2.7** em produção (`/health` = 1.2.7,
-`/admin/playlist/cache` sem token = 401). O primeiro upload ainda depende de
-rodar o script em uma rede que alcance o provedor; até lá, o endpoint continua
-tentando o provedor e devolve 502 quando não há cache.
+Estado em 28/11: backend **1.2.9** em produção. O cache da playlist foi
+enviado ao Render (85.371.452 bytes crus, 7.949.141 gzip, SHA-256 `1bcd2f11d6f2`)
+e `/player/playlist-text` responde `200` com M3U de 332.971 entradas, então o
+catálogo real carrega mesmo com o provedor bloqueando o Render.
 
 ### Proxy HTTPS para o PWA (28/11/2026)
 
@@ -364,6 +364,29 @@ Passos pendentes:
    (o helper libera o Host do túnel) ou popular o cache do backend.
 5. Testar o túnel com a URL real: abrir `<url>/`, adicionar a playlist e
    validar live/filme/série; reiniciar com `--readonly`.
+
+### Validação real com servidor local (28/11/2026)
+
+Fluxo confirmado: a playlist/catálogo vem do Render (cache) e o `server.py`
+local faz o proxy dos streams na mesma origem do PWA.
+
+- `http://localhost:3000/web/app/` carregou **55.556 itens**
+  (`demo=false`, `fonte=playlist`): 1.549 canais, 33.274 filmes, 8.892 séries.
+- O `source.js` detectou o proxy local na mesma origem
+  (`disponivel=true`, `mesmoServidor=true`).
+- **Canal** "Globo Brasilia FHD": `readyState=4`, tempo avançando, via
+  `/api/proxy`, sem erro.
+- **Filme** "...E o Vento Levou": detalhes → Assistir, duração ~3,8 h, tempo
+  avançando via `/api/proxy`.
+- **Série** "(Des)encanto": modal com temporadas/episódios, episódio T4 E1,
+  duração ~28 min, tempo avançando via `/api/proxy`.
+- Porta **3000** usada porque o CORS do backend já libera
+  `http://localhost:3000` (a 8124 não é liberada por padrão).
+- `NO_PROXY=*` foi necessário neste ambiente por causa do proxy HTTP do
+  sandbox; numa máquina normal sem esse proxy o `server.py` conecta direto.
+- **Ainda falta** um proxy HTTPS público para o PWA do GitHub Pages (fora do
+  localhost): Worker Cloudflare (requer conta) ou Quick Tunnel
+  (`node web/tools/tunel.js`, sem conta, URL muda a cada execução).
 
 ### Outras hipóteses, em ordem
 
