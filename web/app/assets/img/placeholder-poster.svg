@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" role="img" aria-label="EFTV — conteúdo de demonstração">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" role="img" aria-label="EFTV">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#0b1c33"/>
@@ -19,7 +19,6 @@
   <path d="M620 296 L620 364 L686 330 Z" fill="#ffffff" opacity="0.96"/>
 
   <text x="640" y="470" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="54" font-weight="800" fill="#ffffff" letter-spacing="2">EF<tspan fill="#2f9bff">TV</tspan></text>
-  <text x="640" y="516" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="24" fill="#9fb0c8">Conteúdo de demonstração — configure a API para assistir</text>
 
   <text x="48" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#2f9bff" letter-spacing="1">EFTV.COM.BR</text>
 </svg>

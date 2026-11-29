@@ -40,6 +40,15 @@
 - [ ] **Validar no aparelho** a ficha completa, o pôster da API e o link da
   fonte em um filme e em uma série reais.
 
+## Placeholder sem texto de demonstração (1.4.6, 29/11/2026)
+
+- [x] **`placeholder-poster.svg`**: removido o texto “Conteúdo de demonstração —
+  configure a API para assistir” e o `aria-label` de demonstração. O pôster do
+  player e o fallback de logo agora mostram só a marca EFTV, porque o catálogo
+  exibido é real.
+- [x] **PWA 1.4.6 (SW `eftv-web-v19`)**: cache novo para o SVG atualizado chegar
+  aos aparelhos que já tinham a versão anterior.
+
 ## Segurança: playlist e credenciais fora do navegador (1.4.5, 28/11/2026)
 
 - [x] **`app.py` removido**: tinha senha padrão hardcoded (`EFTV_API_PASSWORD`)

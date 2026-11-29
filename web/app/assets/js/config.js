@@ -8,7 +8,7 @@ window.EFTV_CONFIG = {
   API_URL: localStorage.getItem("eftv_api_url") || "https://eftv.onrender.com",
 
   // Versão exibida no app. Atualizações do PWA são tratadas pelo service worker.
-  APP_VERSION: "1.4.5",
+  APP_VERSION: "1.4.6",
 
   // Proxy opcional (server.py local ou um proxy HTTPS próprio).
   // Ex.: "http://127.0.0.1:8124" quando a página também é http.
