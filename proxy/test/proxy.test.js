@@ -276,12 +276,14 @@ test("/api/selftest identifica M3U e stream na mesma chamada", async (t) => {
   });
   const dados = await resposta.json();
 
-  assert.equal(dados.alvos.length, 2);
+  assert.equal(dados.alvos.length, 3);
   assert.equal(dados.alvos[0].pareceM3U, true);
   assert.equal(dados.alvos[0].primeiraLinha, "#EXTM3U");
-  assert.equal(dados.alvos[1].rotulo, "stream-1");
+  assert.equal(dados.alvos[1].rotulo, "alvo-1");
   assert.equal(dados.alvos[1].status, 206);
   assert.equal(dados.alvos[1].tipo, "video/mp2t");
+  assert.equal(dados.alvos[2].rotulo, "stream-fresco-1");
+  assert.equal(dados.alvos[2].ok, true);
 });
 
 test("rewriteDash reescreve BaseURL e atributos de segmento", () => {

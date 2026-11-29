@@ -332,9 +332,29 @@ async function selftest(request, env, url) {
   }
 
   const alvos = [];
+  let frescos = [];
+
   for (let indice = 0; indice < brutos.length; indice++) {
-    const rotulo = indice === 0 ? "playlist" : `stream-${indice}`;
-    alvos.push(await testarAlvo(brutos[indice], rotulo, request, env));
+    const rotulo = indice === 0 ? "playlist" : `alvo-${indice}`;
+    const resultado = await testarUrl(brutos[indice], rotulo, request, env, (valor) =>
+      validarAlvo(valor, env)
+    );
+    alvos.push(resultado.resumo);
+    if (indice === 0) frescos = resultado.m3u;
+  }
+
+  // Testa 2 streams tirados da própria playlist recém-baixada: são as
+  // URLs que o provedor entrega agora, não as do cache local.
+  const amostra = frescos.slice(0, 2);
+  for (let indice = 0; indice < amostra.length; indice++) {
+    const resultado = await testarUrl(
+      amostra[indice],
+      `stream-fresco-${indice + 1}`,
+      request,
+      env,
+      validarDerivado
+    );
+    alvos.push(resultado.resumo);
   }
 
   return json(
@@ -350,12 +370,32 @@ async function selftest(request, env, url) {
   );
 }
 
-async function testarAlvo(bruto, rotulo, request, env) {
+/*
+ * URLs derivadas da playlist já vieram de um host permitido; aqui basta
+ * barrar protocolo estranho e IP privado (proteção contra SSRF).
+ */
+function validarDerivado(bruto) {
+  let alvo;
   try {
-    const alvo = validarAlvo(bruto, env);
+    alvo = new URL(String(bruto || "").trim());
+  } catch {
+    throw new ProxyError("URL derivada invalida.");
+  }
+  if (!["http:", "https:"].includes(alvo.protocol)) {
+    throw new ProxyError("Protocolo derivado invalido.");
+  }
+  if (hostPrivado(alvo.hostname)) {
+    throw new ProxyError("Destino derivado nao permitido.");
+  }
+  return alvo;
+}
+
+async function testarUrl(bruto, rotulo, request, env, validar) {
+  try {
+    const alvo = validar(bruto);
     const headers = headersOrigem(request, env, alvo, { range: true });
     // Só os primeiros bytes: a playlist tem dezenas de MB.
-    if (!headers.has("Range")) headers.set("Range", "bytes=0-4095");
+    if (!headers.has("Range")) headers.set("Range", "bytes=0-65535");
 
     const resposta = await fetch(alvo.toString(), {
       method: "GET",
@@ -363,14 +403,16 @@ async function testarAlvo(bruto, rotulo, request, env) {
       redirect: "follow",
     });
 
-    let amostra = "";
-    let amostraBytes = 0;
+    const partes = [];
+    let total = 0;
     if (resposta.body) {
       const leitor = resposta.body.getReader();
-      const { value } = await leitor.read();
-      if (value) {
-        amostraBytes = value.byteLength;
-        amostra = new TextDecoder("utf-8").decode(value.subarray(0, 512));
+      while (total < 65536) {
+        const { value, done } = await leitor.read();
+        if (done) break;
+        if (!value) continue;
+        partes.push(value);
+        total += value.byteLength;
       }
       try {
         await leitor.cancel();
@@ -379,24 +421,45 @@ async function testarAlvo(bruto, rotulo, request, env) {
       }
     }
 
-    const linha = (amostra.split(/\r?\n/)[0] || "").trim().slice(0, 120);
+    const bytes = new Uint8Array(total);
+    let posicao = 0;
+    for (const parte of partes) {
+      bytes.set(parte, posicao);
+      posicao += parte.byteLength;
+    }
+
+    const texto = new TextDecoder("utf-8").decode(bytes);
+    const linha = (texto.split(/\r?\n/)[0] || "").trim().slice(0, 120);
     // Nunca devolve nada que pareça uma URL (poderia conter credenciais).
     const primeiraLinha = /:\/\//.test(linha) ? "" : linha;
+    const pareceM3U = /^#EXTM3U/i.test(linha);
+    const m3u = pareceM3U
+      ? texto
+          .split(/\r?\n/)
+          .map((item) => item.trim())
+          .filter((item) => /^https?:\/\//i.test(item))
+          .slice(0, 2)
+      : [];
 
     return {
-      rotulo,
-      ok: resposta.ok,
-      status: resposta.status,
-      servidor: resposta.headers.get("Server") || "",
-      tipo: resposta.headers.get("Content-Type") || "",
-      tamanho: resposta.headers.get("Content-Length") || null,
-      amostraBytes,
-      primeiraLinha,
-      pareceM3U: /^#EXTM3U/i.test(linha),
-      pareceNginx: /nginx/i.test(amostra.slice(0, 200)),
+      m3u,
+      resumo: {
+        rotulo,
+        ok: resposta.ok,
+        status: resposta.status,
+        host: alvo.host,
+        esquema: alvo.protocol.replace(":", ""),
+        servidor: resposta.headers.get("Server") || "",
+        tipo: resposta.headers.get("Content-Type") || "",
+        tamanho: resposta.headers.get("Content-Length") || null,
+        amostraBytes: bytes.byteLength,
+        primeiraLinha,
+        pareceM3U,
+        pareceNginx: /nginx/i.test(texto.slice(0, 200)),
+      },
     };
   } catch (erro) {
-    return { rotulo, ok: false, erro: mensagemSegura(erro) };
+    return { m3u: [], resumo: { rotulo, ok: false, erro: mensagemSegura(erro) } };
   }
 }
 

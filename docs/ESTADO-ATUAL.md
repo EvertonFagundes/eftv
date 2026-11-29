@@ -421,6 +421,41 @@ Passos pendentes:
 5. Testar o túnel com a URL real: abrir `<url>/`, adicionar a playlist e
    validar live/filme/série; reiniciar com `--readonly`.
 
+### Diagnóstico do CDN do provedor (29/11/2026)
+
+O Worker foi publicado em conta temporária (`wrangler deploy --temporary`, sem
+login) e testado com o `/api/selftest`. Resultado:
+
+- `rtv30t.com` não é nginx próprio: resolve para **Datacamp/CDNEXT**
+  (`45.134.142.152` = `CDNEXT-MIA`, `138.199.11.65` = `CDNEXT-NYC`).
+- **Playlist** (`get.php`):
+  - rede residencial brasileira → `200`, `Server: nginx`, 84,5 MB de M3U;
+  - Worker em **GRU** (São Paulo) → `200`, `#EXTM3U` (o CDN aceita datacenter
+    brasileiro para a lista);
+  - Render (EUA) → página padrão do nginx.
+- **Streams** (`.ts`/`.mp4`):
+  - rede residencial → `200`, `video/mp2t`, 22 MB no primeiro pedaço;
+  - Worker em **GRU** → `403`, `Server: cloudflare`, corpo
+    `error code: 1003` (17 bytes). O CDN **falsifica** uma página da Cloudflare
+    para IP de datacenter; não é a Cloudflare de verdade.
+- **CORS**: playlist e stream mandam `Access-Control-Allow-Origin: *`.
+- **HTTPS**: o stream só existe em HTTP; `https://rtv30t.com/...` falha com
+  `ERR_SSL_WRONG_VERSION_NUMBER`.
+
+Conclusão: o vídeo só toca a partir de **IP residencial**. Não é bloqueio
+geográfico (GRU passa na lista) e não é falta de CORS. São dois bloqueios
+distintos:
+
+1. lista: só Brasil (Render/EUA recebe página falsa do nginx);
+2. vídeo: só IP residencial (datacenter, inclusive brasileiro, recebe `1003`).
+
+O navegador também não resolve: a página do PWA é HTTPS e o stream é HTTP, então
+o *mixed content* bloqueia mesmo com CORS liberado.
+
+`/api/selftest` (protegido por `SELFTEST_KEY`) fica no Worker para repetir o
+teste: devolve `colo`, `pais`, `host`, `status`, `servidor` e a primeira linha,
+nunca a URL. Configure `PROVIDER_TEST_URLS` (uma URL por linha).
+
 ### Validação real com servidor local (28/11/2026)
 
 Fluxo confirmado: a playlist/catálogo vem do Render (cache) e o `server.py`
