@@ -97,11 +97,42 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "$NOME"
           echo "APK_NOME=$NOME" >> "$GITHUB_ENV"
 
+      - name: Gerar version.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          set -euo pipefail
+          VERSION_CODE="$(sed -n 's/^[[:space:]]*versionCode = \([0-9]\+\).*/\1/p' android/app/build.gradle.kts | head -1)"
+          VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' android/app/build.gradle.kts | head -1)"
+          if [ -z "$VERSION_CODE" ] || [ -z "$VERSION_NAME" ]; then
+            echo "::error::Nao foi possivel ler versionCode/versionName do build.gradle.kts"
+            exit 1
+          fi
+          python3 - "$VERSION_CODE" "$VERSION_NAME" "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" "$APK_SHA256" <<'PY'
+          import json
+          import sys
+
+          code, name, tag, repo, sha = sys.argv[1:6]
+          payload = {
+              "version_code": int(code),
+              "version_name": name,
+              "apk_url": f"https://github.com/{repo}/releases/download/{tag}/eftv-{tag}.apk",
+              "sha256": sha,
+              "notes": f"EFTV {name}",
+              "mandatory": False,
+          }
+          with open("version.json", "w", encoding="utf-8") as fh:
+              json.dump(payload, fh, ensure_ascii=False, indent=2)
+              fh.write("\n")
+          PY
+          cat version.json
+
       - name: Anexar na release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ env.APK_NOME }}
+          files: |
+            ${{ env.APK_NOME }}
+            version.json
           body: |
             APK assinado do EFTV ${{ github.ref_name }}.
 

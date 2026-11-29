@@ -92,12 +92,14 @@ Conciliação: `sync_pending_subscriptions` a cada 5 min; renovação/expiraçã
 | GET | `/tv` | alias curto de `/app/tv` (mesma resposta) |
 | POST | `/app/crashes` | relato de erro/travamento do app (público, limitado por tamanho) |
 
-`/app/version` devolve `update_available_from: false` quando `APP_APK_URL` não
-está configurado.
+`/app/version` lê o `version.json` da release mais recente do GitHub (cache de
+10 min). Se o feed falhar, a release não tiver o arquivo ou as variáveis
+`APP_LATEST_*` anunciarem um hotfix mais novo, usa as variáveis do Render como
+reserva/override. `update_available_from: false` quando nenhuma fonte tem APK.
 
-`/tv` e `/app/tv` redirecionam direto para `APP_APK_URL` (sem página HTML, para
-o Downloader do Fire TV baixar o arquivo em vez de salvar uma página). Sem
-`APP_APK_URL`, respondem `503`.
+`/tv` e `/app/tv` redirecionam direto para o APK da release (ou `APP_APK_URL`),
+sem página HTML, para o Downloader do Fire TV baixar o arquivo em vez de salvar
+uma página. Sem APK publicado, respondem `503`.
 
 ---
 

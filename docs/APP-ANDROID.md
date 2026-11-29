@@ -223,10 +223,12 @@ Ver `PAGAMENTOS.md` para o runbook completo.
 ## 6. Atualização e telemetria
 
 **Atualização (fora da Play Store):** `GET /app/version` é consultado assim que
-o app abre e, depois, ao voltar de 15 minutos ou mais em segundo plano. Se
-`APP_APK_URL` estiver configurado no Render e o `versionCode` for maior, aparece
-o diálogo (obrigatório ou com "Depois"). A mesma versão é oferecida uma vez por
-execução; sem `APP_APK_URL` o app não pergunta nada.
+o app abre e, depois, ao voltar de 15 minutos ou mais em segundo plano. O
+backend lê o `version.json` da release mais recente do GitHub e usa
+`APP_LATEST_*`/`APP_APK_URL` como reserva ou override de hotfix. Se o
+`versionCode` for maior, aparece o diálogo (obrigatório ou com "Depois"). A
+mesma versão é oferecida uma vez por execução; sem versão publicada o app não
+pergunta nada.
 
 **Erros/travamentos:** handler global em `EftvApplication` envia
 `POST /app/crashes` (versão, aparelho, Android, stacktrace; espera máx. 2 s).

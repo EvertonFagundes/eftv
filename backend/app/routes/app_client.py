@@ -17,6 +17,7 @@ from app.database import get_db
 from app.models.client_error import ClientError
 from app.security.dependencies import client_ip
 from app.services import rate_limit
+from app.services.release_info import ReleaseInfo, latest_release
 
 logger = logging.getLogger(__name__)
 
@@ -45,11 +46,36 @@ class CrashReportRequest(BaseModel):
     android: str = Field(default="", max_length=32)
 
 
+async def _effective_release() -> ReleaseInfo | None:
+    """Release do GitHub quando ela e mais nova que as env vars.
+
+    As env vars continuam servindo de override manual (hotfix publicado sem
+    release no GitHub) e de fallback quando o GitHub nao responde.
+    """
+    release = await latest_release()
+    if release is None:
+        return None
+    if release.version_code < settings.APP_LATEST_VERSION_CODE:
+        return None
+    return release
+
+
 @router.get("/version", response_model=AppVersionResponse)
 async def app_version():
     """Ultima versao do app (consulta feita na abertura, uma vez por dia)."""
-    # O painel do Render aceita colar o valor com quebra de linha/espaços; sem
-    # o strip o app recebia uma URL de APK inválida ("...apk\n").
+    release = await _effective_release()
+    if release is not None:
+        return AppVersionResponse(
+            version_code=release.version_code,
+            version_name=release.version_name,
+            apk_url=release.apk_url,
+            notes=settings.APP_UPDATE_NOTES.strip() or release.notes,
+            mandatory=settings.APP_UPDATE_MANDATORY or release.mandatory,
+            update_available_from=True,
+        )
+
+    # Fallback: env vars do Render. O painel aceita colar o valor com quebra de
+    # linha/espaços; sem o strip o app recebia uma URL inválida ("...apk\n").
     apk_url = settings.APP_APK_URL.strip()
     configured = bool(apk_url and settings.APP_LATEST_VERSION_CODE > 0)
     return AppVersionResponse(
@@ -73,7 +99,8 @@ async def apk_download():
 
     Tambem montado em `/tv` (sem prefixo) para ser digitavel no controle.
     """
-    url = settings.APP_APK_URL.strip()
+    release = await _effective_release()
+    url = release.apk_url if release is not None else settings.APP_APK_URL.strip()
     if not url:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

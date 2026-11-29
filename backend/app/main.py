@@ -27,6 +27,7 @@ from app.routes.app_client import apk_download
 from app.security.middleware import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 from app.services.mercadopago import sync_pending_subscriptions
 from app.services.playlist_fetch import probe_playlist
+from app.services.release_info import peek as peek_release
 from app.tasks.lifecycle_emails import send_lifecycle_emails
 from app.tasks.subscription_checker import (
     check_expired_subscriptions,
@@ -221,6 +222,12 @@ async def health_check(request: Request):
     # Diagnostico publico: so o que ajuda monitoramento, sem expor IP do
     # chamador, URLs internas ou id da conta do Mercado Pago.
     account = await mercadopago_account_info()
+    # Versao publicada do app (atualizacao por APK). O feed da release do
+    # GitHub, quando ja consultado, e mais fiel que as env vars do Render -
+    # exceto quando as env vars anunciam um hotfix mais novo.
+    release = peek_release()
+    if release is not None and release.version_code < settings.APP_LATEST_VERSION_CODE:
+        release = None
     return {
         "status": "ok",
         "version": settings.APP_VERSION,
@@ -232,10 +239,11 @@ async def health_check(request: Request):
         # Diagnostico do limite comercial (nao e segredo): plano de 2 aparelhos.
         "max_devices_per_subscription": settings.MAX_DEVICES_PER_SUBSCRIPTION,
         "max_streams_per_subscription": settings.MAX_STREAMS_PER_SUBSCRIPTION,
-        # Versao publicada do app (atualizacao por APK).
-        "app_version_code": settings.APP_LATEST_VERSION_CODE,
-        "app_version_name": settings.APP_LATEST_VERSION_NAME,
-        "app_update_configured": bool(settings.APP_APK_URL),
+        "app_version_code": (release.version_code if release else settings.APP_LATEST_VERSION_CODE),
+        "app_version_name": (release.version_name if release else settings.APP_LATEST_VERSION_NAME),
+        "app_update_configured": bool(
+            release or (settings.APP_APK_URL.strip() and settings.APP_LATEST_VERSION_CODE > 0)
+        ),
         # Diagnostico seguro da playlist: estado, tamanho, IPs e tentativas.
         # Nunca inclui a URL nem credenciais do provedor.
         "playlist_probe": getattr(request.app.state, "playlist_probe", {"state": "pending"}),

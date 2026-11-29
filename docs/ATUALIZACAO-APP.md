@@ -12,6 +12,7 @@ EFTV.
 | Versão | `1.5.33` (`versionCode 58`) |
 | Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.33> |
 | APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk> |
+| Metadados | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/version.json> |
 | SHA-256 | `8530ecc9706f20cfa94fb21d772c05ac5eac855142bd6a095da2c6f22c1a162b` |
 | Tamanho | 40.066.952 bytes |
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.32) |
@@ -46,7 +47,13 @@ concedida, o download continua sozinho.
 ## Como funciona por dentro
 
 1. `GET /app/version` (sem login) devolve `version_code`, `version_name`,
-   `apk_url`, `notes`, `mandatory` e `update_available_from`:
+   `apk_url`, `notes`, `mandatory` e `update_available_from`. O backend lê o
+   `version.json` anexado à release mais recente do GitHub; se o GitHub não
+   responder ou a release não tiver o arquivo, usa as variáveis `APP_LATEST_*`
+   do Render como reserva. Também é possível publicar um hotfix só pelas
+   variáveis: se o `version_code` delas for maior que o da release, ele vence.
+
+   Exemplo de resposta:
 
    ```json
    {
@@ -83,14 +90,59 @@ Arquivos principais:
 | `UpdateInstaller.kt` | Download com validação, verificação do APK e instalação |
 | `MainActivity.kt` | Aviso automático ao abrir/voltar do background e item do menu |
 | `SettingsActivity.kt` / `res/xml/preferences.xml` | Entrada em Configurações |
-| `backend/app/routes/app_client.py` | `GET /app/version` e `/app/apk` |
-| `backend/app/core/config.py` | Variáveis `APP_LATEST_*` / `APP_UPDATE_*` |
+| `backend/app/routes/app_client.py` | `GET /app/version`, `/app/tv` e `/app/apk` |
+| `backend/app/services/release_info.py` | Lê e valida o `version.json` da release do GitHub |
+| `backend/app/config.py` | Variáveis `APP_LATEST_*`, `APP_UPDATE_*` e `APP_RELEASE_*` |
+| `.github/workflows/android-release.yml` | Gera o APK, o `version.json` e publica a release |
+
+## Feed da release (GitHub → backend)
+
+O Render não atualiza variáveis de ambiente sozinho a cada release. Por isso o
+backend 1.2.8 passou a ler a versão diretamente do GitHub:
+
+1. Consulta `GET /repos/EvertonFagundes/eftv/releases/latest` (API pública).
+2. Procura o asset `version.json` na release.
+3. Valida `version_code`, `version_name` e uma `apk_url` HTTPS; qualquer campo
+   inválido é ignorado.
+4. Guarda o resultado em memória por **10 minutos** (sucesso) ou **5 minutos**
+   (falha), para não consultar o GitHub a cada abertura do app.
+
+Se o GitHub estiver fora do ar, a release não tiver `version.json` ou o
+`version_code` das variáveis `APP_LATEST_*` for maior, o backend usa as
+variáveis do Render. Isso mantém a possibilidade de publicar um hotfix só pelo
+painel, sem release no GitHub.
+
+Variáveis novas (todas opcionais):
+
+```text
+APP_RELEASE_FEED_ENABLED=true
+APP_RELEASE_REPO=EvertonFagundes/eftv
+```
+
+Para anexar o `version.json` a uma release antiga manualmente:
+
+```powershell
+gh release upload v1.5.33 version.json --clobber
+```
+
+O arquivo precisa ter este formato:
+
+```json
+{
+  "version_code": 58,
+  "version_name": "1.5.33",
+  "apk_url": "https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk",
+  "sha256": "8530ecc9706f20cfa94fb21d772c05ac5eac855142bd6a095da2c6f22c1a162b",
+  "notes": "EFTV 1.5.33",
+  "mandatory": false
+}
+```
 
 ## Publicar uma nova versão
 
 > **Caminho oficial (GitHub Actions):** o workflow
-> `.github/workflows/android-release.yml` compila, assina e publica o APK
-> quando uma tag `v*` é enviada. Basta:
+> `.github/workflows/android-release.yml` compila, assina e publica o APK e o
+> `version.json` quando uma tag `v*` é enviada. Basta:
 >
 > ```powershell
 > git push origin main
@@ -119,8 +171,13 @@ Arquivos principais:
      app\build\outputs\apk\release\app-release.apk
    ```
 
-4. Publicar a release `vX.Y.Z` com o asset `eftv-vX.Y.Z.apk` e o SHA-256.
-5. Atualizar as variáveis no Render (ou sincronizar o `render.yaml`):
+4. Publicar a release `vX.Y.Z`. O workflow anexa automaticamente:
+   - `eftv-vX.Y.Z.apk`, o APK assinado;
+   - `version.json`, gerado a partir do `versionCode`/`versionName` do
+     `build.gradle.kts`, com a URL do APK e o SHA-256.
+5. **Não é mais necessário editar o Render a cada release.** O backend lê o
+   `version.json` da release mais recente. As variáveis abaixo continuam
+   valendo como reserva e como override manual (hotfix sem release):
 
    ```text
    APP_LATEST_VERSION_CODE=<versionCode>
@@ -138,7 +195,10 @@ Arquivos principais:
 - Sempre aumentar o `versionCode`; o Android não instala downgrade.
 - Nunca trocar a keystore: atualização por cima exige a mesma assinatura.
 - O download usa o GitHub Releases. Se o GitHub estiver bloqueado ou lento na
-  rede do cliente, basta apontar `APP_APK_URL` para outro endereço HTTPS.
+  rede do cliente, o backend cai para `APP_APK_URL`; para trocar o endereço sem
+  release, use essa variável com um `versionCode` maior ou igual ao da release.
+- O `version.json` é público. Não coloque usuário, senha ou URL do provedor
+  nele; use apenas versão, URL do APK, SHA-256 e notas curtas.
 - `APP_UPDATE_MANDATORY=true` deve ser usado só em correção crítica, porque o
   cliente não consegue adiar o aviso.
 - Não colocar usuário/senha do provedor na URL do APK nem nas notas: a tela é

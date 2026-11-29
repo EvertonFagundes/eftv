@@ -59,7 +59,7 @@ class Settings(BaseSettings):
 
     # App
     APP_NAME: str = "EFTV API"
-    APP_VERSION: str = "1.2.7"
+    APP_VERSION: str = "1.2.8"
     DEBUG: bool = False
     ENVIRONMENT: str = "development"  # development, staging, production
     # URL publica da API. O webhook de Assinaturas e configurado no proprio
@@ -178,6 +178,11 @@ class Settings(BaseSettings):
     APP_APK_URL: str = ""
     APP_UPDATE_NOTES: str = ""
     APP_UPDATE_MANDATORY: bool = False
+    # Feed da release no GitHub: le version.json publicado junto do APK para o
+    # aviso de atualizacao nao depender de editar env var no Render a cada
+    # release. As APP_LATEST_* acima continuam como fallback/override.
+    APP_RELEASE_FEED_ENABLED: bool = True
+    APP_RELEASE_REPO: str = "EvertonFagundes/eftv"
 
     # Recebimento de erros/travamentos do app (telemetria propria)
     CLIENT_ERRORS_ENABLED: bool = True

@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 28/11/2026, ~18:20 (America/Sao_Paulo).
+Última atualização: 28/11/2026, ~20:00 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -16,7 +16,8 @@ contexto. Leia junto com `TODO.md`.
 | APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk |
 | SHA-256 do APK | `8530ecc9706f20cfa94fb21d772c05ac5eac855142bd6a095da2c6f22c1a162b` (40.066.952 bytes) |
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.32) |
-| Backend | Render, `https://eftv.onrender.com` |
+| Backend | Código **1.2.8**; produção ainda **1.2.7** até o deploy — Render, `https://eftv.onrender.com` |
+| Feed de versão | `version.json` anexado à release `v1.5.33`; lido pelo backend 1.2.8 |
 | PWA web | **1.4.2** — SW `eftv-web-v14` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
@@ -72,8 +73,10 @@ O endpoint do backend está implementado e deployado:
   voltar da permissão.
 - O download só aceita HTTPS, confere `Content-Length`, pacote
   `com.eftv.android` e `versionCode` antes de abrir o instalador.
-- A versão publicada vem de `GET /app/version` (`APP_LATEST_*` e
-  `APP_UPDATE_*` no Render).
+- A versão publicada vem de `GET /app/version`. Desde o backend 1.2.8, o
+  endpoint lê o `version.json` da release mais recente do GitHub e usa as
+  variáveis `APP_LATEST_*` / `APP_UPDATE_*` do Render só como reserva ou
+  override manual.
 - Documentação completa: `docs/ATUALIZACAO-APP.md`.
 
 ### Transmissão de tela removida (1.5.31)
@@ -427,7 +430,10 @@ horário do status é atualizado.
 
 ## 5. Variáveis do Render a conferir
 
-Atualizar para a versão atual (o usuário faz isso manualmente no painel):
+Desde o backend 1.2.8 **não é obrigatório** atualizar estas variáveis a cada
+release: o backend lê o `version.json` da release mais recente. Elas continuam
+valendo como reserva (GitHub fora do ar) e como override manual. Se for
+atualizar o painel, use os valores atuais:
 
 ```
 APP_LATEST_VERSION_CODE=58
@@ -435,6 +441,13 @@ APP_LATEST_VERSION_NAME=1.5.33
 APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk
 APP_UPDATE_NOTES=Metadados completos de filmes e séries (sinopse, elenco, direção, roteiro, país, idioma, emissora, temporadas, situação, pôster e fonte) e manutenção geral.
 APP_UPDATE_MANDATORY=false
+```
+
+Variáveis opcionais do feed:
+
+```
+APP_RELEASE_FEED_ENABLED=true
+APP_RELEASE_REPO=EvertonFagundes/eftv
 ```
 
 E, para a importação em 4G:
@@ -464,14 +477,14 @@ repositório. Não commitar credenciais.
 
 1. [x] Importação em 4G validada em 27/11 (~19:57), com o backend 1.2.2:
    234.000 itens, 2.264 canais, 33.162 filmes, 9.738 séries e capas em 4G.
-2. [ ] Atualizar o Render para `APP_LATEST_VERSION_CODE=58`,
-   `APP_LATEST_VERSION_NAME=1.5.33` e a URL da release `v1.5.33` (o dashboard
-   ainda responde 53/1.5.28; `render.yaml` já está em 58/1.5.33). O job
-   `deploy-render` do CI foi pulado porque o secret `RENDER_DEPLOY_HOOK` está
-   vazio: publique manualmente pelo dashboard ou configure o secret. O código
-   do Pix **já está no Render**: o `/openapi.json` de produção expõe
-   `payment_method` com `pix|credit_card|boleto`; faltam só as env vars de
-   versão do app.
+2. [ ] **Deploy do backend 1.2.8 no Render.** É a única ação que falta para o
+   aviso de atualização passar a ler o `version.json` da release: o
+   `version.json` da `v1.5.33` já foi anexado, então depois do deploy
+   `GET /app/version` deve responder 58/1.5.33 sem editar env var. O job
+   `deploy-render` do CI continua pulado porque o secret
+   `RENDER_DEPLOY_HOOK` está vazio: publique pelo dashboard ou configure o
+   secret. O código do Pix **já está no Render**: o `/openapi.json` de produção
+   expõe `payment_method` com `pix|credit_card|boleto`.
 3. [ ] Instalar a 1.5.33 no aparelho e testar o ciclo de atualização pelo
    próprio app (abrir o app e ver o aviso na hora; depois download → autorizar →
    instalar por cima). Login, assinatura e dispositivos devem permanecer.
@@ -504,6 +517,8 @@ repositório. Não commitar credenciais.
 | `android/.../MainActivity.kt` | `configureRepository`, `refreshCatalog`, log do backend |
 | `android/.../UpdateActivity.kt` | tela de atualização e retomada após permissão |
 | `android/.../UpdateInstaller.kt` | download validado e instalação do APK |
+| `backend/app/routes/app_client.py` | `/app/version`, `/app/tv` e fallback das env vars |
+| `backend/app/services/release_info.py` | lê o `version.json` da release mais recente do GitHub |
 | `docs/ATUALIZACAO-APP.md` | fluxo de atualização e checklist de release |
 | `android/.../data/LocalServer.kt` | `remotePlaylistUrl(target, forceDoh)` |
 | `android/.../python/server.py` | handler `/api/playlist-remote` (parâmetro `doh=1`) |

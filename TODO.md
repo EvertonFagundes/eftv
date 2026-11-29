@@ -32,8 +32,10 @@
   Bad” retornou 2008, ★ 9,2, 5 temporadas, 62 episódios, AMC, situação
   “Encerrada”, elenco, direção, país, idioma, pôster e fonte em 1,5 s. A ficha
   renderizou nos modais de filme e série, com pôster e link clicável.
-- [ ] **Atualizar o Render** para 58/1.5.33 + URL do APK e conferir
-  `GET https://eftv.onrender.com/app/version`.
+- [ ] **Deploy do backend 1.2.8** para o `/app/version` ler o `version.json` da
+  release (a `v1.5.33` já tem o asset). Depois conferir
+  `GET https://eftv.onrender.com/app/version`; não é preciso editar as env vars
+  de versão a cada release.
 - [ ] **Validar no aparelho** a ficha completa, o pôster da API e o link da
   fonte em um filme e em uma série reais.
 
@@ -454,9 +456,10 @@ série (temporadas, episódios e botões de reprodução).
 
 ## Operação
 
-- [ ] **Render / versão do APK:** env vars ainda respondem `1.5.23`
-  (`versionCode 48`); atualizar para `1.5.25`/`50` e a URL da release
-  `v1.5.25`.
+- [ ] **Render / versão do APK:** desde o backend 1.2.8 o `/app/version` lê o
+  `version.json` da release mais recente; as env vars `APP_LATEST_*` ficam como
+  reserva. Falta só o deploy do 1.2.8 (o dashboard ainda responde 1.2.7 e
+  anuncia 53/1.5.28).
 - [x] **Backend 1.2.2 no ar:** `/health` responde `version=1.2.2`, e o
   `/player/playlist-text` sem token continua retornando 401.
 

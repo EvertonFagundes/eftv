@@ -8,6 +8,16 @@ from app.models.client_error import ClientError
 from app.routes import app_client
 
 
+@pytest.fixture(autouse=True)
+def _release_feed_off(monkeypatch):
+    """Os testes nao podem depender da rede nem da release real do GitHub."""
+
+    async def no_release():
+        return None
+
+    monkeypatch.setattr(app_client, "latest_release", no_release)
+
+
 def make_request(ip: str = "203.0.113.7") -> Request:
     return Request(
         {
@@ -89,6 +99,96 @@ async def test_tv_download_without_apk_is_unavailable(monkeypatch):
         await app_client.apk_download()
 
     assert exc.value.status_code == 503
+
+
+async def test_version_prefers_newer_github_release(monkeypatch):
+    """O feed da release vence as env vars antigas do Render."""
+    monkeypatch.setattr(settings, "APP_LATEST_VERSION_CODE", 53)
+    monkeypatch.setattr(settings, "APP_LATEST_VERSION_NAME", "1.5.28")
+    monkeypatch.setattr(settings, "APP_APK_URL", "https://exemplo/antigo.apk")
+    monkeypatch.setattr(settings, "APP_UPDATE_NOTES", "")
+    monkeypatch.setattr(settings, "APP_UPDATE_MANDATORY", False)
+
+    async def release():
+        return app_client.ReleaseInfo(
+            version_code=58,
+            version_name="1.5.33",
+            apk_url="https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk",
+            notes="Metadados completos",
+            mandatory=False,
+        )
+
+    monkeypatch.setattr(app_client, "latest_release", release)
+
+    response = await app_client.app_version()
+
+    assert response.version_code == 58
+    assert response.version_name == "1.5.33"
+    assert response.apk_url.endswith("eftv-v1.5.33.apk")
+    assert response.notes == "Metadados completos"
+    assert response.update_available_from is True
+
+
+async def test_version_env_vars_override_release_notes(monkeypatch):
+    monkeypatch.setattr(settings, "APP_LATEST_VERSION_CODE", 0)
+    monkeypatch.setattr(settings, "APP_UPDATE_NOTES", "Aviso manual")
+    monkeypatch.setattr(settings, "APP_UPDATE_MANDATORY", True)
+
+    async def release():
+        return app_client.ReleaseInfo(
+            version_code=58,
+            version_name="1.5.33",
+            apk_url="https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk",
+            notes="Notas da release",
+            mandatory=False,
+        )
+
+    monkeypatch.setattr(app_client, "latest_release", release)
+
+    response = await app_client.app_version()
+
+    assert response.notes == "Aviso manual"
+    assert response.mandatory is True
+
+
+async def test_version_keeps_env_vars_when_release_is_older(monkeypatch):
+    """Hotfix publicado so nas env vars nao pode ser rebaixado pelo GitHub."""
+    monkeypatch.setattr(settings, "APP_LATEST_VERSION_CODE", 60)
+    monkeypatch.setattr(settings, "APP_LATEST_VERSION_NAME", "1.5.35")
+    monkeypatch.setattr(settings, "APP_APK_URL", "https://exemplo/hotfix.apk")
+
+    async def release():
+        return app_client.ReleaseInfo(
+            version_code=58,
+            version_name="1.5.33",
+            apk_url="https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk",
+        )
+
+    monkeypatch.setattr(app_client, "latest_release", release)
+
+    response = await app_client.app_version()
+
+    assert response.version_code == 60
+    assert response.version_name == "1.5.35"
+    assert response.apk_url == "https://exemplo/hotfix.apk"
+
+
+async def test_tv_download_uses_newer_release(monkeypatch):
+    monkeypatch.setattr(settings, "APP_APK_URL", "https://exemplo/antigo.apk")
+
+    async def release():
+        return app_client.ReleaseInfo(
+            version_code=58,
+            version_name="1.5.33",
+            apk_url="https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk",
+        )
+
+    monkeypatch.setattr(app_client, "latest_release", release)
+
+    response = await app_client.apk_download()
+
+    assert response.status_code == 302
+    assert response.headers["location"].endswith("eftv-v1.5.33.apk")
 
 
 async def test_crash_report_is_stored(monkeypatch):
