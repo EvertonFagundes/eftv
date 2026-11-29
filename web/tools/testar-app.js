@@ -62,15 +62,6 @@ async function esperarUrl(url, tentativas = 60) {
 }
 
 /** Espera uma condição no app (evita falhas por tempo fixo curto). */
-async function esperarPor(cdp, sessionId, expressao, tentativas = 40) {
-  for (let i = 0; i < tentativas; i++) {
-    try {
-      if (await avaliar(cdp, sessionId, `!!(${expressao})`)) return true;
-    } catch (_) {}
-    await ESPERA(100);
-  }
-  return false;
-}
 
 async function conectarCDP(aoEvento) {
   const info = await (await fetch(`http://127.0.0.1:${PORTA_CDP}/json/version`)).json();
@@ -336,8 +327,56 @@ function verificar(condicao, mensagem) {
     );
     verificar(opcoesAvancadas.escondidoAoVoltar === true, "opção adulta some ao sair dos Ajustes");
 
-    // O catálogo deve ser provisionado automaticamente, como no Android:
-    // o backend entrega a URL licenciada e o navegador baixa a lista.
+    // O catálogo autenticado vem do server.py, que busca a lista no Render.
+    // O navegador nunca pede /player/playlist (o backend responde 403 de
+    // propósito para não vazar a URL do provedor).
+    await avaliar(
+      cdp,
+      sessionId,
+      `(() => {
+        window.__eftvMockLocal = () => {
+          const fonte = window.EFTV_SOURCE;
+          const orig = {
+            detectar: fonte.detectar,
+            catalogoLocal: fonte.catalogoLocal,
+            importarBackend: fonte.importarBackend,
+            catalogoFresco: fonte.catalogoFresco,
+            status: fonte.status,
+          };
+          const itens = window.EFTV_PLAYLIST.parse(${JSON.stringify(PLAYLIST)});
+          const dados = window.EFTV_PLAYLIST.montarCatalogo(itens);
+          const catalogo = {
+            canais: dados.canais.map((c, i) => ({
+              slug: 'local-' + i,
+              nome: c.nome,
+              grupo: c.grupo || '',
+              categoria: c.categoria,
+              aoVivo: !!c.aoVivo,
+              logo: c.logo || '',
+              ref: 'ref-' + i,
+            })),
+            categorias: dados.categorias,
+            atualizadoEm: '2026-01-01T00:00:00Z',
+          };
+          const estado = {
+            disponivel: true,
+            base: 'http://127.0.0.1:3000',
+            atualizadoEm: catalogo.atualizadoEm,
+            canais: catalogo.canais.length,
+            playlists: 1,
+          };
+          fonte.detectar = async () => ({ ...estado });
+          fonte.catalogoLocal = async () => catalogo;
+          fonte.importarBackend = async () => ({
+            playlist: { updatedAt: catalogo.atualizadoEm, count: catalogo.canais.length },
+          });
+          fonte.catalogoFresco = () => true;
+          fonte.status = () => ({ ...estado });
+          return () => Object.assign(fonte, orig);
+        };
+      })()`
+    );
+
     const provisionado = await avaliar(
       cdp,
       sessionId,
@@ -345,21 +384,13 @@ function verificar(condicao, mensagem) {
         localStorage.setItem('eftv:session', JSON.stringify({
           access: 'fake', refresh: 'fake', email: 'teste@eftv.com'
         }));
-        window.EFTV_API.playlistAcesso = async () => ({
-          playlist_url: 'https://provedor.example/lista.m3u'
-        });
-        window.EFTV_API.playlistTexto = async () => {
-          throw new Error('o fallback do backend nao deveria ser usado');
-        };
-        const original = window.fetch;
-        window.fetch = async (url, opcoes) => {
-          if (String(url).includes('provedor.example/lista.m3u')) {
-            return new Response(${JSON.stringify(PLAYLIST)}, {
-              status: 200,
-              headers: { 'Content-Type': 'audio/x-mpegurl' }
-            });
-          }
-          return original(url, opcoes);
+        const restaurar = window.__eftvMockLocal();
+        let pediuPlaylist = false;
+        const api = window.EFTV_API;
+        const acessoOriginal = api.playlistAcesso;
+        api.playlistAcesso = async () => {
+          pediuPlaylist = true;
+          return { playlist_url: 'https://provedor.example/lista.m3u' };
         };
         try {
           const c = await window.EFTV_CATALOG.carregar(true);
@@ -370,49 +401,75 @@ function verificar(condicao, mensagem) {
             canais: c.canais.length,
             demo: c.demo,
             cards: document.querySelectorAll('#grid-ao-vivo .item-card').length,
-            chips: [...document.querySelectorAll('#chips-ao-vivo .chip')].map((b) => b.textContent)
+            chips: [...document.querySelectorAll('#chips-ao-vivo .chip')].map((b) => b.textContent),
+            pediuPlaylist
           };
         } finally {
-          window.fetch = original;
+          api.playlistAcesso = acessoOriginal;
+          restaurar();
         }
       })()`
     );
-    verificar(provisionado.fonte === "playlist", "playlist veio automaticamente do backend");
-    verificar(provisionado.canais === 4, "playlist automatica gerou 4 cards");
-    verificar(provisionado.demo === false, "playlist automatica desliga o modo demonstracao");
+    verificar(provisionado.fonte === "local", "lista veio do servidor local (que busca no Render)");
+    verificar(provisionado.canais === 4, "lista automatica gerou 4 cards");
+    verificar(provisionado.demo === false, "lista automatica desliga o modo demonstracao");
     verificar(provisionado.cards > 0, "canais automaticos apareceram na grade");
+    verificar(provisionado.pediuPlaylist === false, "navegador nao pede a playlist ao backend");
     verificar(
       provisionado.chips.some((c) => c.includes("Séries")) &&
         provisionado.chips.some((c) => c.includes("Filmes")),
-      "chips usam as categorias reais da playlist"
+      "chips usam as categorias reais da lista"
     );
 
-    // Se o navegador não puder baixar a URL (CORS), o backend entrega o texto.
-    const fallback = await avaliar(
+    // Sem servidor local, a PWA não tenta a playlist no navegador (403) e
+    // mostra uma mensagem clara em vez do erro do backend.
+    const semLocal = await avaliar(
       cdp,
       sessionId,
       `(async () => {
-        window.EFTV_API.playlistAcesso = async () => ({
-          playlist_url: 'https://provedor.example/lista.m3u'
-        });
-        window.EFTV_API.playlistTexto = async () => ${JSON.stringify(PLAYLIST)};
-        const original = window.fetch;
-        window.fetch = async (url, opcoes) => {
-          if (String(url).includes('provedor.example')) {
-            throw new TypeError('Failed to fetch');
-          }
-          return original(url, opcoes);
+        const restaurar = window.__eftvMockLocal();
+        await window.EFTV_STORE.clearCatalogCacheAsync();
+        const fonte = window.EFTV_SOURCE;
+        const indisponivel = {
+          disponivel: false,
+          base: '',
+          atualizadoEm: '',
+          canais: 0,
+          playlists: 0,
         };
+        fonte.detectar = async () => ({ ...indisponivel });
+        fonte.catalogoLocal = async () => null;
+        fonte.catalogoFresco = () => false;
+        fonte.status = () => ({ ...indisponivel });
+        let pediuPlaylist = false;
+        const api = window.EFTV_API;
+        const acessoOriginal = api.playlistAcesso;
+        const categoriasOriginal = api.categorias;
+        const canaisOriginal = api.canaisTodas;
+        api.playlistAcesso = async () => {
+          pediuPlaylist = true;
+          return { playlist_url: 'https://provedor.example/lista.m3u' };
+        };
+        api.categorias = async () => [];
+        api.canaisTodas = async () => [];
         try {
-          const c = await window.EFTV_CATALOG.carregar(true);
-          return { fonte: c.fonte, canais: c.canais.length };
+          await window.EFTV_CATALOG.carregar(true);
+          return { erro: null, pediuPlaylist };
+        } catch (e) {
+          return { erro: String(e.message || e), pediuPlaylist };
         } finally {
-          window.fetch = original;
+          api.playlistAcesso = acessoOriginal;
+          api.categorias = categoriasOriginal;
+          api.canaisTodas = canaisOriginal;
+          restaurar();
         }
       })()`
     );
-    verificar(fallback.fonte === "playlist", "fallback pelo texto do backend funcionou");
-    verificar(fallback.canais === 4, "fallback gerou 4 cards");
+    verificar(
+      !!semLocal.erro && semLocal.erro.includes("servidor local"),
+      "sem servidor local mostra mensagem clara"
+    );
+    verificar(semLocal.pediuPlaylist === false, "sem servidor local o navegador nao tenta a playlist");
 
     // Listas grandes: a grade mostra 240 por vez e o botão carrega o restante.
     const paginacao = await avaliar(
@@ -511,23 +568,26 @@ function verificar(condicao, mensagem) {
     );
 
     await avaliar(cdp, sessionId, `document.querySelector('#grid-series .item-card').click()`);
-    await esperarPor(
-      cdp,
-      sessionId,
-      `document.querySelector('#serie-fonte a') && document.querySelector('#serie-poster img')`
-    );
     const modal = await avaliar(
       cdp,
       sessionId,
-      `(() => ({
-        aberto: document.querySelector('#serie-modal').open,
-        titulo: document.querySelector('#serie-titulo').textContent,
-        episodios: document.querySelectorAll('#serie-temporadas .serie-episodio').length,
-        sinopse: document.querySelector('#serie-sinopse').textContent,
-        ficha: document.querySelector('#serie-ficha')?.textContent || '',
-        fonte: document.querySelector('#serie-fonte a')?.href || '',
-        poster: document.querySelector('#serie-poster img')?.getAttribute('src') || ''
-      }))()`
+      `(async () => {
+        const ler = () => ({
+          aberto: document.querySelector('#serie-modal').open,
+          titulo: document.querySelector('#serie-titulo').textContent,
+          episodios: document.querySelectorAll('#serie-temporadas .serie-episodio').length,
+          sinopse: document.querySelector('#serie-sinopse').textContent,
+          ficha: document.querySelector('#serie-ficha')?.textContent || '',
+          fonte: document.querySelector('#serie-fonte a')?.href || '',
+          poster: document.querySelector('#serie-poster img')?.getAttribute('src') || ''
+        });
+        for (let i = 0; i < 40; i++) {
+          const m = ler();
+          if (m.fonte && m.poster) return m;
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        return ler();
+      })()`
     );
     verificar(modal.aberto === true, "modal de série abriu");
     verificar(modal.titulo === "The Walking Dead", "título da série correto");
@@ -663,7 +723,9 @@ function verificar(condicao, mensagem) {
           const id = card.dataset.id;
           card.click();
           for (let i = 0; i < 40; i++) {
-            if (document.querySelector('#details-fonte a') && document.querySelector('#details-poster img')) break;
+            const fonteAtual = document.querySelector('#details-fonte a')?.href;
+            const posterAtual = document.querySelector('#details-poster img')?.getAttribute('src');
+            if (fonteAtual && posterAtual) break;
             await new Promise((r) => setTimeout(r, 100));
           }
           const btnFav = document.querySelector('#btn-details-fav');
@@ -731,16 +793,20 @@ function verificar(condicao, mensagem) {
         localStorage.setItem('eftv:session', JSON.stringify({
           access: 'fake', refresh: 'fake', email: 'teste@eftv.com'
         }));
-        window.EFTV_API.playlistTexto = async () => ${JSON.stringify(PLAYLIST)};
-        const c = await window.EFTV_CATALOG.carregar(true);
-        return {
-          fonte: c.fonte,
-          canais: c.canais.length,
-          series: c.canais.filter((x) => x.tipo === 'serie').length
-        };
+        const restaurar = window.__eftvMockLocal();
+        try {
+          const c = await window.EFTV_CATALOG.carregar(true);
+          return {
+            fonte: c.fonte,
+            canais: c.canais.length,
+            series: c.canais.filter((x) => x.tipo === 'serie').length
+          };
+        } finally {
+          restaurar();
+        }
       })()`
     );
-    verificar(carga.fonte === "playlist", "catálogo autenticado veio da playlist");
+    verificar(carga.fonte === "local", "catálogo autenticado veio do servidor local");
     verificar(carga.canais === 4, "catálogo tem 4 cards (2 canais, 1 filme, 1 série)");
 
     const cache = await avaliar(
@@ -748,10 +814,13 @@ function verificar(condicao, mensagem) {
       sessionId,
       `(async () => {
         window.EFTV_CATALOG.aplicar([], [], false, null);
-        window.EFTV_API.playlistAcesso = async () => { throw new Error('sem rede'); };
-        window.EFTV_API.playlistTexto = async () => { throw new Error('sem rede'); };
-        const c = await window.EFTV_CATALOG.carregar(false);
-        return { fonte: c.fonte, canais: c.canais.length, demo: c.demo };
+        const restaurar = window.__eftvMockLocal();
+        try {
+          const c = await window.EFTV_CATALOG.carregar(false);
+          return { fonte: c.fonte, canais: c.canais.length, demo: c.demo };
+        } finally {
+          restaurar();
+        }
       })()`
     );
     verificar(cache.canais === 4, "catálogo foi recuperado do IndexedDB");
@@ -833,7 +902,7 @@ function verificar(condicao, mensagem) {
         };
         try {
           const estado = await window.EFTV_SOURCE.definirProxy('http://127.0.0.1:8124');
-          const ok = await window.EFTV_CATALOG.carregarLocal();
+          const ok = await window.EFTV_CATALOG.carregarLocal(true);
           document.querySelector('.nav-link[data-view="ao-vivo"]').click();
           await new Promise((r) => setTimeout(r, 300));
           return {

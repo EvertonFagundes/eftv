@@ -42,10 +42,20 @@
     return location.protocol === "https:";
   }
 
+  function ehLocalhost(base) {
+    try {
+      const host = new URL(base).hostname.toLowerCase();
+      return host === "localhost" || host === "127.0.0.1" || host === "::1";
+    } catch (_) {
+      return false;
+    }
+  }
+
   function proxyPermitido(base) {
     if (!base) return false;
-    // Página HTTPS não pode falar com http://127.0.0.1 (mixed content).
-    if (paginaHttps() && /^http:\/\//i.test(base)) return false;
+    // Página HTTPS não pode falar com http:// de outro host (mixed content).
+    // localhost/127.0.0.1 são tratados como origem confiável pelo navegador.
+    if (paginaHttps() && /^http:\/\//i.test(base) && !ehLocalhost(base)) return false;
     return true;
   }
 
@@ -108,10 +118,10 @@
       status.playlists = 0;
       status.atualizadoEm = "";
 
-      async function consultar(base, mesmoServidor) {
+      async function consultar(base, mesmoServidor, limite = 3500) {
         const alvo = (base || "") + "/api/status";
         const controlador = new AbortController();
-        const relogio = setTimeout(() => controlador.abort(), 3500);
+        const relogio = setTimeout(() => controlador.abort(), limite);
         try {
           const resposta = await fetch(alvo, {
             cache: "no-store",
@@ -137,18 +147,38 @@
         }
       }
 
-      // 1) O próprio server.py servindo o PWA (http://127.0.0.1:8124/web/app/).
+      // 1) O próprio server.py servindo o PWA (http://127.0.0.1:3000/web/app/).
       if (location.protocol === "http:" || location.protocol === "https:") {
         if (await consultar("", true)) return { ...status };
       }
 
-      // 2) Proxy explícito (config.js ou Ajustes). Em página HTTPS, só https.
+      // 2) Proxy explícito (config.js ou Ajustes). Em página HTTPS, só https
+      //    ou localhost (o navegador permite localhost como origem confiável).
       const base = baseConfigurada();
       if (base && proxyPermitido(base)) {
         if (await consultar(base, false)) return { ...status };
         status.motivo = "proxy configurado, mas não respondeu";
       } else if (base && paginaHttps()) {
         status.motivo = "proxy http bloqueado por mixed content";
+      }
+
+      // 3) PWA publicado (GitHub Pages): procura o server.py rodando na
+      //    própria máquina. É ele que busca a lista no Render, sem expor a
+      //    playlist ao navegador.
+      const hostLocal =
+        location.hostname === "127.0.0.1" || location.hostname === "localhost";
+      if (!status.disponivel && !hostLocal) {
+        const locais = [
+          "http://127.0.0.1:3000",
+          "http://localhost:3000",
+        ];
+        for (const local of locais) {
+          if (await consultar(local, false, 1200)) {
+            status.motivo = "servidor local encontrado em " + local;
+            return { ...status };
+          }
+        }
+        status.motivo = "servidor local não encontrado";
       }
 
       return { ...status };
@@ -336,7 +366,9 @@
 
   function statusTexto() {
     if (!status.testado) return "Verificando servidor local…";
-    if (!status.disponivel) return "Sem proxy local: o navegador tenta a URL direta do provedor.";
+    if (!status.disponivel) {
+      return "Servidor local não encontrado. Rode o server.py: ele busca o catálogo no Render.";
+    }
     const onde = status.mesmoServidor ? "nesta origem" : status.base;
     const canais = status.canais ? ` · ${status.canais} canais` : "";
     return `Proxy local ativo em ${onde}${canais}. Streams passam pelo servidor.`;

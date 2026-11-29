@@ -40,6 +40,26 @@
 - [ ] **Validar no aparelho** a ficha completa, o pôster da API e o link da
   fonte em um filme e em uma série reais.
 
+## Lista sempre pelo servidor local, nunca pelo navegador (1.4.10, 29/11/2026)
+
+- [x] **PWA publicado acha o server.py sozinho**: em GitHub Pages, o app testa
+  `http://127.0.0.1:3000` e `http://localhost:3000` (localhost é origem
+  confiável mesmo em página HTTPS) e usa o servidor local quando ele responde.
+- [x] **Fim do 403 “só pode ser obtida pelo aplicativo”**: a PWA não chama mais
+  `/player/playlist` nem `/player/playlist-text` no navegador. Quem busca a
+  lista no Render é o `server.py` (`/api/playlists/from-backend`), que devolve
+  o catálogo sem URLs.
+- [x] **Mensagem clara sem servidor local**: “Conecte o servidor local
+  (server.py) para carregar a lista. É ele que busca o catálogo no Render.”
+- [x] **Cache local continua valendo offline**: o catálogo local salvo não é
+  mais descartado só porque o servidor não respondeu.
+- [x] **Preflight do server.py** responde
+  `Access-Control-Allow-Private-Network: true` quando o Chrome pede, para a
+  página pública acessar a rede local.
+- [x] **PWA 1.4.10 (SW `eftv-web-v23`)**.
+- [x] **Testes atualizados**: o `testar-app.js` agora simula o servidor local e
+  verifica que o navegador **não** pede a playlist ao backend.
+
 ## Validação amigável nos formulários (1.4.9, 29/11/2026)
 
 - [x] **E-mail conferido antes da API**: login, cadastro e recuperação de senha

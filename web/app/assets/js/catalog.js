@@ -212,9 +212,6 @@
           estadoLocal = await source.detectar();
         } catch (_) {}
       }
-      if (cache && cache.fonte === "local" && !(estadoLocal && estadoLocal.disponivel)) {
-        cache = null;
-      }
       const seisHoras = 6 * 60 * 60 * 1000;
       const versaoLocal =
         estadoLocal && estadoLocal.disponivel ? estadoLocal.atualizadoEm || "" : "";
@@ -421,33 +418,6 @@
         }
       }
 
-      if (temSessao && playlist) {
-        try {
-          const acesso = await window.EFTV_API.playlistAcesso();
-          const url = acesso && (acesso.playlist_url || acesso.playlistUrl);
-          if (url) {
-            try {
-              return await this._carregarPlaylistUrl(url, "playlist");
-            } catch (e) {
-              // CORS/hotlink: o backend ainda pode entregar o texto.
-              this.erroPlaylist = e;
-            }
-          }
-        } catch (e) {
-          this.erroPlaylist = e;
-        }
-
-        try {
-          const texto = await window.EFTV_API.playlistTexto();
-          if (typeof texto === "string" && texto.trim()) {
-            const dados = this._montarPlaylistTexto(texto, "playlist");
-            if (dados) return dados;
-          }
-        } catch (e) {
-          this.erroPlaylist = e;
-        }
-      }
-
       // Servidor local (self-hosted) como fallback: catálogo magro, sem URLs.
       try {
         const local = await this.carregarLocal();
@@ -467,12 +437,16 @@
       ]);
       const lista = normalizarCanais(canais);
       if (!lista.length) {
-        const detalhe = this.erroPlaylist
-          ? ` Playlist: ${this.erroPlaylist.message}`
-          : this.erroLocal
-            ? ` Servidor local: ${this.erroLocal.message}`
-            : "";
-        throw new Error("O catálogo está vazio." + detalhe);
+        if (this.erroLocal) {
+          throw new Error(
+            "Não foi possível carregar a lista pelo servidor local: " +
+              (this.erroLocal.message || "erro desconhecido")
+          );
+        }
+        throw new Error(
+          "Conecte o servidor local (server.py) para carregar a lista. " +
+            "É ele que busca o catálogo no Render, sem expor a playlist."
+        );
       }
       return {
         canais: lista,

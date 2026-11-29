@@ -18,7 +18,7 @@ contexto. Leia junto com `TODO.md`.
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.32) |
 | Backend | **1.2.9** em produção (deploy pelo CI em 28/11) — Render, `https://eftv.onrender.com` |
 | Feed de versão | `version.json` anexado à release `v1.5.33`; lido pelo backend 1.2.9 |
-| PWA web | **1.4.9** — SW `eftv-web-v22` (<https://evertonfagundes.github.io/eftv/web/app/>) |
+| PWA web | **1.4.10** — SW `eftv-web-v23` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
 Commits recentes:
@@ -110,9 +110,15 @@ O endpoint do backend está implementado e deployado:
   reserva da logo e o link da fonte clicável.
 - Testes: `.\gradlew.bat :app:testDebugUnitTest` e `assembleRelease`.
 
-### Web/PWA (versão 1.4.9)
+### Web/PWA (versão 1.4.10)
 
 - Publicado em <https://evertonfagundes.github.io/eftv/web/app/> (GitHub Pages).
+- **Lista pelo servidor local (1.4.10, SW `eftv-web-v23`)**: a PWA publicado
+  procura o `server.py` em `127.0.0.1:3000`/`localhost:3000` e usa o catálogo
+  que ele monta a partir do Render. O navegador não chama mais
+  `/player/playlist`/`/player/playlist-text` (403 proposital), então a mensagem
+  “só pode ser obtida pelo aplicativo” desapareceu. Sem servidor local, mostra
+  uma instrução clara; o catálogo salvo continua disponível offline.
 - **Validação amigável (1.4.9, SW `eftv-web-v22`)**: login, cadastro e
   recuperação de senha conferem o e-mail no navegador (“Informe um e-mail
   válido”); cadastro/redefinição exigem senha de 8+ caracteres e código válido.

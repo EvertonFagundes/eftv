@@ -1574,6 +1574,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-EFTV-Local, Range")
         self.send_header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
         self.send_header("Access-Control-Max-Age", "600")
+        # Chrome pode exigir esta permissao para uma pagina publica (GitHub
+        # Pages) acessar a rede local. Só respondemos quando o navegador pede.
+        if (self.headers.get("Access-Control-Request-Private-Network") or "").lower() == "true":
+            self.send_header("Access-Control-Allow-Private-Network", "true")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
