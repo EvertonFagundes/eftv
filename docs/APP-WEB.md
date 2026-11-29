@@ -133,6 +133,11 @@ independente em [`web/`](../web/), com paridade com o app Android:
 - app instalável em `web/app/` (manifest, service worker, ícones PNG, prints);
 - player HLS/MPEG-TS/DASH/MP4, heartbeat de sessão, limite de 1 tela, 2 dispositivos;
 - login, catálogo paginado, categorias (com busca), A-Z, favoritos, continuar assistindo com carrossel na home;
+- **Capas de série (1.4.3)**: o card da série ignora o `tvg-logo` do provedor
+  (que costuma apontar para arte de outro título) e busca a capa pelo título,
+  igual ao Android: IMDb via backend (`/app/series-cover`) e TVMaze como
+  reserva. A busca é preguiçosa (só para cards visíveis), com cache no
+  `localStorage` e fallback para o gradiente com as iniciais.
 - **Detalhes de filmes e séries (1.4.2)**: o card do filme abre um modal com
   sinopse, ano, elenco, direção, roteiro, gêneros, duração, nota, país, idioma,
   emissora, temporadas/episódios, situação, pôster e link da fonte. O modal da
@@ -208,7 +213,7 @@ release, `PlaylistConfig.PLAYLIST_URL` fica vazio e o app busca
 `local.properties`. O PWA segue o mesmo modelo: sem `PLAYLIST_URL` no build
 público, depende do backend, de um build privado ou do modo self-hosted. O
 catálogo fica no IndexedDB local (cache versão 3) e é apagado no logout. Versão
-atual do código: **1.4.2**, service worker **`eftv-web-v15`**. Hoje o Render recebe uma
+atual do código: **1.4.3**, service worker **`eftv-web-v16`**. Hoje o Render recebe uma
 página do nginx do provedor; para o live funcionar sem build privado, configure
 o Worker de `proxy/` no PWA (ele baixa a playlist e os streams por HTTPS) ou
 popule o cache da playlist no backend

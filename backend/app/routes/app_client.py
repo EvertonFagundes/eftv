@@ -7,7 +7,7 @@
 import logging
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +18,7 @@ from app.models.client_error import ClientError
 from app.security.dependencies import client_ip
 from app.services import rate_limit
 from app.services.release_info import ReleaseInfo, latest_release
+from app.services.series_cover import fetch_series_cover
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,10 @@ class AppVersionResponse(BaseModel):
     # False quando o servidor ainda nao tem APK publicado: o app nao pergunta
     # nada ao usuario nesse caso.
     update_available_from: bool
+
+
+class SeriesCoverResponse(BaseModel):
+    cover_url: str | None = None
 
 
 class CrashReportRequest(BaseModel):
@@ -86,6 +91,18 @@ async def app_version():
         mandatory=settings.APP_UPDATE_MANDATORY,
         update_available_from=configured,
     )
+
+
+@router.get("/series-cover", response_model=SeriesCoverResponse)
+async def series_cover(
+    title: str = Query(min_length=1, max_length=200),
+):
+    """Capa de serie por titulo (IMDb -> TVMaze), igual ao app Android.
+
+    O navegador nao consegue consultar o IMDb direto por CORS; o PWA usa este
+    endpoint e mantem o resultado em cache. Sem capa, devolve `cover_url: null`.
+    """
+    return SeriesCoverResponse(cover_url=await fetch_series_cover(title))
 
 
 @router.get("/tv", include_in_schema=False)

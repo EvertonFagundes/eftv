@@ -40,6 +40,21 @@
 - [ ] **Validar no aparelho** a ficha completa, o pôster da API e o link da
   fonte em um filme e em uma série reais.
 
+## Capas de série na web (1.4.3, 28/11/2026)
+
+- [x] **Cards de série ignoram o logo do provedor**: ele costuma apontar para
+  arte de outro título. A capa passa a vir da API pelo título, como no Android.
+- [x] **Backend `GET /app/series-cover`**: consulta o IMDb (sugestões) e cai
+  para o TVMaze; devolve `cover_url` ou `null`. Cache em memória de 24 h
+  (sucesso) e 6 h (sem capa), com deduplicação de buscas simultâneas.
+- [x] **PWA 1.4.3 (SW `eftv-web-v16`)**: busca preguiçosa só dos cards visíveis,
+  no máximo 4 por vez, cache no `localStorage` e fallback para o gradiente com
+  as iniciais. O modal da série também ignora o logo do provedor.
+- [x] **Testes**: `node web/tools/testar-series-cover.js` 8/8, backend
+  `tests/test_series_cover.py` 17/17 e suíte completa 325 testes.
+- [ ] **Validar no navegador real** uma série com logo trocado (ex.: “Round 6”)
+  e conferir a capa do IMDb nos cards e no modal.
+
 ## Web/PWA em qualquer navegador (28/11/2026)
 
 O bloqueio do catálogo no navegador não é falta de tela: é provisionamento

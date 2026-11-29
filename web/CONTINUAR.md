@@ -192,7 +192,7 @@ muda a cada reinício.
 - [ ] Testar instalação em Android Chrome, iPhone Safari, Edge/Chrome desktop (o smoke test valida só Chrome headless).
 - [x] Revisar textos jurídicos/planos na landing (conferido com `/plans` e `/auth`: R$ 19,90/mês, 7 dias grátis, 2 dispositivos e 1 tela por vez).
 - [ ] Opcional: TWA/Bubblewrap para Play Store.
-- [ ] Opcional: capas de série via TVMaze/IMDb (hoje usa o `tvg-logo` do provedor; algumas listas têm logo trocado).
+- [x] **Capas de série via IMDb/TVMaze (1.4.3)**: o card da série ignora o `tvg-logo` do provedor e busca a capa pelo título no backend (`/app/series-cover`, IMDb → TVMaze), com cache no `localStorage`, carregamento só dos cards visíveis e fallback para o gradiente. Validado com `node web/tools/testar-series-cover.js`.
 - [ ] Opcional: cache offline de páginas já visitadas do catálogo (hoje o catálogo inteiro fica no IndexedDB).
 
 ## Como funciona o provisionamento da playlist

@@ -345,6 +345,79 @@
   }
 
   /* ------------------------------------------------------------------
+     Capas de série (IMDb/TVMaze, igual ao Android)
+  ------------------------------------------------------------------ */
+  const CAPA_CONCORRENCIA = 4;
+  const filaCapas = [];
+  let capasAtivas = 0;
+  let observadorCapas = null;
+
+  if (typeof IntersectionObserver === "function") {
+    observadorCapas = new IntersectionObserver((entradas, observador) => {
+      for (const entrada of entradas) {
+        if (!entrada.isIntersecting) continue;
+        observador.unobserve(entrada.target);
+        enfileirarCapa(entrada.target);
+      }
+    }, { rootMargin: "300px 0px" });
+  }
+
+  function agendarCapaSerie(el, titulo) {
+    if (!titulo) return;
+    el.dataset.serieCapa = titulo;
+    if (observadorCapas) observadorCapas.observe(el);
+    else enfileirarCapa(el);
+  }
+
+  function enfileirarCapa(el) {
+    filaCapas.push(el);
+    processarFilaCapas();
+  }
+
+  function processarFilaCapas() {
+    while (capasAtivas < CAPA_CONCORRENCIA && filaCapas.length) {
+      const el = filaCapas.shift();
+      const titulo = el.dataset.serieCapa;
+      if (!titulo || el.dataset.capaCarregada === "1" || !el.isConnected) continue;
+      el.dataset.capaCarregada = "1";
+      capasAtivas += 1;
+      window.EFTV_SERIES_COVER.fetch(titulo)
+        .then((url) => {
+          if (!url || !el.isConnected || el.dataset.serieCapa !== titulo) return;
+          aplicarCapaSerie(el, url);
+        })
+        .catch(() => {})
+        .finally(() => {
+          capasAtivas -= 1;
+          processarFilaCapas();
+        });
+    }
+  }
+
+  function aplicarCapaSerie(el, url) {
+    const thumb = el.querySelector(".item-thumb");
+    if (!thumb) return;
+    let img = thumb.querySelector(".item-logo");
+    if (!img) {
+      img = document.createElement("img");
+      img.className = "item-logo";
+      img.alt = "";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.referrerPolicy = "no-referrer";
+      const inicial = thumb.querySelector(".item-initial");
+      if (inicial && inicial.nextSibling) thumb.insertBefore(img, inicial.nextSibling);
+      else thumb.appendChild(img);
+    }
+    img.addEventListener("error", () => {
+      img.remove();
+      thumb.classList.remove("has-logo");
+    }, { once: true });
+    img.src = url;
+    thumb.classList.add("has-logo");
+  }
+
+  /* ------------------------------------------------------------------
      Cards
   ------------------------------------------------------------------ */
   function criarCard(item, opcoes = {}) {
@@ -363,12 +436,18 @@
     const qualidade = qualidadeDoItem(item);
     const episodios = Array.isArray(item.episodios) ? item.episodios.length : 0;
     const inicial = (item.nome || "?").charAt(0).toUpperCase();
-    const logo = item.logo
+    const capaSerie = ehSerie(item) && window.EFTV_SERIES_COVER
+      ? window.EFTV_SERIES_COVER.titleOf(item)
+      : null;
+    // Série ignora o logo do provedor (igual ao Android): ele costuma apontar
+    // para arte de outro título. A capa vem da API pelo título.
+    const mostrarLogo = !ehSerie(item) && !!item.logo;
+    const logo = mostrarLogo
       ? `<img class="item-logo" src="${escapeHtml(item.logo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
       : "";
     // A letra gerada é só fallback: some assim que a arte real está presente.
     // Sem isso, logos com transparência deixavam a letra aparecendo por baixo.
-    const thumbClass = "item-thumb" + (item.logo ? " has-logo" : "");
+    const thumbClass = "item-thumb" + (mostrarLogo ? " has-logo" : "");
     const badgeQualidade = qualidade
       ? `<span class="item-badge-quality ${qualidade.classe}">${qualidade.label}</span>`
       : "";
@@ -426,6 +505,7 @@
         img.remove();
       }, { once: true });
     }
+    if (capaSerie) agendarCapaSerie(el, capaSerie);
 
     el.addEventListener("click", (e) => {
       if (e.target.closest(".btn-fav-small")) return;
@@ -560,7 +640,10 @@
           <span class="continue-progress"><i style="width:${pct}%"></i></span>
         </span>
       `;
-      if (item.logo) {
+      const capaSerie = ehSerie(item) && window.EFTV_SERIES_COVER
+        ? window.EFTV_SERIES_COVER.titleOf(item)
+        : null;
+      if (!ehSerie(item) && item.logo) {
         const img = document.createElement("img");
         img.src = item.logo;
         img.alt = "";
@@ -568,6 +651,22 @@
         img.referrerPolicy = "no-referrer";
         img.addEventListener("error", () => img.remove(), { once: true });
         card.querySelector(".continue-thumb").prepend(img);
+      }
+      if (capaSerie) {
+        window.EFTV_SERIES_COVER.fetch(capaSerie)
+          .then((url) => {
+            if (!url || !card.isConnected) return;
+            const thumb = card.querySelector(".continue-thumb");
+            if (!thumb) return;
+            const img = document.createElement("img");
+            img.src = url;
+            img.alt = "";
+            img.loading = "lazy";
+            img.referrerPolicy = "no-referrer";
+            img.addEventListener("error", () => img.remove(), { once: true });
+            thumb.prepend(img);
+          })
+          .catch(() => {});
       }
       card.addEventListener("click", () => abrirPlayer(item));
       rail.appendChild(card);
@@ -1241,25 +1340,41 @@
     if (!elemento) return;
     const inicial = (serie.nome || "?").charAt(0).toUpperCase();
     elemento.innerHTML = `<span>${escapeHtml(inicial)}</span>`;
-    const fontes = [];
-    if (serie.logo) fontes.push(serie.logo);
-    if (meta && meta.poster && !fontes.includes(meta.poster)) fontes.push(meta.poster);
-    if (!fontes.length) return;
+    // Série ignora o logo do provedor; usa o pôster da API e, se faltar,
+    // busca a capa pelo título (IMDb/TVMaze), igual ao Android.
+    const titulo = (window.EFTV_SERIES_COVER && window.EFTV_SERIES_COVER.titleOf(serie))
+      || serie.nome
+      || "";
+    elemento.dataset.serieCapa = titulo;
 
-    const tentar = (indice) => {
-      if (indice >= fontes.length) return;
+    const aplicar = (url, aoFalhar) => {
+      if (!url) return;
       const img = document.createElement("img");
-      img.src = fontes[indice];
+      img.src = url;
       img.alt = "";
       img.loading = "lazy";
       img.referrerPolicy = "no-referrer";
       img.addEventListener("error", () => {
         img.remove();
-        tentar(indice + 1);
+        if (aoFalhar) aoFalhar();
       }, { once: true });
       elemento.prepend(img);
     };
-    tentar(0);
+
+    const buscarCapa = () => {
+      if (!titulo || !window.EFTV_SERIES_COVER) return;
+      window.EFTV_SERIES_COVER.fetch(titulo)
+        .then((url) => {
+          if (elemento.dataset.serieCapa === titulo) aplicar(url);
+        })
+        .catch(() => {});
+    };
+
+    if (meta && meta.poster) {
+      aplicar(meta.poster, buscarCapa);
+      return;
+    }
+    buscarCapa();
   }
 
   function renderDetalhes(item, meta) {
