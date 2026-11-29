@@ -23,10 +23,17 @@
 - [x] **Testes**: `backend/tests/test_catalog.py` (parser, refs, token,
   reescrita HLS, auth do proxy) e `testar-app.js` com o caminho Render
   (catálogo e URL do player). Backend: 365 testes passando.
-- [ ] **Deploy do backend no Render** para ativar as rotas novas (a produção
-  ainda está na 1.2.9). Sem isso, o PWA 1.4.11 cai no fallback antigo.
+- [x] **Deploy do backend no Render** concluído pelo CI em 29/11: as rotas
+  novas já respondem em produção (`/player/catalogo` e `/player/proxy` dão
+  401 sem token, em vez de 404).
 - [ ] **Validar no link público** com o PC desligado: catálogo, canal ao vivo,
   filme e troca de qualidade/segmentos HLS.
+- [!] **Atenção:** o `/health` de produção mostra que o host da playlist
+  configurada responde uma página “Welcome to nginx!” para o Render. O
+  catálogo cai então na cópia em cache enviada por um admin. Se os streams
+  usarem o mesmo host bloqueado, o vídeo não toca pelo Render — nesse caso o
+  provedor está barrando o Render e será preciso outro host/URL de lista ou o
+  túnel para o PC.
 
 ## Metadados completos de filmes e séries (28/11/2026 — web 1.4.2 / Android 1.5.33)
 
