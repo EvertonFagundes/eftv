@@ -6,6 +6,9 @@
    User-Agent/Referer. Este Worker faz o papel do server.py:
 
    - GET /api/status            → o PWA detecta o proxy
+   - GET /api/selftest          → testa o provedor a partir do
+                                   datacenter Cloudflare que atendeu
+                                   a requisição (bloqueio geográfico?)
    - GET /api/playlist-remote   → baixa a M3U e devolve o texto
    - GET /api/proxy?url=...     → repassa streams, reescrevendo
                                   manifestos HLS/DASH para que
@@ -55,6 +58,9 @@ export default {
           request,
           env
         );
+      }
+      if (url.pathname === "/api/selftest") {
+        return await selftest(request, env, url);
       }
       if (url.pathname === "/api/playlist-remote") {
         return await playlistRemote(request, env, url);
@@ -288,6 +294,110 @@ function respostaErroOrigem(resposta, request, env) {
     status: 502,
     headers,
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* /api/selftest                                                       */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Testa o provedor a partir do datacenter Cloudflare que atendeu a
+ * requisição. Se a página for aberta no Brasil e o `colo` vier "GRU",
+ * o egress é brasileiro — é isso que permite saber se o bloqueio do
+ * provedor é geográfico (EUA) ou por datacenter.
+ *
+ * As URLs ficam em PROVIDER_TEST_URLS (secret do Worker), uma por
+ * linha, e nunca são devolvidas na resposta. Se SELFTEST_KEY estiver
+ * definida, exige ?key=... para evitar uso por terceiros.
+ */
+async function selftest(request, env, url) {
+  const chave = String(env.SELFTEST_KEY || "").trim();
+  if (chave && url.searchParams.get("key") !== chave) {
+    return json({ ok: false, error: "Chave invalida." }, 403, request, env);
+  }
+
+  const brutos = String(env.PROVIDER_TEST_URLS || env.PROVIDER_PLAYLIST_URL || "")
+    .split(/[\r\n,]+/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+
+  if (!brutos.length) {
+    return json(
+      { ok: false, error: "PROVIDER_TEST_URLS nao configurada." },
+      400,
+      request,
+      env
+    );
+  }
+
+  const alvos = [];
+  for (let indice = 0; indice < brutos.length; indice++) {
+    const rotulo = indice === 0 ? "playlist" : `stream-${indice}`;
+    alvos.push(await testarAlvo(brutos[indice], rotulo, request, env));
+  }
+
+  return json(
+    {
+      ok: alvos.every((item) => item.ok),
+      colo: (request.cf && request.cf.colo) || "",
+      pais: (request.cf && request.cf.country) || "",
+      alvos,
+    },
+    200,
+    request,
+    env
+  );
+}
+
+async function testarAlvo(bruto, rotulo, request, env) {
+  try {
+    const alvo = validarAlvo(bruto, env);
+    const headers = headersOrigem(request, env, alvo, { range: true });
+    // Só os primeiros bytes: a playlist tem dezenas de MB.
+    if (!headers.has("Range")) headers.set("Range", "bytes=0-4095");
+
+    const resposta = await fetch(alvo.toString(), {
+      method: "GET",
+      headers,
+      redirect: "follow",
+    });
+
+    let amostra = "";
+    let amostraBytes = 0;
+    if (resposta.body) {
+      const leitor = resposta.body.getReader();
+      const { value } = await leitor.read();
+      if (value) {
+        amostraBytes = value.byteLength;
+        amostra = new TextDecoder("utf-8").decode(value.subarray(0, 512));
+      }
+      try {
+        await leitor.cancel();
+      } catch {
+        /* corpo já descartado */
+      }
+    }
+
+    const linha = (amostra.split(/\r?\n/)[0] || "").trim().slice(0, 120);
+    // Nunca devolve nada que pareça uma URL (poderia conter credenciais).
+    const primeiraLinha = /:\/\//.test(linha) ? "" : linha;
+
+    return {
+      rotulo,
+      ok: resposta.ok,
+      status: resposta.status,
+      servidor: resposta.headers.get("Server") || "",
+      tipo: resposta.headers.get("Content-Type") || "",
+      tamanho: resposta.headers.get("Content-Length") || null,
+      amostraBytes,
+      primeiraLinha,
+      pareceM3U: /^#EXTM3U/i.test(linha),
+      pareceNginx: /nginx/i.test(amostra.slice(0, 200)),
+    };
+  } catch (erro) {
+    return { rotulo, ok: false, erro: mensagemSegura(erro) };
+  }
 }
 
 /* ------------------------------------------------------------------ */

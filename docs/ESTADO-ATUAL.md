@@ -376,6 +376,11 @@ tiver um proxy HTTPS. O PWA já usava `PROXY_URL` para detectar `server.py`;
 agora existe um Worker pronto em `proxy/`:
 
 - `/api/status` — detecção pelo `source.js`;
+- `/api/selftest` — testa o provedor a partir do datacenter Cloudflare que
+  atendeu a requisição e devolve `status`, `servidor`, `pareceM3U`, `colo` e
+  `pais` (sem expor a URL). Serve para separar **bloqueio geográfico** de
+  **bloqueio de datacenter**: se a página for aberta no Brasil e o `colo` vier
+  `GRU`, o egress foi brasileiro;
 - `/api/playlist-remote?url=...` — baixa a M3U com User-Agent/Referer;
 - `/api/proxy?url=...` — repassa streams e reescreve HLS/DASH para que
   segmentos, chaves e init maps também passem pelo proxy;
@@ -404,7 +409,9 @@ Passos pendentes:
    `ALLOWED_HOSTS`, `npx wrangler deploy`) ou copiar
    `proxy/workflow-proxy.yml` para `.github/workflows/proxy.yml` pela
    interface do GitHub, configurar os secrets da Cloudflare e rodar o workflow
-   **Proxy HTTPS**.
+   **Proxy HTTPS**. Depois, gravar a URL real da playlist como secret
+   `PROVIDER_PLAYLIST_URL` (`npx wrangler secret put PROVIDER_PLAYLIST_URL`)
+   para liberar o `/api/selftest`.
 2. Rodar o diagnóstico na rede do provedor com `--proxy` e confirmar
    `Playlist: OK` e `Stream: OK · manifesto sim · reescrito sim`.
 3. Colar a URL em **Ajustes → Servidor/proxy** no PWA (ou em `PROXY_URL`) e

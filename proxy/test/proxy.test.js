@@ -193,6 +193,97 @@ test("/api/playlist-remote repassa a M3U sem expor a URL", async (t) => {
   assert.equal(resposta.headers.get("x-eftv-proxy"), "playlist");
 });
 
+test("/api/selftest exige PROVIDER_TEST_URLS configurada", async () => {
+  const request = new Request("https://proxy.example/api/selftest");
+  const resposta = await worker.fetch(request, ENV);
+
+  assert.equal(resposta.status, 400);
+  const dados = await resposta.json();
+  assert.equal(dados.ok, false);
+  assert.match(dados.error, /PROVIDER_TEST_URLS/);
+});
+
+test("/api/selftest exige a chave quando SELFTEST_KEY está definida", async () => {
+  const request = new Request("https://proxy.example/api/selftest");
+  const resposta = await worker.fetch(request, {
+    ...ENV,
+    PROVIDER_TEST_URLS: "http://rtv30t.com/get.php?type=m3u_plus",
+    SELFTEST_KEY: "segredo",
+  });
+
+  assert.equal(resposta.status, 403);
+  const dados = await resposta.json();
+  assert.equal(dados.ok, false);
+});
+
+test("/api/selftest relata bloqueio do provedor sem expor a URL", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  const playlist = "http://rtv30t.com/get.php?username=u&password=p&type=m3u_plus";
+  globalThis.fetch = async (url) => {
+    assert.equal(String(url), playlist);
+    return new Response("<html><body>Welcome to nginx!</body></html>", {
+      status: 200,
+      headers: { "Content-Type": "text/html", Server: "nginx" },
+    });
+  };
+
+  const request = new Request("https://proxy.example/api/selftest?key=segredo");
+  const resposta = await worker.fetch(request, {
+    ...ENV,
+    PROVIDER_TEST_URLS: playlist,
+    SELFTEST_KEY: "segredo",
+  });
+  const dados = await resposta.json();
+
+  assert.equal(resposta.status, 200);
+  assert.equal(dados.ok, true);
+  assert.equal(dados.alvos.length, 1);
+  assert.equal(dados.alvos[0].rotulo, "playlist");
+  assert.equal(dados.alvos[0].status, 200);
+  assert.equal(dados.alvos[0].servidor, "nginx");
+  assert.equal(dados.alvos[0].pareceM3U, false);
+  assert.equal(dados.alvos[0].pareceNginx, true);
+  assert.doesNotMatch(JSON.stringify(dados), /password=p/);
+});
+
+test("/api/selftest identifica M3U e stream na mesma chamada", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  globalThis.fetch = async (url) => {
+    const alvo = String(url);
+    if (alvo.includes("get.php")) {
+      return new Response("#EXTM3U\n#EXTINF:-1,Canal\nhttp://rtv30t.com/live/1.ts\n", {
+        status: 200,
+        headers: { "Content-Type": "audio/x-mpegurl" },
+      });
+    }
+    return new Response(new Uint8Array([0x47, 0x40, 0x11, 0x10]), {
+      status: 206,
+      headers: { "Content-Type": "video/mp2t" },
+    });
+  };
+
+  const request = new Request("https://proxy.example/api/selftest");
+  const resposta = await worker.fetch(request, {
+    ...ENV,
+    PROVIDER_TEST_URLS:
+      "http://rtv30t.com/get.php?type=m3u_plus\nhttp://rtv30t.com/live/u/p/1.ts",
+  });
+  const dados = await resposta.json();
+
+  assert.equal(dados.alvos.length, 2);
+  assert.equal(dados.alvos[0].pareceM3U, true);
+  assert.equal(dados.alvos[0].primeiraLinha, "#EXTM3U");
+  assert.equal(dados.alvos[1].rotulo, "stream-1");
+  assert.equal(dados.alvos[1].status, 206);
+  assert.equal(dados.alvos[1].tipo, "video/mp2t");
+});
+
 test("rewriteDash reescreve BaseURL e atributos de segmento", () => {
   const mpd = [
     '<MPD><BaseURL>http://rtv30t.com/vod/</BaseURL>',
