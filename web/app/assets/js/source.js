@@ -262,7 +262,7 @@
    * da sessão. A M3U (com credenciais) nunca passa pelo navegador: só o token
    * curto e o id do aparelho.
    */
-  async function importarBackend() {
+  async function importarBackend(tentativa = true) {
     if (!status.disponivel) return null;
     const sessao = store.getSession();
     if (!sessao || !sessao.access) return null;
@@ -275,6 +275,14 @@
         api_url: cfg.API_URL || "https://eftv.onrender.com",
       }),
     });
+    if (resposta.status === 401 && tentativa) {
+      // Access token expirado: renova (o refresh continua no navegador; a M3U
+      // não) e tenta de novo com o token novo.
+      const api = window.EFTV_API;
+      if (api && api.renovarSessao && (await api.renovarSessao())) {
+        return importarBackend(false);
+      }
+    }
     if (!resposta.ok) {
       let detalhe = "";
       try {

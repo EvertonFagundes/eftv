@@ -561,6 +561,12 @@ class FetchError(Exception):
     pass
 
 
+class BackendAuthError(Exception):
+    """O backend recusou o token: o navegador deve renovar a sessao."""
+
+    pass
+
+
 def is_http_url(value: str) -> bool:
     try:
         parts = urlsplit(value)
@@ -1635,6 +1641,8 @@ class Handler(SimpleHTTPRequestHandler):
             self._error("Rota não encontrada.", 404)
         except ValueError as exc:
             self._error(str(exc), 400)
+        except BackendAuthError as exc:
+            self._error(str(exc), 401)
         except FetchError as exc:
             self._error(str(exc), 502)
         except BrokenPipeError:
@@ -1766,6 +1774,8 @@ class Handler(SimpleHTTPRequestHandler):
                 raw = resp.read(MAX_PLAYLIST_BYTES + 1)
                 final_url = resp.geturl()
         except HTTPError as exc:
+            if exc.code == 401:
+                raise BackendAuthError("Sessao expirada. Renove o acesso.") from exc
             raise ValueError(f"O backend respondeu HTTP {exc.code}. Entre novamente na conta.") from exc
         except (URLError, TimeoutError, OSError) as exc:
             raise ValueError(f"Não foi possível falar com o backend: {exc}") from exc

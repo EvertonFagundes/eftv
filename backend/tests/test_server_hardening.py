@@ -3,6 +3,7 @@ import http.client
 import importlib.util
 import socket
 import threading
+import urllib.error
 from pathlib import Path
 
 import pytest
@@ -205,6 +206,31 @@ def test_ref_desconhecida_nao_resolve():
 )
 def test_backend_url_permitida(api_url, esperado):
     assert server.backend_url_permitida(api_url) is esperado
+
+
+def test_importar_backend_401_vira_erro_de_sessao(monkeypatch):
+    """Token vencido no backend vira 401 no servidor local (o PWA renova)."""
+
+    def falhar(*args, **kwargs):
+        raise urllib.error.HTTPError(
+            "https://eftv.onrender.com/player/playlist-text",
+            401,
+            "Unauthorized",
+            {},
+            None,
+        )
+
+    monkeypatch.setattr(server, "abrir_url_resiliente", falhar)
+    handler = object.__new__(server.Handler)
+
+    with pytest.raises(server.BackendAuthError):
+        handler._importar_backend(
+            {
+                "access_token": "token",
+                "device_id": "device",
+                "api_url": "https://eftv.onrender.com",
+            }
+        )
 
 
 def test_resposta_do_servidor_local_tem_headers_de_seguranca(monkeypatch, tmp_path):

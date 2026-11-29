@@ -40,7 +40,7 @@
 - [ ] **Validar no aparelho** a ficha completa, o pôster da API e o link da
   fonte em um filme e em uma série reais.
 
-## Segurança: playlist e credenciais fora do navegador (1.4.4, 28/11/2026)
+## Segurança: playlist e credenciais fora do navegador (1.4.5, 28/11/2026)
 
 - [x] **`app.py` removido**: tinha senha padrão hardcoded (`EFTV_API_PASSWORD`)
   e mostrava a senha na página inicial. Não estava no ar (Render usa
@@ -63,12 +63,16 @@
 - [x] **Headers de segurança no `server.py`**: CSP, `nosniff`,
   `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,
   `Permissions-Policy`, COOP em todas as respostas.
-- [x] **PWA 1.4.4 (SW `eftv-web-v17`)**: reprodução resolve a URL pelo slug no
+- [x] **PWA 1.4.5 (SW `eftv-web-v18`)**: reprodução resolve a URL pelo slug no
   servidor local; item real sem URL mostra erro em vez do vídeo de demonstração.
+  Se o access token venceu, `importarBackend()` renova a sessão (`/auth/refresh`)
+  e tenta de novo; o servidor local mapeia 401 do backend para 401 e o PWA
+  reenvia o token novo, sem buscar a playlist no navegador.
 - [x] **Validado no navegador real (localhost:3000)**: catálogo `fonte=local`
   com 50.000 itens e nenhum `url`; canal tocou com
   `src=/api/proxy?ref=…`; cache `sanitizado: true`; `/api/canal` devolve só
-  refs. Testes do backend: 350 passando.
+  refs. Sem sessão, o catálogo local continua tocando. Testes do backend: 351
+  passando; `node web/tools/testar-app.js` completo.
 
 ## Capas de série na web (1.4.3, 28/11/2026)
 

@@ -358,6 +358,10 @@
     async consultarCodigoTV(codigo) {
       return request("/auth/device-code/poll?code=" + encodeURIComponent(codigo));
     },
+
+    // Renova o access token (usado pela importação segura da playlist, que
+    // fala com o servidor local e não passa pelo `request`).
+    renovarSessao: tentarRefresh,
   };
 
   window.EFTV_API = api;

@@ -196,6 +196,7 @@ function verificar(condicao, mensagem) {
         canais: window.EFTV_CATALOG ? window.EFTV_CATALOG.canais.length : -1,
         bannerAtualizacao: !document.querySelector('#update-banner').classList.contains('hidden'),
         versao: document.querySelector('#app-version').textContent,
+        versaoConfig: window.EFTV_CONFIG ? window.EFTV_CONFIG.APP_VERSION : "",
         categoriaLabel: document.querySelector('#categoria-label')?.textContent || "",
         adultoEscondido: document.querySelector('#settings-privacidade')?.classList.contains('hidden'),
         alertaCatalogo: document.querySelector('#catalog-alert')?.textContent.trim() || "",
@@ -216,7 +217,10 @@ function verificar(condicao, mensagem) {
     verificar(inicial.trialBanner === true, "aviso de fim de teste existe");
     verificar(inicial.proxyCampo === true, "ajuste de proxy local existe");
     verificar(inicial.overscanCampo === true, "ajuste de overscan existe");
-    verificar(inicial.versao.includes("1.4.3"), "versão web exibida");
+    verificar(
+      inicial.versaoConfig && inicial.versao.includes(inicial.versaoConfig),
+      "versão web exibida"
+    );
     verificar(
       inicial.categoriaLabel.includes("Categoria:") && inicial.categoriaLabel.includes("Todos"),
       "botão de categoria mostra 'Categoria: Todos'"
