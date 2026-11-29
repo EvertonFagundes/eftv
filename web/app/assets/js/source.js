@@ -21,6 +21,7 @@
     versao: "",
     canais: 0,
     playlists: 0,
+    atualizadoEm: "",
   };
 
   let deteccao = null;
@@ -105,6 +106,7 @@
       status.versao = "";
       status.canais = 0;
       status.playlists = 0;
+      status.atualizadoEm = "";
 
       async function consultar(base, mesmoServidor) {
         const alvo = (base || "") + "/api/status";
@@ -125,6 +127,7 @@
           status.versao = dados.versao || "";
           status.canais = Number(dados.canais) || 0;
           status.playlists = Number(dados.playlists) || 0;
+          status.atualizadoEm = String(dados.atualizadoEm || "");
           status.motivo = mesmoServidor ? "servidor local na mesma origem" : "proxy local configurado";
           return true;
         } catch (_) {
@@ -161,6 +164,18 @@
     deteccao = null;
     status.testado = false;
     return detectar(true);
+  }
+
+  /**
+   * O catálogo local já está atualizado? Evita reimportar a M3U inteira do
+   * backend (dezenas de MB) a cada abertura do app.
+   */
+  function catalogoFresco(ttlMs = 6 * 60 * 60 * 1000) {
+    if (!status.disponivel || !status.playlists || !status.canais || !status.atualizadoEm) {
+      return false;
+    }
+    const quando = Date.parse(status.atualizadoEm);
+    return Number.isFinite(quando) && Date.now() - quando < ttlMs;
   }
 
   function varianteHls(url) {
@@ -291,7 +306,18 @@
       } catch (_) {}
       throw new Error(detalhe || "Não foi possível importar a playlist no servidor local.");
     }
-    return resposta.json();
+    const dados = await resposta.json();
+    // O /api/status foi lido antes da importação; atualiza a versão local para
+    // o cache não ser considerado vencido logo depois de importar.
+    const resumo = dados && dados.playlist;
+    if (resumo) {
+      if (resumo.updatedAt || resumo.updated_at) {
+        status.atualizadoEm = String(resumo.updatedAt || resumo.updated_at);
+      }
+      if (resumo.count !== undefined) status.canais = Number(resumo.count) || status.canais;
+      status.playlists = Math.max(status.playlists, 1);
+    }
+    return dados;
   }
 
   function absolutizarCanal(canal) {
@@ -331,6 +357,7 @@
     absoluta,
     varianteHls,
     ehUrlProxy,
+    catalogoFresco,
     status: () => ({ ...status }),
     statusTexto,
   };

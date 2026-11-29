@@ -40,6 +40,28 @@
 - [ ] **Validar no aparelho** a ficha completa, o pôster da API e o link da
   fonte em um filme e em uma série reais.
 
+## Conexão limpa: cache por versão e menos reimportações (1.4.7, 29/11/2026)
+
+- [x] **`/api/status` expõe `atualizadoEm`**: o PWA sabe a versão do catálogo
+  local sem baixá-lo.
+- [x] **IndexedDB reaproveitado por versão**: enquanto o `atualizadoEm` do
+  servidor não muda, o app usa o catálogo salvo mesmo depois das 6h; só baixa
+  os ~12 MB quando a lista muda de verdade.
+- [x] **Importação sob demanda**: a M3U do backend (dezenas de MB) só é
+  reimportada quando o catálogo local está vazio, venceu (6h) ou o usuário toca
+  em “Atualizar”. Antes, toda abertura com sessão reimportava a lista inteira.
+- [x] **`carregarLocal` com cache**: abrir o app sem login não baixa o catálogo
+  de novo se a versão do servidor não mudou.
+- [x] **Logos e capas com cache**: o proxy envia
+  `Cache-Control: public, max-age=86400, immutable` para imagens; streams e
+  manifests continuam `no-store`. Evita rebaixar cada logo a cada rolagem.
+- [x] **Timeout correto**: a importação usa `PLAYLIST_TIMEOUT` (90 s), não o
+  timeout curto de stream.
+- [x] **PWA 1.4.7 (SW `eftv-web-v20`)**.
+- [x] **Validado no navegador**: primeira carga fez só `/api/catalogo.json`
+  (sem `from-backend`); a segunda não fez nenhuma requisição (463 ms lendo o
+  IndexedDB); logo respondeu com cache de 1 dia.
+
 ## Placeholder sem texto de demonstração (1.4.6, 29/11/2026)
 
 - [x] **`placeholder-poster.svg`**: removido o texto “Conteúdo de demonstração —

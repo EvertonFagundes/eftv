@@ -1468,6 +1468,13 @@ class Handler(SimpleHTTPRequestHandler):
             store = load_store()
             playlists = store.get("playlists", [])
             total_canais = sum(len(p.get("channels", [])) for p in playlists)
+            # Versao do catalogo local: o PWA usa isso para reaproveitar o
+            # IndexedDB sem baixar os 12 MB de novo quando nada mudou.
+            atualizado_em = ""
+            for playlist in playlists:
+                valor = playlist.get("updated_at") or playlist.get("imported_at") or ""
+                if valor > atualizado_em:
+                    atualizado_em = valor
             escuta = self.server.server_address[0]
             urls = urls_de_acesso(self.server.server_address[1], escuta)
             self._send_json(
@@ -1481,6 +1488,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "rede": len(urls) > 1,
                     "playlists": len(playlists),
                     "canais": total_canais,
+                    "atualizadoEm": atualizado_em,
                     "python": platform.python_version(),
                     "plataforma": platform.system(),
                     "android": eh_android(),
@@ -1770,7 +1778,7 @@ class Handler(SimpleHTTPRequestHandler):
             },
         )
         try:
-            with abrir_url_resiliente(req, timeout=FETCH_TIMEOUT) as resp:
+            with abrir_url_resiliente(req, timeout=PLAYLIST_TIMEOUT) as resp:
                 raw = resp.read(MAX_PLAYLIST_BYTES + 1)
                 final_url = resp.geturl()
         except HTTPError as exc:
@@ -2127,7 +2135,16 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_header("Connection", "close")
                 self.close_connection = True
             self.send_header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
-            self.send_header("Cache-Control", "no-store")
+            # Logos e capas não mudam a cada abertura: deixar o navegador
+            # cachear evita baixar a mesma imagem do provedor a cada rolagem.
+            # Streams e manifests continuam sem cache.
+            is_image = ctype.startswith("image/") or path.endswith(
+                (".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".svg")
+            )
+            self.send_header(
+                "Cache-Control",
+                "public, max-age=86400, immutable" if is_image else "no-store",
+            )
             self._cors_publico()
             self.end_headers()
             if first:

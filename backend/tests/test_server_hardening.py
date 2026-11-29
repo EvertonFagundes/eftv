@@ -1,9 +1,11 @@
 # tests/test_server_hardening.py - Proxy local e mascaramento de URLs
 import http.client
 import importlib.util
+import json
 import socket
 import threading
 import urllib.error
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -173,6 +175,103 @@ def test_catalogo_json_tem_cors_para_o_pwa(monkeypatch, tmp_path):
     finally:
         servidor.shutdown()
         servidor.server_close()
+
+
+def test_status_informa_versao_do_catalogo(monkeypatch, tmp_path):
+    """O PWA reaproveita o IndexedDB enquanto a versao do servidor nao muda."""
+    monkeypatch.setattr(server, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(server, "STORE_PATH", str(tmp_path / "playlists.json"))
+    server.save_store(
+        {
+            "playlists": [
+                {
+                    "id": "p1",
+                    "name": "Backend EFTV",
+                    "url": "https://eftv.onrender.com/player/playlist-text",
+                    "channels": [{"name": "Canal 1"}],
+                    "imported_at": "2026-11-29T01:00:00+00:00",
+                    "updated_at": "2026-11-29T02:00:00+00:00",
+                }
+            ]
+        }
+    )
+
+    servidor = server.Servidor(("127.0.0.1", 0), server.Handler)
+    thread = threading.Thread(target=servidor.serve_forever, daemon=True)
+    thread.start()
+    try:
+        porta = servidor.server_address[1]
+        conexao = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+        conexao.request("GET", "/api/status")
+        resposta = conexao.getresponse()
+        try:
+            assert resposta.status == 200
+            corpo = resposta.read().decode("utf-8")
+        finally:
+            conexao.close()
+    finally:
+        servidor.shutdown()
+        servidor.server_close()
+
+    dados = json.loads(corpo)
+    assert dados["atualizadoEm"] == "2026-11-29T02:00:00+00:00"
+    assert dados["playlists"] == 1
+    assert dados["canais"] == 1
+
+
+class _OrigemFalsa(BaseHTTPRequestHandler):
+    """Servidor de origem minimo para testar o cache de imagens do proxy."""
+
+    def do_GET(self):  # noqa: N802
+        if self.path.startswith("/logo.png"):
+            corpo = b"\x89PNG\r\n\x1a\n"
+            tipo = "image/png"
+        else:
+            corpo = b"segmento"
+            tipo = "application/octet-stream"
+        self.send_response(200)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(corpo)))
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def log_message(self, *args):
+        return None
+
+
+@pytest.mark.parametrize(
+    ("caminho", "cache_esperado"),
+    [("/logo.png", "max-age=86400"), ("/segmento.ts", "no-store")],
+)
+def test_proxy_cacheia_imagens_mas_nao_streams(monkeypatch, tmp_path, caminho, cache_esperado):
+    monkeypatch.setattr(server, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(server, "STORE_PATH", str(tmp_path / "playlists.json"))
+    monkeypatch.setattr(server, "proxy_alvo_permitido", lambda _url: True)
+
+    origem = ThreadingHTTPServer(("127.0.0.1", 0), _OrigemFalsa)
+    thread_origem = threading.Thread(target=origem.serve_forever, daemon=True)
+    thread_origem.start()
+    ref = server.url_ref(f"http://127.0.0.1:{origem.server_address[1]}{caminho}")
+
+    servidor = server.Servidor(("127.0.0.1", 0), server.Handler)
+    thread = threading.Thread(target=servidor.serve_forever, daemon=True)
+    thread.start()
+    try:
+        porta = servidor.server_address[1]
+        conexao = http.client.HTTPConnection("127.0.0.1", porta, timeout=10)
+        conexao.request("GET", f"/api/proxy?ref={ref}")
+        resposta = conexao.getresponse()
+        try:
+            assert resposta.status == 200
+            assert cache_esperado in (resposta.getheader("Cache-Control") or "")
+            resposta.read()
+        finally:
+            conexao.close()
+    finally:
+        servidor.shutdown()
+        servidor.server_close()
+        origem.shutdown()
+        origem.server_close()
 
 
 def test_proxy_url_uses_opaque_ref_not_the_stream_url():

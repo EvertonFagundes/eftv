@@ -206,23 +206,31 @@
       let cache = await store.getCatalogCacheAsync();
       // Detecta o server.py mesmo quando o catálogo vem do backend: é o que
       // ativa o proxy dos streams na mesma origem (localhost/LAN).
+      let estadoLocal = null;
       if (source) {
         try {
-          await source.detectar();
+          estadoLocal = await source.detectar();
         } catch (_) {}
       }
-      if (cache && cache.fonte === "local") {
-        const estado = await source.detectar();
-        if (!estado.disponivel) cache = null;
+      if (cache && cache.fonte === "local" && !(estadoLocal && estadoLocal.disponivel)) {
+        cache = null;
       }
       const seisHoras = 6 * 60 * 60 * 1000;
+      const versaoLocal =
+        estadoLocal && estadoLocal.disponivel ? estadoLocal.atualizadoEm || "" : "";
+      // Catálogo local vale enquanto a versão do servidor não muda: evita
+      // baixar os ~12 MB de novo em toda abertura. Os demais usam a janela 6h.
+      const mesmaVersao =
+        !!(cache && cache.fonte === "local" && cache.fonteAtualizadaEm && versaoLocal) &&
+        cache.fonteAtualizadaEm === versaoLocal;
+      const dentroDaJanela = !!(cache && cache.salvoEm && Date.now() - cache.salvoEm < seisHoras);
       if (
         !forcar &&
         cache &&
         cache.version === 3 &&
         cache.salvoEm &&
         !cache.demo &&
-        Date.now() - cache.salvoEm < seisHoras &&
+        (mesmaVersao || dentroDaJanela) &&
         Array.isArray(cache.canais) &&
         cache.canais.length &&
         // Cache sem URLs só serve para o modo local; no caminho do backend é
@@ -246,7 +254,7 @@
       let erro = null;
 
       try {
-        const dados = await this._buscar();
+        const dados = await this._buscar(forcar);
         if (!dados || !dados.canais.length) throw new Error("O catálogo veio vazio.");
         this.aplicar(
           dados.canais,
@@ -263,6 +271,8 @@
           demo: false,
           local: this.local,
           sanitizado: true,
+          fonteAtualizadaEm:
+            dados.fonte === "local" && source ? source.status().atualizadoEm || "" : "",
         });
         return this;
       } catch (e) {
@@ -299,10 +309,41 @@
      * Modo self-hosted: carrega o catálogo magro do server.py sem login.
      * As URLs só são resolvidas em /api/canal quando o canal é aberto.
      */
-    async carregarLocal() {
+    async carregarLocal(forcar = false) {
       try {
         const estado = await source.detectar();
         if (!estado.disponivel) return false;
+
+        // Sem forçar, reaproveita o IndexedDB quando a versão do servidor não
+        // mudou. Antes, abrir o app sem login baixava o catálogo inteiro
+        // (~12 MB) mesmo com tudo igual.
+        if (!forcar) {
+          const cache = await store.getCatalogCacheAsync();
+          const versao = source.status().atualizadoEm || "";
+          const mesmaVersao =
+            !!(cache && cache.fonte === "local" && cache.fonteAtualizadaEm && versao) &&
+            cache.fonteAtualizadaEm === versao;
+          const seisHoras = 6 * 60 * 60 * 1000;
+          const dentroDaJanela = !!(
+            cache &&
+            cache.salvoEm &&
+            Date.now() - cache.salvoEm < seisHoras
+          );
+          if (
+            cache &&
+            cache.version === 3 &&
+            cache.sanitizado &&
+            cache.fonte === "local" &&
+            !cache.demo &&
+            Array.isArray(cache.canais) &&
+            cache.canais.length &&
+            (mesmaVersao || dentroDaJanela)
+          ) {
+            this.aplicar(cache.canais, cache.categorias, false, "local", true);
+            return true;
+          }
+        }
+
         const dados = await source.catalogoLocal();
         if (!dados) return false;
         const normalizado = normalizarCanaisLocal(dados);
@@ -327,6 +368,7 @@
           demo: false,
           local: true,
           sanitizado: true,
+          fonteAtualizadaEm: source.status().atualizadoEm || "",
         });
         return true;
       } catch (e) {
@@ -345,7 +387,7 @@
      * 5. catálogo centralizado de /channels.
      * A URL e o texto nunca são logados.
      */
-    async _buscar() {
+    async _buscar(forcar = false) {
       const temSessao = !!store.getSession();
       const embutida = String(window.EFTV_CONFIG.PLAYLIST_URL || "").trim();
 
@@ -355,8 +397,13 @@
         try {
           const estado = await source.detectar();
           if (estado.disponivel) {
-            await source.importarBackend();
-            const local = await this.carregarLocal();
+            // Só reimporta a M3U inteira quando o catálogo local está vazio,
+            // venceu ou o usuário pediu "Atualizar". Isso evita baixar dezenas
+            // de MB do backend a cada abertura.
+            if (forcar || !source.catalogoFresco()) {
+              await source.importarBackend();
+            }
+            const local = await this.carregarLocal(true);
             if (local) {
               return { canais: this.canais, categorias: this.categorias, fonte: "local" };
             }

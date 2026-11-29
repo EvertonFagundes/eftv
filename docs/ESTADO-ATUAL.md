@@ -18,7 +18,7 @@ contexto. Leia junto com `TODO.md`.
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.32) |
 | Backend | **1.2.9** em produção (deploy pelo CI em 28/11) — Render, `https://eftv.onrender.com` |
 | Feed de versão | `version.json` anexado à release `v1.5.33`; lido pelo backend 1.2.9 |
-| PWA web | **1.4.6** — SW `eftv-web-v19` (<https://evertonfagundes.github.io/eftv/web/app/>) |
+| PWA web | **1.4.7** — SW `eftv-web-v20` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
 Commits recentes:
@@ -110,9 +110,15 @@ O endpoint do backend está implementado e deployado:
   reserva da logo e o link da fonte clicável.
 - Testes: `.\gradlew.bat :app:testDebugUnitTest` e `assembleRelease`.
 
-### Web/PWA (versão 1.4.6)
+### Web/PWA (versão 1.4.7)
 
 - Publicado em <https://evertonfagundes.github.io/eftv/web/app/> (GitHub Pages).
+- **Conexão limpa (1.4.7, SW `eftv-web-v20`)**: o `/api/status` informa
+  `atualizadoEm`; o PWA reaproveita o IndexedDB enquanto a versão não muda e só
+  reimporta a M3U do backend quando o catálogo local está vazio, venceu (6h) ou
+  o usuário pede “Atualizar”. Logos/capas passam a ter cache de 1 dia no proxy;
+  streams e manifests continuam sem cache. Validado: primeira carga só baixou
+  `/api/catalogo.json`; a segunda não fez requisição.
 - **Placeholder sem “demonstração” (1.4.6, SW `eftv-web-v19`)**: o
   `placeholder-poster.svg` perdeu o texto “Conteúdo de demonstração — configure
   a API para assistir”; mostra só a marca EFTV, já que o catálogo é real.
