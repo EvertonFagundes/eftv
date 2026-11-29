@@ -159,9 +159,11 @@ app.add_middleware(
 # CORS. Wildcard com credenciais e proibido pelo navegador e permitiria
 # qualquer site ler a resposta autenticada; nesse caso desliga credentials.
 _origins = settings.cors_origins
+_cors_regex = (settings.CORS_ORIGIN_REGEX or "").strip() or None
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_origins,
+    allow_origin_regex=_cors_regex,
     allow_credentials="*" not in _origins,
     allow_methods=["*"],
     allow_headers=["*"],

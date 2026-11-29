@@ -138,6 +138,30 @@ def test_default_cors_allows_github_pages(monkeypatch):
 
 
 @pytest.mark.parametrize(
+    ("origem", "esperado"),
+    [
+        ("http://192.168.1.71:3000", True),
+        ("http://192.168.0.10:3000", True),
+        ("http://10.0.0.5:8124", True),
+        ("http://172.16.0.2:3000", True),
+        ("http://172.31.255.1:3000", True),
+        ("http://127.0.0.1:3000", True),
+        ("http://localhost:3000", True),
+        ("https://evertonfagundes.github.io", False),
+        ("https://evil.example.com", False),
+        ("http://8.8.8.8:3000", False),
+        ("http://172.32.0.1:3000", False),
+    ],
+)
+def test_cors_regex_allows_private_network_only(origem, esperado):
+    import re
+
+    settings = Settings(SECRET_KEY="x" * 40, _env_file=None)
+    casou = re.match(settings.CORS_ORIGIN_REGEX, origem) is not None
+    assert casou == esperado
+
+
+@pytest.mark.parametrize(
     "bad",
     ["Generate Value", "generate value", "changeme", "secret", "x" * 10],
 )

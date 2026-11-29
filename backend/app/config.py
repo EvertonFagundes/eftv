@@ -95,6 +95,17 @@ class Settings(BaseSettings):
         "https://app.eftv.com.br,https://evertonfagundes.github.io"
     )
 
+    # Origens de rede local liberadas por padrao (server.py rodando na mesma
+    # maquina ou no celular via Wi-Fi). O IP muda com DHCP, entao casa por
+    # faixa privada em vez de fixar um endereco. Nao inclui hosts publicos.
+    CORS_ORIGIN_REGEX: str = (
+        r"^https?://(localhost|127\.0\.0\.1|"
+        r"10\.\d{1,3}\.\d{1,3}\.\d{1,3}|"
+        r"192\.168\.\d{1,3}\.\d{1,3}|"
+        r"172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})"
+        r"(:\d{1,5})?$"
+    )
+
     # Rate limiting (por identidade, ver services/rate_limit.py)
     RATE_LIMIT_REQUESTS: int = 100
     RATE_LIMIT_WINDOW_SECONDS: int = 60
