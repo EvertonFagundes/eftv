@@ -384,8 +384,13 @@ local faz o proxy dos streams na mesma origem do PWA.
   `http://localhost:3000` (a 8124 não é liberada por padrão).
 - `NO_PROXY=*` foi necessário neste ambiente por causa do proxy HTTP do
   sandbox; numa máquina normal sem esse proxy o `server.py` conecta direto.
+- **Celular na mesma rede Wi-Fi**: rode `python server.py --lan` e abra
+  `http://<IP-da-maquina>:3000/web/app/` no celular. O backend passou a liberar
+  CORS para `localhost` e IPs privados (`CORS_ORIGIN_REGEX`, faixas
+  `10.x`, `172.16-31.x` e `192.168.x`), então o catálogo do Render carrega
+  nessa origem sem depender de IP fixo.
 - **Ainda falta** um proxy HTTPS público para o PWA do GitHub Pages (fora do
-  localhost): Worker Cloudflare (requer conta) ou Quick Tunnel
+  localhost e da rede local): Worker Cloudflare (requer conta) ou Quick Tunnel
   (`node web/tools/tunel.js`, sem conta, URL muda a cada execução).
 
 ### Outras hipóteses, em ordem

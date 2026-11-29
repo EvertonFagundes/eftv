@@ -131,9 +131,13 @@ proxy dos streams na mesma origem do PWA.
   `http://localhost:3000` (a 8124 não é liberada por padrão).
 - [x] **`NO_PROXY=*`**: necessário neste ambiente por causa do proxy HTTP do
   sandbox; numa máquina normal sem esse proxy o `server.py` funciona direto.
-- [ ] **HTTPS público**: para usar no PWA do GitHub Pages (fora do localhost) é
-  preciso um proxy HTTPS — Worker Cloudflare (requer conta) ou Quick Tunnel
-  (`node web/tools/tunel.js`, sem conta, URL muda a cada execução).
+- [x] **Celular na mesma rede Wi-Fi**: `python server.py --lan` e abrir
+  `http://<IP-da-maquina>:3000/web/app/`. O backend libera CORS para
+  `localhost` e IPs privados (`CORS_ORIGIN_REGEX`), então o catálogo carrega
+  nessa origem mesmo com o IP mudando por DHCP.
+- [ ] **HTTPS público**: para usar no PWA do GitHub Pages (fora do localhost e
+  da rede local) é preciso um proxy HTTPS — Worker Cloudflare (requer conta) ou
+  Quick Tunnel (`node web/tools/tunel.js`, sem conta, URL muda a cada execução).
 
 ## Correção de 27/11/2026 — keepalive e importação em dados móveis
 
