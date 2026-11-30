@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 30/11/2026, ~16:20 (America/Sao_Paulo).
+Última atualização: 30/11/2026, ~17:21 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -24,9 +24,10 @@ contexto. Leia junto com `TODO.md`.
 Commits recentes:
 
 ```
+1b106e9 docs: registra release 1.5.35 (60) e o SHA-256 do APK
+97151aa fix(android): corrige fechamento na importacao de listas grandes e publica 1.5.35 (60)
+5d01300 docs: confirma release 1.5.34 e o feed 59/1.5.34
 9c68ed2 fix(android): corrige abertura em aparelhos com paginas de 16 KB e publica 1.5.34 (59)
-32e3a16 feat: index da raiz usa o frontend do PWA servido pelo server.py
-7d31ece feat: selftest testa streams frescos da playlist e registra diagnostico do CDN
 ```
 
 ---
