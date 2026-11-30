@@ -195,6 +195,20 @@
     });
   }
 
+  // Páginas que reaproveitam este app em outra pasta (ex.: index.html da raiz
+  // servido pelo server.py) marcam data-sem-sw="1": o sw.js daquela pasta não
+  // é o deste app e cachearia a página errada. Nesse caso, remove o SW antigo
+  // da raiz e segue sem registrar nada.
+  if (document.documentElement.dataset.semSw === "1") {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker
+        .getRegistration("/")
+        .then((registro) => (registro ? registro.unregister() : null))
+        .catch(() => {});
+    }
+    return;
+  }
+
   // Registra o service worker (só em https, localhost ou 127.0.0.1)
   if (
     "serviceWorker" in navigator &&
