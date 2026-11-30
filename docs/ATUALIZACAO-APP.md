@@ -13,8 +13,8 @@ EFTV.
 | Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.35> |
 | APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.35/eftv-v1.5.35.apk> |
 | Metadados | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.35/version.json> |
-| SHA-256 | a confirmar no workflow da release `v1.5.35` |
-| Tamanho | a confirmar no workflow da release `v1.5.35` |
+| SHA-256 | `8e618ab9cea450a9842b645a563f0cf24e1792eaf6e6dd407df044aecc076fa6` |
+| Tamanho | 42.865.077 bytes |
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.34) |
 
 A 1.5.35 corrige o fechamento durante a importação em listas grandes. O
@@ -35,9 +35,10 @@ conferido contra o SHA-256 acima. O DEX contém `UpdateActivity` e
 
 Conferido em 30/11: a 1.5.34 (workflow `46489841577`) foi publicada com
 42.861.841 bytes e todas as `.so` em 16 KB; o feed `GET /app/version` respondeu
-`59/1.5.34`. A 1.5.35 (`versionCode 60`) corrige o fechamento durante a
-importação; o SHA-256 e o tamanho do APK são preenchidos após o workflow da
-release `v1.5.35`.
+`59/1.5.34`. A 1.5.35 (`versionCode 60`) foi publicada pelo workflow
+`46504223046` em 3m59s, com 42.865.077 bytes e SHA-256
+`8e618ab9cea450a9842b645a563f0cf24e1792eaf6e6dd407df044aecc076fa6`; o feed
+responde `60/1.5.35`.
 
 ## Como o cliente usa
 

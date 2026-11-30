@@ -18,10 +18,14 @@
   “A importação foi interrompida” na abertura seguinte.
 - [x] **Testes locais**: `:app:compileDebugKotlin`, `:app:testDebugUnitTest`,
   `python -m py_compile server.py` e `python -m unittest tests.test_server_http`.
-- [ ] **Publicar `v1.5.35` (60)** pelo workflow Android Release e conferir o
-  APK assinado (tamanho, SHA-256, `aapt2 dump badging`).
-- [ ] **Conferir o feed**: `GET /app/version` deve responder `60/1.5.35` e
-  apontar para a release `v1.5.35`.
+- [x] **Publicar `v1.5.35` (60)** pelo workflow Android Release e conferir o
+  APK assinado (tamanho, SHA-256, `aapt2 dump badging`). Run `46504223046`
+  concluído em 3m59s; APK com 42.865.077 bytes, SHA-256
+  `8e618ab9cea450a9842b645a563f0cf24e1792eaf6e6dd407df044aecc076fa6`,
+  `versionCode 60`, `versionName 1.5.35`, ABIs `arm64-v8a`/`x86_64` e a mesma
+  assinatura das versões anteriores.
+- [x] **Conferir o feed**: `GET /app/version` responde `60/1.5.35` e aponta
+  para a release `v1.5.35`.
 - [ ] **Validar no aparelho do cliente**: instalar a 1.5.35 e importar. Se
   ainda fechar, reabrir e copiar o texto do diálogo “A importação foi
   interrompida” (fase, itens, heap e stacktrace).

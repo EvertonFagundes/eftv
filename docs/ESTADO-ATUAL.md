@@ -14,7 +14,7 @@ contexto. Leia junto com `TODO.md`.
 | App Android | **1.5.35 (`versionCode 60`)** — release publicada pelo GitHub Actions |
 | Última tag/release | `v1.5.35` |
 | APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.35/eftv-v1.5.35.apk |
-| SHA-256 do APK | a confirmar no workflow da release `v1.5.35` |
+| SHA-256 do APK | `8e618ab9cea450a9842b645a563f0cf24e1792eaf6e6dd407df044aecc076fa6` (42.865.077 bytes) |
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.34) |
 | Backend | **1.2.9** em produção (deploy pelo CI em 29/11, com catálogo/proxy do Render) — `https://eftv.onrender.com` |
 | Feed de versão | `version.json` anexado à release `v1.5.35`; lido pelo backend 1.2.9 |
@@ -91,8 +91,11 @@ Commits recentes:
 - **Testes desta rodada**: `:app:compileDebugKotlin` e
   `:app:testDebugUnitTest` OK; `python -m py_compile server.py` OK; testes
   `unittest` de `tests/test_server_http.py` OK.
-- **Release**: tag `v1.5.35` dispara o workflow Android Release. O SHA-256 e o
-  tamanho do APK devem ser preenchidos aqui depois do workflow.
+- **Release**: workflow Android Release `46504223046` concluído em 3m59s. APK
+  assinado com 42.865.077 bytes e SHA-256
+  `8e618ab9cea450a9842b645a563f0cf24e1792eaf6e6dd407df044aecc076fa6`;
+  `aapt2` confirma `versionCode 60`, `versionName 1.5.35` e ABIs
+  `arm64-v8a`/`x86_64`. O feed `GET /app/version` responde `60/1.5.35`.
 
 ### Catálogo local (não reimporta a cada abertura)
 
