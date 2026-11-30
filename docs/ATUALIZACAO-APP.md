@@ -13,8 +13,8 @@ EFTV.
 | Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.34> |
 | APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.34/eftv-v1.5.34.apk> |
 | Metadados | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.34/version.json> |
-| SHA-256 | a confirmar após o build do CI |
-| Tamanho | a confirmar após o build do CI |
+| SHA-256 | `319e1ccd542003bb80a91d125b5f20d3bd79dc8db2d8fcec41e0397fec87baa4` |
+| Tamanho | 42.861.841 bytes |
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.33) |
 
 A 1.5.34 corrige a abertura em aparelhos com Android 15/16 e páginas de
@@ -25,6 +25,10 @@ A 1.5.34 corrige a abertura em aparelhos com Android 15/16 e páginas de
 O APK publicado é baixado de volta do GitHub, verificado com `apksigner` e
 conferido contra o SHA-256 acima. O DEX contém `UpdateActivity` e
 `UpdateInstaller`; `minSdk 24`, `targetSdk 34`.
+
+Conferido em 30/11: workflow `46489841577` concluído em 3m23s, APK assinado com
+42.861.841 bytes e todas as `.so` em 16 KB. O feed `GET /app/version` responde
+`59/1.5.34` e aponta para esta release.
 
 ## Como o cliente usa
 

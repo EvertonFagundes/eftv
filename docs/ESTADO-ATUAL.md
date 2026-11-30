@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 30/11/2026, ~16:10 (America/Sao_Paulo).
+Última atualização: 30/11/2026, ~16:20 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -14,7 +14,7 @@ contexto. Leia junto com `TODO.md`.
 | App Android | **1.5.34 (`versionCode 59`)** — release publicada pelo GitHub Actions |
 | Última tag/release | `v1.5.34` |
 | APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.34/eftv-v1.5.34.apk |
-| SHA-256 do APK | a confirmar após o build do CI (tamanho também) |
+| SHA-256 do APK | `319e1ccd542003bb80a91d125b5f20d3bd79dc8db2d8fcec41e0397fec87baa4` (42.861.841 bytes) |
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.33) |
 | Backend | **1.2.9** em produção (deploy pelo CI em 29/11, com catálogo/proxy do Render) — `https://eftv.onrender.com` |
 | Feed de versão | `version.json` anexado à release `v1.5.34`; lido pelo backend 1.2.9 |
@@ -24,9 +24,9 @@ contexto. Leia junto com `TODO.md`.
 Commits recentes:
 
 ```
-7c999c2 docs: registra validacao real dos metadados no PWA
-eb84ecd feat: adiciona metadados completos de filmes e series e publica 1.5.33 (58)
-8c00938 feat: adiciona Pix de 30 dias no checkout e publica 1.5.32 (57)
+9c68ed2 fix(android): corrige abertura em aparelhos com paginas de 16 KB e publica 1.5.34 (59)
+32e3a16 feat: index da raiz usa o frontend do PWA servido pelo server.py
+7d31ece feat: selftest testa streams frescos da playlist e registra diagnostico do CDN
 ```
 
 ---
@@ -55,6 +55,13 @@ eb84ecd feat: adiciona metadados completos de filmes e series e publica 1.5.33 (
   smoke test do `server.py` com Python 3.14 respondeu `/api/status` e carregou
   a playlist fixa. A validação em um aparelho real de 16 KB ainda depende do
   cliente.
+- **Release publicada**: workflow Android Release `46489841577` concluído em
+  3m23s. APK assinado com 42.861.841 bytes e SHA-256
+  `319e1ccd542003bb80a91d125b5f20d3bd79dc8db2d8fcec41e0397fec87baa4`;
+  `aapt2` confirma `versionCode 59`, `versionName 1.5.34` e ABIs
+  `arm64-v8a`/`x86_64`. O feed `GET /app/version` já responde 59/1.5.34. As
+  `notes` ainda vêm do `APP_UPDATE_NOTES` antigo do Render; trocar no painel é
+  opcional.
 
 ### Catálogo local (não reimporta a cada abertura)
 
@@ -630,9 +637,11 @@ repositório. Não commitar credenciais.
    com `app_version_code=58` após a primeira consulta. Não é mais preciso
    editar as env vars de versão a cada release. O código do Pix **já está no
    Render**: o `/openapi.json` de produção expõe `payment_method` com
-   `pix|credit_card|boleto`. O backend 1.2.9 lê o `version.json` da release;
-   conferir `GET /app/version` depois de publicar a v1.5.34 (as env vars
-   `APP_LATEST_*` do `render.yaml` ficam em 59/1.5.34 como reserva).
+   `pix|credit_card|boleto`. O backend 1.2.9 lê o `version.json` da release.
+   Conferido em 30/11: `GET /app/version` responde `59/1.5.34` e aponta para a
+   release `v1.5.34`; as env vars `APP_LATEST_*` do `render.yaml` ficam em
+   59/1.5.34 como reserva. As `notes` ainda vêm do `APP_UPDATE_NOTES` antigo
+   do Render; trocar no painel é opcional.
 3. [ ] Instalar a 1.5.34 no aparelho e testar o ciclo de atualização pelo
    próprio app (abrir o app e ver o aviso na hora; depois download → autorizar →
    instalar por cima). Login, assinatura e dispositivos devem permanecer.

@@ -17,11 +17,17 @@
   login.
 - [x] **Testes**: `:app:testReleaseUnitTest` e `:app:assembleRelease` OK;
   smoke test do servidor com Python 3.14 OK (`/api/status` e playlist fixa).
-- [ ] **Publicar `v1.5.34` (59)** pelo workflow Android Release e conferir o
-  APK assinado (tamanho, SHA-256, `aapt2 dump badging`).
-- [ ] **Conferir o feed da release v1.5.34**: `GET /app/version` deve
-  responder 59/1.5.34 via `version.json`; as env vars `APP_LATEST_*` ficam
-  como reserva (`render.yaml` já está em 59/1.5.34).
+- [x] **Publicar `v1.5.34` (59)** pelo workflow Android Release e conferir o
+  APK assinado (tamanho, SHA-256, `aapt2 dump badging`). Run `46489841577`
+  concluído em 3m23s; APK com 42.861.841 bytes, SHA-256
+  `319e1ccd542003bb80a91d125b5f20d3bd79dc8db2d8fcec41e0397fec87baa4`,
+  assinatura `b23096e6…`, `versionCode 59`, `versionName 1.5.34`, ABIs
+  `arm64-v8a`/`x86_64` e todas as `.so` em 16 KB.
+- [x] **Conferir o feed da release v1.5.34**: `GET /app/version` responde
+  59/1.5.34 e aponta para a release via `version.json`; as env vars
+  `APP_LATEST_*` ficam como reserva (`render.yaml` já está em 59/1.5.34). As
+  `notes` ainda vêm do `APP_UPDATE_NOTES` antigo do Render — troca manual
+  opcional.
 - [ ] **Validar no aparelho do cliente** (modelo/Android/erro exato): instalar
   a 1.5.34 por cima ou limpa; se ainda falhar, o diálogo de startup mostra
   página de memória, ABIs e stacktrace para copiar.
