@@ -3,6 +3,29 @@
 > **Retomada em outra máquina:** leia `docs/ESTADO-ATUAL.md`. Ele tem versões,
 > comandos de teste em 4G, hipóteses e o que falta para concluir.
 
+## Importação interrompida em listas grandes (30/11/2026 — Android 1.5.35)
+
+- [x] **Diagnóstico**: a 1.5.34 instala e abre no SM-A127M (Android 13, 4 KB,
+  `arm64-v8a`, 3,7 GB de RAM), mas o app fecha durante a importação. O maior
+  suspeito é memória: o fallback do backend duplicava a playlist em
+  `String` + `ByteArray`, o proxy Python bufferizava até 128 MB e
+  `OutOfMemoryError` não era capturado.
+- [x] **Correção**: fallback do backend em streaming (`playlistStream`);
+  `/api/playlist-remote` com blocos de 64 KB e `Transfer-Encoding: chunked`
+  no `server.py` do Android e da raiz; parser em passada única; índice de
+  séries mantido só incrementalmente; captura de `Throwable`/OOM no repositório
+  e na UI; `largeHeap="true"`; `ImportTrace`/`CrashLog` persistentes e diálogo
+  “A importação foi interrompida” na abertura seguinte.
+- [x] **Testes locais**: `:app:compileDebugKotlin`, `:app:testDebugUnitTest`,
+  `python -m py_compile server.py` e `python -m unittest tests.test_server_http`.
+- [ ] **Publicar `v1.5.35` (60)** pelo workflow Android Release e conferir o
+  APK assinado (tamanho, SHA-256, `aapt2 dump badging`).
+- [ ] **Conferir o feed**: `GET /app/version` deve responder `60/1.5.35` e
+  apontar para a release `v1.5.35`.
+- [ ] **Validar no aparelho do cliente**: instalar a 1.5.35 e importar. Se
+  ainda fechar, reabrir e copiar o texto do diálogo “A importação foi
+  interrompida” (fase, itens, heap e stacktrace).
+
 ## Correção de abertura em Android 15/16 — 16 KB (30/11/2026 — Android 1.5.34)
 
 - [x] **Diagnóstico**: o APK 1.5.33 (Chaquopy 15/Python 3.12) tem `.so` com
@@ -28,9 +51,10 @@
   `APP_LATEST_*` ficam como reserva (`render.yaml` já está em 59/1.5.34). As
   `notes` ainda vêm do `APP_UPDATE_NOTES` antigo do Render — troca manual
   opcional.
-- [ ] **Validar no aparelho do cliente** (modelo/Android/erro exato): instalar
-  a 1.5.34 por cima ou limpa; se ainda falhar, o diálogo de startup mostra
-  página de memória, ABIs e stacktrace para copiar.
+- [x] **Validar no aparelho do cliente** (modelo/Android/erro exato): a 1.5.34
+  instalou e abriu no SM-A127M (Android 13, 4 KB), mas fechou durante a
+  importação. A correção de memória está na 1.5.35; a validação final continua
+  pendente na seção acima.
 
 ## Catálogo e streams pelo Render, sem o PC ligado (1.4.11, 29/11/2026)
 

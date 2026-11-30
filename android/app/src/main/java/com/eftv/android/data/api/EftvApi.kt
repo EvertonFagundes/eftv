@@ -6,9 +6,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import timber.log.Timber
+import java.io.FilterInputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.zip.GZIPInputStream
 
 /**
  * Cliente HTTP do backend central EFTV (login, renovacao de sessao, entrega da
@@ -285,30 +288,49 @@ class EftvApi(
     }
 
     /**
-     * Texto da playlist buscado pelo backend. Ultimo recurso em operadoras
-     * que bloqueiam tanto o DNS do provedor quanto os servidores de DoH.
+     * Playlist buscada pelo backend, devolvida como stream.
+     *
+     * Ultimo recurso em operadoras que bloqueiam tanto o DNS do provedor
+     * quanto os servidores de DoH. O corpo NAO e lido inteiro aqui: listas
+     * grandes chegavam a dezenas de MB e o String + ByteArray duplicava tudo
+     * no heap do aparelho, derrubando o app no meio da importacao.
      */
-    suspend fun playlistText(accessToken: String): String = withContext(Dispatchers.IO) {
+    suspend fun playlistStream(accessToken: String): InputStream = withContext(Dispatchers.IO) {
         val connection = URL(baseUrl.trimEnd('/') + "/player/playlist-text")
             .openConnection() as HttpURLConnection
+        var entregue = false
         try {
             connection.requestMethod = "GET"
             connection.connectTimeout = 30_000
             connection.readTimeout = 120_000
             connection.setRequestProperty("Accept", "audio/x-mpegurl, */*")
+            // Sem isso o proprio Android pode pedir gzip e o tamanho do corpo
+            // deixa de ser o da playlist descompactada.
+            connection.setRequestProperty("Accept-Encoding", "identity")
             connection.setRequestProperty("Authorization", "Bearer $accessToken")
             deviceId?.let { connection.setRequestProperty("X-Device-Id", it) }
             deviceName?.let { connection.setRequestProperty("X-Device-Name", it) }
 
             val code = connection.responseCode
             if (code !in 200..299) {
-                val detail = runCatching { connection.errorStream?.bufferedReader()?.readText() }
-                    .getOrNull().orEmpty()
+                val detail = runCatching {
+                    connection.errorStream?.bufferedReader()?.use { it.readText() }
+                }.getOrNull().orEmpty()
                 throw ApiException(code, detail.take(300).ifBlank { "HTTP $code" })
             }
-            connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+
+            val encoding = connection.contentEncoding.orEmpty().lowercase()
+            val raw = connection.inputStream
+            val stream = if (encoding.contains("gzip")) GZIPInputStream(raw) else raw
+            entregue = true
+            object : FilterInputStream(stream) {
+                override fun close() {
+                    runCatching { super.close() }
+                    runCatching { connection.disconnect() }
+                }
+            }
         } finally {
-            connection.disconnect()
+            if (!entregue) connection.disconnect()
         }
     }
 

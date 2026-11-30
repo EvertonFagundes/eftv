@@ -977,8 +977,8 @@ class CatalogStore private constructor(context: Context) {
                 runCatching {
                     writePartialMeta(sourceId, updatedAt, committedTotal, importing = false)
                 }
-                runCatching { refreshSeriesIndex() }
-                    .onFailure { seriesIndexReady = false }
+                // Os lotes ja commitados tambem atualizaram series_cards.
+                seriesIndexReady = true
             }
             throw error
         }
@@ -1016,9 +1016,10 @@ class CatalogStore private constructor(context: Context) {
             db.endTransaction()
         }
 
-        // Monta o indice da aba Series uma vez por importacao.
-        runCatching { refreshSeriesIndex() }
-            .onFailure { seriesIndexReady = false }
+        // O indice de series foi mantido incrementalmente junto com os lotes.
+        // Reconstruir tudo aqui repetia a varredura de centenas de milhares de
+        // episodios e virava o pico de CPU/memoria no fim da importacao.
+        seriesIndexReady = true
 
         // Libera o WAL gerado pela importacao assim que possivel.
         runCatching {

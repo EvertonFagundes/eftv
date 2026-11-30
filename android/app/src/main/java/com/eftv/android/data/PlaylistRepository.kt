@@ -55,11 +55,20 @@ class PlaylistRepository(
         catalogStore.metadata(allowImporting = true)?.takeIf { it.sourceId == sourceId }
 
     suspend fun refresh(onProgress: ((Int) -> Unit)? = null): Result = withContext(Dispatchers.IO) {
+        ImportTrace.start(appContext)
         var input: InputStream? = null
         try {
+            ImportTrace.update(appContext, "abrindo playlist")
             input = if (source.url.isNotBlank()) openPlaylistInput() else null
             val playlistInput = input
-            val metadata = catalogStore.replace(sourceId, onProgress) { onChannel ->
+            ImportTrace.update(appContext, "lendo playlist")
+            val metadata = catalogStore.replace(
+                sourceId,
+                onProgress = { count ->
+                    ImportTrace.update(appContext, "gravando lote", count)
+                    onProgress?.invoke(count)
+                },
+            ) { onChannel ->
                 if (playlistInput != null) {
                     playlistInput.bufferedReader(Charsets.UTF_8).use { reader ->
                         M3uParser.parse(reader, playlistBaseUrl, onChannel)
@@ -76,19 +85,33 @@ class PlaylistRepository(
             appContext.deleteFile("catalog.tsv")
             appContext.deleteFile("catalog.tsv.tmp")
 
+            ImportTrace.update(appContext, "finalizando", metadata.total, metadata.total)
             Timber.i("Catalogo importado: %d canais", metadata.total)
+            ImportTrace.finish(appContext)
             Result(metadata)
         } catch (e: CancellationException) {
+            ImportTrace.finish(appContext)
             throw e
-        } catch (e: Exception) {
-            // A mensagem de algumas exceções HTTP traz a URL completa, com
-            // usuário/senha do provedor. O stack trace é registrado mascarado.
-            Timber.e("Falha ao baixar/processar a playlist: %s", LogUtils.redactThrowable(e))
-            val cached = cached()
+        } catch (t: Throwable) {
+            // OutOfMemoryError e outros Error nao eram capturados: o processo
+            // morria sem manter o catalogo parcial nem registrar o motivo.
+            // A mensagem de algumas excecoes HTTP traz a URL completa, com
+            // usuario/senha do provedor; o stack trace e registrado mascarado.
+            ImportTrace.update(
+                appContext,
+                "falhou: ${t.javaClass.simpleName}",
+                ImportTrace.imported,
+                ImportTrace.total,
+            )
+            Timber.e("Falha ao baixar/processar a playlist: %s", LogUtils.redactThrowable(t))
+            val cached = runCatching { cached() }.getOrNull()
             if (cached != null) {
-                Result(cached, fromCache = true, error = e)
+                if (t is Error) CrashLog.record(appContext, t)
+                ImportTrace.finish(appContext)
+                Result(cached, fromCache = true, error = t)
             } else {
-                throw e
+                CrashLog.record(appContext, t)
+                throw t
             }
         } finally {
             runCatching { input?.close() }

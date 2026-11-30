@@ -31,6 +31,7 @@ import com.eftv.android.data.Channel
 import com.eftv.android.data.ChannelKind
 import com.eftv.android.data.ChannelMode
 import com.eftv.android.data.AppScope
+import com.eftv.android.data.CrashLog
 import com.eftv.android.data.DeviceIdentity
 import com.eftv.android.data.LocalServer
 import com.eftv.android.data.LogUtils
@@ -162,7 +163,11 @@ class MainActivity : AppCompatActivity() {
 
         // Se a tela de login nao passou por aqui (sessao/deep link), mostra
         // uma vez o erro de inicializacao do Python em vez de falhar depois.
-        StartupState.showErrorIfNeeded(this)
+        if (!StartupState.showErrorIfNeeded(this)) {
+            // Se a execucao anterior morreu durante a importacao (OOM, falha
+            // nativa), explica o que aconteceu e oferece os detalhes para copiar.
+            StartupState.showImportIssueIfNeeded(this)
+        }
 
         adultEnabled = SettingsActivity.isAdultContentEnabled(this)
 
@@ -974,14 +979,10 @@ class MainActivity : AppCompatActivity() {
         repository = PlaylistRepository(this, source)
         repository.backendFetch = {
             val token = session.accessToken().orEmpty()
-            val texto = api.playlistText(token)
-            // Diagnostico sem expor conteudo (a playlist pode ter credenciais).
-            Timber.w(
-                "Playlist pelo backend: %d bytes, formato=%s",
-                texto.length,
-                if (texto.startsWith("#EXTM3U")) "m3u" else "desconhecido",
-            )
-            texto.byteInputStream(Charsets.UTF_8)
+            // O corpo e consumido como stream pelo parser: nao ha copia da
+            // playlist inteira no heap do aparelho.
+            Timber.i("Baixando playlist pelo backend (stream)")
+            api.playlistStream(token)
         }
     }
 
@@ -1254,6 +1255,27 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     showError(e.message)
                 }
+            } catch (t: Throwable) {
+                // OutOfMemoryError e outros Error nao sao Exception: antes
+                // escapavam daqui e o processo morria no meio da importacao.
+                importingCatalog = false
+                if (!isFinishing) binding.toolbar.subtitle = buildSubtitle()
+                Timber.e(t, "Falha grave ao carregar o catalogo")
+                reportCatalogFailure(t)
+                CrashLog.record(this@MainActivity, t)
+                val mensagem = if (t is OutOfMemoryError) {
+                    getString(
+                        R.string.import_out_of_memory,
+                        NumberFormat.getIntegerInstance().format(importedCount),
+                    )
+                } else {
+                    t.message ?: getString(R.string.load_error)
+                }
+                if (hasContent) {
+                    Toast.makeText(this@MainActivity, mensagem, Toast.LENGTH_LONG).show()
+                } else {
+                    showError(mensagem)
+                }
             } finally {
                 binding.swipeRefresh.isRefreshing = false
             }
@@ -1267,7 +1289,7 @@ class MainActivity : AppCompatActivity() {
      * é DNS do provedor, bloqueio da operadora ou o backend. O relato é
      * mascarado (sem a URL do provedor) e limitado a um por hora por sessão.
      */
-    private fun reportCatalogFailure(e: Exception) {
+    private fun reportCatalogFailure(e: Throwable) {
         val agora = System.currentTimeMillis()
         if (agora - lastCatalogReportAt < CATALOG_REPORT_INTERVAL_MS) return
         lastCatalogReportAt = agora
@@ -1314,10 +1336,19 @@ class MainActivity : AppCompatActivity() {
      */
     private fun revealImportedBatch() {
         lifecycleScope.launch {
-            val partial = withContext(Dispatchers.IO) { repository.partial() }
-            if (!isActive || partial == null || partial.total <= 0) return@launch
-            applyCatalog(partial, keepSelection = true)
-            lastProgressiveRefreshAt = System.currentTimeMillis()
+            try {
+                val partial = withContext(Dispatchers.IO) { repository.partial() }
+                if (!isActive || partial == null || partial.total <= 0) return@launch
+                applyCatalog(partial, keepSelection = true)
+                lastProgressiveRefreshAt = System.currentTimeMillis()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                // A importacao continua em segundo plano: uma falha ao montar
+                // a primeira pagina nao pode derrubar o processo.
+                Timber.e(t, "Falha ao exibir o lote importado")
+                CrashLog.record(this@MainActivity, t)
+            }
         }
     }
 
@@ -1333,27 +1364,34 @@ class MainActivity : AppCompatActivity() {
         lastProgressiveRefreshAt = now
 
         lifecycleScope.launch {
-            val store = repository.catalogStore
-            val group = selectedGroup
-            val query = searchQuery.normalizedForSearch()
-            val mode = selectedMode
-            val kind = selectedKind
-            val excludeAdults = shouldExcludeAdults()
-            val total = withContext(Dispatchers.IO) {
-                if (excludeAdults) {
-                    store.countExcludingAdults(group, query, mode, kind)
-                } else {
-                    store.count(group, query, mode, kind)
+            try {
+                val store = repository.catalogStore
+                val group = selectedGroup
+                val query = searchQuery.normalizedForSearch()
+                val mode = selectedMode
+                val kind = selectedKind
+                val excludeAdults = shouldExcludeAdults()
+                val total = withContext(Dispatchers.IO) {
+                    if (excludeAdults) {
+                        store.countExcludingAdults(group, query, mode, kind)
+                    } else {
+                        store.count(group, query, mode, kind)
+                    }
                 }
-            }
-            if (!isActive) return@launch
+                if (!isActive) return@launch
 
-            channelAdapter.updateTotal(total)
-            binding.toolbar.subtitle = buildSubtitle(total)
-            // Atualiza somente o que esta na tela. As paginas ainda nao vistas
-            // continuam com o placeholder e sao carregadas ao rolar.
-            channelAdapter.loadedPages().forEach { page -> requestPage(page, force = true) }
-            refreshContinueWatching()
+                channelAdapter.updateTotal(total)
+                binding.toolbar.subtitle = buildSubtitle(total)
+                // Atualiza somente o que esta na tela. As paginas ainda nao vistas
+                // continuam com o placeholder e sao carregadas ao rolar.
+                channelAdapter.loadedPages().forEach { page -> requestPage(page, force = true) }
+                refreshContinueWatching()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                // O lote ja esta salvo; so a atualizacao visual falhou.
+                Timber.e(t, "Falha ao atualizar os lotes importados")
+            }
         }
     }
 

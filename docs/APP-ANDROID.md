@@ -1,7 +1,7 @@
 # EFTV Android — documentação técnica
 
 App do assinante para celular, tablet e **Android TV / TV box** (o mesmo APK).
-Versão atual: **1.5.34** (`versionCode 59`) · `minSdk 24` · `targetSdk 34` ·
+Versão atual: **1.5.35** (`versionCode 60`) · `minSdk 24` · `targetSdk 34` ·
 Media3/ExoPlayer 1.3.1 · Kotlin · Chaquopy 17.2 / Python 3.14.
 
 > Regra do projeto: o usuário **não** cadastra playlist no app. O catálogo vem
@@ -113,6 +113,14 @@ de TV pedir o código. Ver `docs/TV.md`.
   (espelhar o celular para uma TV que já tem o EFTV piora qualidade, atraso e
   bateria). Também saíram as permissões `RECORD_AUDIO`,
   `FOREGROUND_SERVICE_MEDIA_PROJECTION` e `CHANGE_WIFI_MULTICAST_STATE`.
+- **Importação em listas grandes (1.5.35)**: o fallback do backend entrega a
+  playlist como stream, o proxy Python repassa em blocos de 64 KB com
+  `Transfer-Encoding: chunked`, o parser lê os atributos em uma passada e o
+  índice de séries é mantido só incrementalmente. `OutOfMemoryError` e outros
+  `Throwable` são capturados, o catálogo parcial é preservado e `largeHeap`
+  reduz o risco de o processo ser encerrado. `ImportTrace`/`CrashLog` gravam a
+  fase da importação e o último erro em disco; a abertura seguinte mostra o
+  diálogo “A importação foi interrompida” com botão para copiar os detalhes.
 - **Abertura em Android 15/16 (1.5.34)**: a 1.5.33 usava Chaquopy 15 /
   Python 3.12, com bibliotecas nativas alinhadas em páginas de 4 KB. Em
   aparelhos configurados com páginas de 16 KB (Android 15/16), o

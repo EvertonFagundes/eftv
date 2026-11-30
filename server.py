@@ -2016,28 +2016,62 @@ class Handler(SimpleHTTPRequestHandler):
             referer = f"{partes.scheme}://{partes.netloc}/"
         headers["Referer"] = referer
 
+        respondeu = False
         try:
             req = Request(target, headers=headers)
             with abrir_url_resiliente(req, timeout=PLAYLIST_TIMEOUT) as resp:
-                data = resp.read(MAX_PLAYLIST_BYTES + 1)
-                if "gzip" in (resp.headers.get("Content-Encoding") or "").lower():
-                    # Alguns provedores ignoram "Accept-Encoding: identity".
-                    data = gzip.decompress(data)
-                if len(data) > MAX_PLAYLIST_BYTES:
+                # Com tamanho declarado, recusa antes de iniciar a resposta.
+                try:
+                    declarado = int(resp.headers.get("Content-Length") or 0)
+                except ValueError:
+                    declarado = 0
+                comprimido = "gzip" in (
+                    resp.headers.get("Content-Encoding") or ""
+                ).lower()
+                if declarado > MAX_PLAYLIST_BYTES and not comprimido:
                     self._error("Playlist muito grande.", 502)
                     return
+
                 ctype = resp.headers.get("Content-Type") or "audio/x-mpegurl; charset=utf-8"
+                respondeu = True
                 self.send_response(200)
                 self.send_header("Content-Type", ctype)
-                self.send_header("Content-Length", str(len(data)))
                 self.send_header("Cache-Control", "no-store")
+                # Sem Content-Length: a lista e repassada conforme chega, em
+                # blocos. Antes o corpo inteiro (ate 128 MB) era lido para a
+                # memoria do processo, o que derrubava a importacao em listas grandes.
+                self.send_header("Transfer-Encoding", "chunked")
                 self._cors_publico()
                 self.end_headers()
-                self.wfile.write(data)
+
+                origem = gzip.GzipFile(fileobj=resp) if comprimido else resp
+                enviados = 0
+                while True:
+                    bloco = origem.read(64 * 1024)
+                    if not bloco:
+                        break
+                    enviados += len(bloco)
+                    if enviados > MAX_PLAYLIST_BYTES:
+                        # A resposta ja comecou: encerra a conexao para o app
+                        # nao tratar uma lista truncada como valida.
+                        self.close_connection = True
+                        return
+                    self.wfile.write(b"%X\r\n" % len(bloco))
+                    self.wfile.write(bloco)
+                    self.wfile.write(b"\r\n")
+                self.wfile.write(b"0\r\n\r\n")
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True
         except HTTPError as exc:
-            self._error(f"A origem respondeu HTTP {exc.code}.", 502)
+            if respondeu:
+                self.close_connection = True
+            else:
+                self._error(f"A origem respondeu HTTP {exc.code}.", 502)
         except (URLError, TimeoutError, OSError) as exc:
-            self._error(f"Não foi possível baixar a playlist: {exc}", 502)
+            if respondeu:
+                self.close_connection = True
+            else:
+                self._error(f"Nao foi possivel baixar a playlist: {exc}", 502)
 
     def _handle_proxy(self, query: str) -> None:
         params = parse_qs(query)

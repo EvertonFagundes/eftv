@@ -1,395 +1,801 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-sem-sw="1">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EFTV — Seus canais, em um só lugar</title>
-  <meta name="description" content="EFTV: importe sua playlist M3U/M3U8 e assista aos seus canais ao vivo ou sob demanda no navegador, no celular e na TV.">
-  <meta name="theme-color" content="#071426">
-  <meta name="color-scheme" content="dark">
-  <meta name="application-name" content="EFTV">
-  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#050b16">
+  <meta name="description" content="EFTV — Canais ao vivo, filmes e séries. Abra no navegador ou instale como app.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="EFTV">
-  <link rel="canonical" href="https://evertonfagundes.github.io/eftv/">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="EFTV">
-  <meta property="og:locale" content="pt_BR">
-  <meta property="og:title" content="EFTV — Seus canais, em um só lugar">
-  <meta property="og:description" content="Importe sua playlist M3U/M3U8 e assista aos seus canais ao vivo ou sob demanda no navegador, no celular e na TV.">
-  <meta property="og:url" content="https://evertonfagundes.github.io/eftv/">
-  <meta property="og:image" content="https://evertonfagundes.github.io/eftv/assets/img/icon-512.png">
-  <meta property="og:image:width" content="512">
-  <meta property="og:image:height" content="512">
-  <meta property="og:image:alt" content="EFTV">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="EFTV — Seus canais, em um só lugar">
-  <meta name="twitter:description" content="Importe sua playlist M3U/M3U8 e assista aos seus canais ao vivo ou sob demanda.">
-  <meta name="twitter:image" content="https://evertonfagundes.github.io/eftv/assets/img/icon-512.png">
-  <!--
-    Defesa em profundidade contra XSS: a página só executa scripts do próprio
-    site. Os scripts inline foram movidos para assets/js/boot.js. Estilos
-    inline continuam permitidos porque os cartões usam style="--cat-color:...".
-  -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; media-src 'self' blob: data: http: https:; frame-src 'self' http: https:; connect-src 'self' http: https:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
-  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="manifest" href="web/app/manifest.webmanifest">
+  <link rel="icon" href="web/app/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="web/app/assets/img/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="web/app/assets/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="web/app/assets/css/style.css">
+  <title>EFTV — Canais, filmes e séries</title>
 </head>
 <body>
-  <a class="skip-link" href="#canais">Pular para os canais</a>
-  <header class="site-header">
-    <div class="wrap header-inner">
-      <a class="brand" href="index.html" aria-label="EFTV — início">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M8 5.4v13.2L19 12z"/></svg>
-        </span>
-        <span class="brand-name">EF<b>TV</b></span>
-      </a>
 
-      <nav class="main-nav" aria-label="Navegação principal">
-        <a href="index.html" class="is-active" aria-current="page">Início</a>
-        <a href="index.html#ao-vivo">Ao vivo</a>
-        <a href="index.html#categorias">Categorias</a>
-        <a href="index.html#canais">Canais</a>
-      </nav>
+  <!-- ===== Avisos (snackbars) ===== -->
+  <div id="update-banner" class="snackbar update-banner hidden" role="status" aria-live="polite">
+    <span class="snackbar-icon" data-icon="download"></span>
+    <span class="snackbar-text">Nova versão do EFTV disponível.</span>
+    <button id="btn-update" class="btn-mini">Atualizar</button>
+    <button id="btn-update-close" class="btn-mini ghost" aria-label="Fechar aviso">✕</button>
+  </div>
 
-      <button class="install-trigger" type="button" data-install-app aria-label="Instalar app" title="Instalar app" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 3v11"></path>
-          <path d="m7 9 5 5 5-5"></path>
-          <path d="M5 19h14"></path>
-        </svg>
-        <span>Instalar app</span>
-      </button>
+  <div id="trial-banner" class="snackbar trial-banner hidden" role="status" aria-live="polite">
+    <span class="snackbar-icon" data-icon="warning"></span>
+    <span class="snackbar-text" id="trial-text">Seu teste grátis está terminando.</span>
+    <button id="btn-trial-assinar" class="btn-mini">Assinar</button>
+    <button id="btn-trial-close" class="btn-mini ghost" aria-label="Fechar aviso">✕</button>
+  </div>
 
-      <button class="search-trigger" type="button" data-search-open aria-label="Buscar canal" aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="10.8" cy="10.8" r="6.8"></circle>
-          <path d="m16 16 4.2 4.2"></path>
-        </svg>
-        <span>Buscar</span>
-        <kbd>Ctrl K</kbd>
-      </button>
+  <!-- ===== Install prompt (PWA) ===== -->
+  <dialog id="install-dialog" class="modal" data-install-dialog>
+    <div class="modal-card install-card">
+      <button class="icon-button modal-close" data-install-close aria-label="Fechar">✕</button>
+      <div class="modal-icon" data-icon="download"></div>
+      <h3>Instalar o EFTV</h3>
+      <p>Adicione o EFTV à sua tela inicial para usar como um app, sem baixar APK de fontes desconhecidas.</p>
+      <div class="modal-actions">
+        <button id="btn-install-app" data-install-app class="btn btn-primary">Instalar app</button>
+        <button data-install-close class="btn btn-outline">Depois</button>
+      </div>
+      <p class="modal-hint">No iPhone/iPad: toque em Compartilhar → “Adicionar à Tela de Início”.</p>
     </div>
-  </header>
+  </dialog>
 
-  <div class="static-banner" data-static-banner hidden>
-    <div class="wrap static-banner-inner">
-      <span class="static-badge">GitHub Pages</span>
-      <span>Versão web: importe por arquivo ou por links com CORS. Para o modo completo com proxy, rode a EFTV localmente.</span>
-      <a href="https://github.com/EvertonFagundes/eftv#como-rodar" target="_blank" rel="noopener">Como rodar</a>
+  <div class="app-shell">
+
+    <!-- ===== Barra superior (Material 3) ===== -->
+    <header class="top-app-bar" id="top-app-bar">
+      <button class="icon-button back-button hidden" id="btn-voltar-view" aria-label="Voltar" data-icon="arrow-back"></button>
+      <a class="brand" id="brand-home" href="#ao-vivo" aria-label="EFTV — início">
+        <span class="brand-mark" data-icon="play"></span>
+        <span class="brand-titles">
+          <span class="brand-name" id="appbar-title">EFTV</span>
+          <span class="brand-sub" id="appbar-subtitle">Canais ao vivo</span>
+        </span>
+      </a>
+      <div class="appbar-actions">
+        <button class="icon-button" id="btn-instalar" data-install-app aria-label="Instalar app" title="Instalar app" hidden data-icon="download"></button>
+        <button class="icon-button" id="btn-atualizar-catalogo" aria-label="Atualizar lista" title="Atualizar lista" data-icon="refresh"></button>
+        <button class="icon-button" id="btn-menu" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false" data-icon="more-vert"></button>
+      </div>
+    </header>
+
+    <!-- ===== Busca ===== -->
+    <form class="search-field" id="form-busca" role="search">
+      <span class="search-icon" data-icon="search"></span>
+      <input type="search" id="busca" placeholder="Buscar canal, filme ou série" autocomplete="off" enterkeyhint="search" aria-label="Buscar no catálogo">
+      <button type="button" id="btn-limpar-busca" class="icon-button small hidden" aria-label="Limpar busca" data-icon="close"></button>
+    </form>
+
+    <!-- ===== Abas de tipo ===== -->
+    <nav class="kind-tabs" id="kind-tabs" role="tablist" aria-label="Tipo de conteúdo">
+      <a href="#ao-vivo" class="nav-link kind-tab active" data-view="ao-vivo" role="tab" aria-selected="true">Ao Vivo</a>
+      <a href="#filmes" class="nav-link kind-tab" data-view="filmes" role="tab" aria-selected="false">Filmes</a>
+      <a href="#series" class="nav-link kind-tab" data-view="series" role="tab" aria-selected="false">Séries</a>
+    </nav>
+
+    <!-- ===== Cabeçalho do catálogo: categoria + contagem ===== -->
+    <div class="catalog-chrome" id="catalog-chrome">
+      <button type="button" class="category-button" id="btn-categorias" aria-haspopup="dialog">
+        <span class="icon" data-icon="category"></span>
+        <span class="category-label" id="categoria-label">Categoria: Todos</span>
+        <span class="icon icon-sm" data-icon="chevron-down"></span>
+      </button>
+      <span class="catalog-count" id="catalog-count"></span>
+    </div>
+
+    <!-- ===== Continuar assistindo (somente Filmes/Séries) ===== -->
+    <section class="continue-section hidden" id="continue-section">
+      <div class="section-head">
+        <h2>Continuar assistindo</h2>
+        <button type="button" class="text-button" id="btn-continue-ver-todos">Ver todos</button>
+      </div>
+      <div class="continue-rail" id="continue-rail"></div>
+    </section>
+
+    <!-- ===== Importação do catálogo ===== -->
+    <div id="catalog-loading" class="catalog-loading hidden" role="status" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Importando catálogo… isso pode levar até 2 minutos.</span>
+    </div>
+
+    <!-- ===== Conteúdo ===== -->
+    <main class="app-main" id="app-main">
+
+      <!-- Ao Vivo -->
+      <section class="view" id="view-ao-vivo" data-view="ao-vivo">
+        <div class="catalog-alert hidden" id="catalog-alert" role="status" aria-live="polite"></div>
+        <div class="chips" id="chips-ao-vivo" aria-label="Filtros de categoria"></div>
+        <div class="content-with-az">
+          <div class="grid grid-live" id="grid-ao-vivo"></div>
+          <div class="az-bar hidden" id="az-bar" aria-label="Índice alfabético"></div>
+        </div>
+        <div class="empty-state hidden" id="empty-ao-vivo">
+          <span class="empty-icon" data-icon="tv"></span>
+          <h3>Nenhum canal encontrado</h3>
+          <p>Ajuste a busca ou tente atualizar o catálogo.</p>
+        </div>
+      </section>
+
+      <!-- Filmes -->
+      <section class="view hidden" id="view-filmes" data-view="filmes">
+        <div class="chips" id="chips-filmes" aria-label="Filtros de categoria"></div>
+        <div class="grid grid-posters" id="grid-filmes"></div>
+        <div class="empty-state hidden" id="empty-filmes">
+          <span class="empty-icon" data-icon="film"></span>
+          <h3>Nenhum filme encontrado</h3>
+          <p>O catálogo de filmes ainda não foi carregado.</p>
+        </div>
+      </section>
+
+      <!-- Séries -->
+      <section class="view hidden" id="view-series" data-view="series">
+        <div class="chips" id="chips-series" aria-label="Filtros de categoria"></div>
+        <div class="grid grid-posters" id="grid-series"></div>
+        <div class="empty-state hidden" id="empty-series">
+          <span class="empty-icon" data-icon="series"></span>
+          <h3>Nenhuma série encontrada</h3>
+          <p>O catálogo de séries ainda não foi carregado.</p>
+        </div>
+      </section>
+
+      <!-- Categorias -->
+      <section class="view hidden" id="view-categorias" data-view="categorias">
+        <div class="view-heading">
+          <div>
+            <h2>Categorias</h2>
+            <p class="muted" id="categorias-subtitulo">Escolha uma categoria para filtrar o catálogo.</p>
+          </div>
+        </div>
+        <div class="search-field compact" role="search">
+          <span class="search-icon" data-icon="search"></span>
+          <input type="search" id="busca-categorias" placeholder="Buscar categoria" autocomplete="off" aria-label="Buscar categoria">
+        </div>
+        <div class="grid grid-categorias" id="grid-categorias"></div>
+        <div class="empty-state hidden" id="empty-categorias">
+          <span class="empty-icon" data-icon="category"></span>
+          <h3>Nenhuma categoria encontrada</h3>
+          <p>Tente outro termo de busca.</p>
+        </div>
+      </section>
+
+      <!-- Favoritos -->
+      <section class="view hidden" id="view-favoritos" data-view="favoritos">
+        <div class="view-heading">
+          <div>
+            <h2>Favoritos</h2>
+            <p class="muted">Canais, filmes e séries que você marcou.</p>
+          </div>
+        </div>
+        <div class="grid grid-auto" id="grid-favoritos"></div>
+        <div class="empty-state" id="empty-favoritos">
+          <span class="empty-icon" data-icon="star-outline"></span>
+          <h3>Sem favoritos ainda</h3>
+          <p>Toque na estrela de um item para salvar aqui.</p>
+        </div>
+      </section>
+
+      <!-- Continuar assistindo -->
+      <section class="view hidden" id="view-continuar" data-view="continuar">
+        <div class="view-heading">
+          <div>
+            <h2>Continuar assistindo</h2>
+            <p class="muted">Retome de onde você parou.</p>
+          </div>
+        </div>
+        <div class="grid grid-posters" id="grid-continuar"></div>
+        <div class="empty-state" id="empty-continuar">
+          <span class="empty-icon" data-icon="play-circle"></span>
+          <h3>Nada em andamento</h3>
+          <p>Comece um filme ou série para aparecer aqui.</p>
+        </div>
+      </section>
+
+      <!-- Recentes -->
+      <section class="view hidden" id="view-recentes" data-view="recentes">
+        <div class="view-heading">
+          <div>
+            <h2>Recentes</h2>
+            <p class="muted">O que você abriu por último.</p>
+          </div>
+        </div>
+        <div class="grid grid-auto" id="grid-recentes"></div>
+        <div class="empty-state" id="empty-recentes">
+          <span class="empty-icon" data-icon="clock"></span>
+          <h3>Nenhum item recente</h3>
+          <p>Os canais que você abrir aparecem aqui.</p>
+        </div>
+      </section>
+
+      <!-- Busca -->
+      <section class="view hidden" id="view-busca" data-view="busca">
+        <div class="view-heading">
+          <div>
+            <h2 id="titulo-busca">Resultados</h2>
+            <p class="muted">Busca em todo o catálogo, sem acento.</p>
+          </div>
+        </div>
+        <div class="grid grid-auto" id="grid-busca"></div>
+        <div class="empty-state hidden" id="empty-busca">
+          <span class="empty-icon" data-icon="search"></span>
+          <h3>Nada encontrado</h3>
+          <p>Tente outro termo de busca.</p>
+        </div>
+      </section>
+
+      <!-- Conta -->
+      <section class="view hidden" id="view-conta" data-view="conta">
+        <div class="account-card" id="account-card">
+          <div class="account-loading">Carregando assinatura…</div>
+        </div>
+        <div class="account-actions" id="account-actions" hidden>
+          <button class="btn btn-primary btn-block" id="btn-assinar">
+            <span class="icon" data-icon="card"></span> Assinar com cartão
+          </button>
+          <button class="btn btn-outline btn-block" id="btn-assinar-pix">
+            <span class="icon" data-icon="pix"></span> Pagar com Pix · 30 dias
+          </button>
+          <p class="footnote" id="payment-method-note">Cartão renova automaticamente todo mês. Pix é pagamento único de 30 dias, sem renovação.</p>
+          <button class="btn btn-text btn-block" id="btn-restaurar">
+            <span class="icon" data-icon="refresh"></span> Atualizar status
+          </button>
+          <button class="btn btn-text btn-block" id="btn-dispositivos">
+            <span class="icon" data-icon="devices"></span> Gerenciar aparelhos
+          </button>
+          <button class="btn btn-text btn-block" id="btn-cancelar" hidden>Cancelar assinatura</button>
+        </div>
+        <div class="devices-card hidden" id="devices-card">
+          <div class="section-head">
+            <h3>Aparelhos</h3>
+            <button class="text-button" id="btn-revogar-dispositivos">Desvincular todos</button>
+          </div>
+          <div id="lista-dispositivos"></div>
+        </div>
+        <p class="footnote">Pagamento processado pelo Mercado Pago. No cartão, a renovação é mensal e você pode cancelar quando quiser. No Pix, o acesso é liberado por 30 dias, sem renovação automática.</p>
+      </section>
+
+      <!-- Ajustes -->
+      <section class="view hidden" id="view-ajustes" data-view="ajustes">
+
+        <div class="settings-group hidden" id="settings-perfis-grupo">
+          <div class="settings-group-title">Conta</div>
+          <button type="button" class="settings-row settings-action" id="btn-perfis-ajustes">
+            <span class="row-icon" data-icon="profiles"></span>
+            <span class="row-text">
+              <strong>Perfis</strong>
+              <small>Criar, editar e trocar de perfil.</small>
+            </span>
+            <span class="icon icon-sm" data-icon="chevron-right"></span>
+          </button>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-group-title">TV e tela</div>
+          <div class="settings-row">
+            <span class="row-icon" data-icon="tv"></span>
+            <div class="row-text">
+              <strong>Margem da tela (TV)</strong>
+              <small>Corrige TVs que cortam as bordas. O player continua em tela cheia.</small>
+            </div>
+            <span class="row-value" id="overscan-valor">0%</span>
+          </div>
+          <div class="settings-slider">
+            <input type="range" id="set-overscan" min="0" max="10" step="1" value="0" aria-label="Margem da tela">
+          </div>
+        </div>
+
+        <div class="settings-group hidden" id="settings-privacidade">
+          <div class="settings-group-title">Privacidade e conteúdo</div>
+          <label class="settings-row switch-row">
+            <span class="row-icon" data-icon="lock"></span>
+            <span class="row-text">
+              <strong>Mostrar conteúdo adulto</strong>
+              <small>Exibe os canais adultos da playlist, quando existirem. Desativado por padrão.</small>
+            </span>
+            <input type="checkbox" id="set-adulto" class="switch">
+          </label>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-group-title">Reprodução</div>
+          <label class="settings-row switch-row">
+            <span class="row-icon" data-icon="play-circle"></span>
+            <span class="row-text">
+              <strong>Reproduzir automaticamente</strong>
+              <small>Inicia o vídeo ao abrir um canal, filme ou episódio.</small>
+            </span>
+            <input type="checkbox" id="set-autoplay" class="switch">
+          </label>
+          <label class="settings-row switch-row">
+            <span class="row-icon" data-icon="download"></span>
+            <span class="row-text">
+              <strong>Economizar dados</strong>
+              <small>Preferir qualidade menor em redes móveis.</small>
+            </span>
+            <input type="checkbox" id="set-economia" class="switch">
+          </label>
+          <label class="settings-row switch-row">
+            <span class="row-icon" data-icon="tv-code"></span>
+            <span class="row-text">
+              <strong>Modo TV</strong>
+              <small>Navegação com foco ampliado para controle remoto.</small>
+            </span>
+            <input type="checkbox" id="set-tv" class="switch">
+          </label>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-group-title">Servidor local</div>
+          <div class="settings-field">
+            <label for="set-proxy">Servidor/proxy local</label>
+            <div class="settings-inline">
+              <input type="url" id="set-proxy" placeholder="http://127.0.0.1:8124" autocomplete="off" spellcheck="false">
+              <button type="button" class="btn btn-outline" id="btn-testar-proxy">Testar</button>
+            </div>
+            <small id="proxy-status">Verificando servidor local…</small>
+          </div>
+          <label class="settings-row switch-row">
+            <span class="row-icon" data-icon="cast"></span>
+            <span class="row-text">
+              <strong>Passar streams pelo proxy</strong>
+              <small>Usa o server.py para headers, DoH e streams HTTP.</small>
+            </span>
+            <input type="checkbox" id="set-proxy-streams" class="switch">
+          </label>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-group-title">Sobre</div>
+          <button type="button" class="settings-row settings-action" id="btn-verificar-atualizacao">
+            <span class="row-icon" data-icon="refresh"></span>
+            <span class="row-text">
+              <strong>Atualizar app</strong>
+              <small>Verifica e aplica a versão mais recente do PWA.</small>
+            </span>
+            <span class="icon icon-sm" data-icon="chevron-right"></span>
+          </button>
+          <a class="settings-row settings-action" href="termos.html" target="_blank" rel="noopener">
+            <span class="row-icon" data-icon="doc"></span>
+            <span class="row-text"><strong>Termos de uso</strong><small>Regras do serviço EFTV.</small></span>
+            <span class="icon icon-sm" data-icon="chevron-right"></span>
+          </a>
+          <a class="settings-row settings-action" href="privacidade.html" target="_blank" rel="noopener">
+            <span class="row-icon" data-icon="lock"></span>
+            <span class="row-text"><strong>Política de privacidade</strong><small>Como tratamos seus dados.</small></span>
+            <span class="icon icon-sm" data-icon="chevron-right"></span>
+          </a>
+          <button type="button" class="settings-row settings-action" id="btn-version">
+            <span class="row-icon" data-icon="info"></span>
+            <span class="row-text">
+              <strong>Versão do app</strong>
+              <small id="app-version">Web PWA · v1.4.3</small>
+            </span>
+          </button>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-group-title">Ações</div>
+          <button type="button" class="settings-row settings-action" id="btn-limpar-cache">
+            <span class="row-icon" data-icon="refresh"></span>
+            <span class="row-text"><strong>Limpar cache do catálogo</strong><small>Baixa a playlist novamente na próxima abertura.</small></span>
+            <span class="icon icon-sm" data-icon="chevron-right"></span>
+          </button>
+          <button type="button" class="settings-row settings-action" id="btn-tv-code">
+            <span class="row-icon" data-icon="tv-code"></span>
+            <span class="row-text"><strong>Entrar na TV com código</strong><small>Autorize esta TV usando o celular.</small></span>
+            <span class="icon icon-sm" data-icon="chevron-right"></span>
+          </button>
+          <button type="button" class="settings-row settings-action" id="btn-instalar-ajustes">
+            <span class="row-icon" data-icon="download"></span>
+            <span class="row-text"><strong>Instalar app (PWA)</strong><small>Adicione o EFTV à tela inicial.</small></span>
+            <span class="icon icon-sm" data-icon="chevron-right"></span>
+          </button>
+        </div>
+
+        <p class="settings-note" id="settings-api"></p>
+      </section>
+
+      <!-- Ajuda -->
+      <section class="view hidden" id="view-ajuda" data-view="ajuda">
+        <div class="help-card">
+          <h2>Como usar o EFTV na web</h2>
+          <ul>
+            <li>Abra <code>eftv.com.br/app</code> no navegador do celular.</li>
+            <li>Toque em <strong>“Instalar app”</strong> para criar um atalho na tela inicial.</li>
+            <li>Não é preciso baixar APK de fontes desconhecidas.</li>
+            <li>Os canais são carregados automaticamente depois do login, como no app Android.</li>
+            <li>O plano permite 2 aparelhos e 1 tela simultânea.</li>
+            <li>Use a busca (sem acento) ou a barra A-Z para achar canais rapidamente.</li>
+          </ul>
+          <h2>Problemas comuns</h2>
+          <ul>
+            <li><strong>“Limite de tela”</strong>: feche o player em outro aparelho ou aguarde 2 minutos.</li>
+            <li><strong>Vídeo não abre</strong>: o provedor pode bloquear CORS no navegador. Nesse caso, use o app Android ou o servidor local.</li>
+            <li><strong>Sem som</strong>: toque no ícone de volume no player.</li>
+          </ul>
+          <h2>Suporte</h2>
+          <p>E-mail: <a href="mailto:suporte@eftv.com.br">suporte@eftv.com.br</a></p>
+          <p class="demo-note" id="demo-note" hidden>⚠️ Você está no modo demonstração: os dados são de exemplo e não há cobrança real.</p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===== Menu de opções ===== -->
+  <div class="menu-scrim hidden" id="overlay"></div>
+  <div class="overflow-menu hidden" id="menu-overflow" role="menu" aria-label="Mais opções">
+    <div class="menu-header">
+      <span class="menu-avatar" id="menu-avatar" data-icon="user"></span>
+      <div class="menu-user">
+        <strong id="sidebar-user">Convidado</strong>
+        <small id="sidebar-profile-email">EFTV Web</small>
+      </div>
+    </div>
+    <button type="button" class="menu-item hidden" id="btn-perfis" role="menuitem">
+      <span class="icon" data-icon="profiles"></span> Trocar de perfil
+    </button>
+    <button type="button" class="menu-item nav-link" data-view="conta" role="menuitem">
+      <span class="icon" data-icon="card"></span> Minha assinatura
+    </button>
+    <button type="button" class="menu-item nav-link" data-view="favoritos" role="menuitem">
+      <span class="icon" data-icon="star"></span> Favoritos
+    </button>
+    <button type="button" class="menu-item nav-link" data-view="continuar" role="menuitem">
+      <span class="icon" data-icon="play-circle"></span> Continuar assistindo
+    </button>
+    <button type="button" class="menu-item nav-link" data-view="recentes" role="menuitem">
+      <span class="icon" data-icon="clock"></span> Recentes
+    </button>
+    <div class="menu-divider"></div>
+    <button type="button" class="menu-item nav-link" data-view="ajustes" role="menuitem">
+      <span class="icon" data-icon="settings"></span> Configurações
+    </button>
+    <button type="button" class="menu-item nav-link" data-view="ajuda" role="menuitem">
+      <span class="icon" data-icon="help"></span> Ajuda
+    </button>
+    <button type="button" class="menu-item" id="btn-menu-tv-code" role="menuitem">
+      <span class="icon" data-icon="tv-code"></span> Entrar na TV com código
+    </button>
+    <button type="button" class="menu-item" id="btn-menu-instalar" role="menuitem">
+      <span class="icon" data-icon="download"></span> Instalar app
+    </button>
+    <div class="menu-divider"></div>
+    <button type="button" class="menu-item danger" id="btn-logout" role="menuitem">
+      <span class="icon" data-icon="logout"></span> Sair da conta
+    </button>
+  </div>
+
+  <!-- ===== Perfis (quem está assistindo?) ===== -->
+  <dialog id="profiles-modal" class="modal">
+    <div class="modal-card profiles-card">
+      <button class="icon-button modal-close" id="profiles-close" aria-label="Fechar" data-icon="close"></button>
+      <h3>Quem está assistindo?</h3>
+      <p>Cada perfil tem seus próprios favoritos, histórico e progresso neste aparelho.</p>
+      <div class="profiles-grid" id="profiles-grid"></div>
+      <p class="modal-hint" id="profiles-hint">Até 5 perfis por conta.</p>
+    </div>
+  </dialog>
+
+  <!-- ===== Editar perfil ===== -->
+  <dialog id="profile-edit-modal" class="modal">
+    <div class="modal-card profile-edit-card">
+      <button class="icon-button modal-close" id="profile-edit-close" aria-label="Fechar" data-icon="close"></button>
+      <h3 id="profile-edit-title">Novo perfil</h3>
+      <div class="profile-edit-preview" id="profile-edit-preview"></div>
+      <div class="profile-photo-actions">
+        <button type="button" class="btn btn-text" id="btn-profile-photo">Escolher foto</button>
+        <button type="button" class="btn btn-text hidden" id="btn-profile-remove-photo">Remover foto</button>
+        <input type="file" id="profile-photo-input" accept="image/*" hidden>
+      </div>
+      <div class="profile-field">
+        <label for="profile-name-input">Nome do perfil</label>
+        <input type="text" id="profile-name-input" maxlength="30" autocomplete="off" placeholder="Ex.: Ana">
+      </div>
+      <div class="profile-avatar-label">Avatar</div>
+      <div class="profile-avatar-options" id="profile-avatar-options"></div>
+      <p class="profile-edit-error hidden" id="profile-edit-error"></p>
+      <div class="profile-edit-actions">
+        <button type="button" class="btn btn-outline danger hidden" id="btn-profile-delete">Excluir</button>
+        <button type="button" class="btn btn-primary" id="btn-profile-save">Salvar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ===== Estilo da legenda ===== -->
+  <dialog id="subtitle-style-modal" class="modal">
+    <div class="modal-card subtitle-style-card">
+      <button class="icon-button modal-close" id="subtitle-style-close" aria-label="Fechar" data-icon="close"></button>
+      <h3>Estilo da legenda</h3>
+      <p>Ajuste o texto das legendas. As preferências ficam salvas neste aparelho.</p>
+      <div class="subtitle-preview" id="subtitle-preview">Exemplo de legenda</div>
+      <div class="profile-field">
+        <label for="subtitle-size">Tamanho <span id="subtitle-size-value">100%</span></label>
+        <input type="range" id="subtitle-size" min="70" max="180" step="10" value="100">
+      </div>
+      <div class="profile-field">
+        <label for="subtitle-color">Cor do texto</label>
+        <select id="subtitle-color">
+          <option value="white">Branco</option>
+          <option value="yellow">Amarelo</option>
+          <option value="green">Verde</option>
+          <option value="cyan">Ciano</option>
+        </select>
+      </div>
+      <div class="profile-field">
+        <label for="subtitle-bg">Fundo</label>
+        <select id="subtitle-bg">
+          <option value="translucent">Escuro translúcido</option>
+          <option value="black">Preto</option>
+          <option value="none">Sem fundo</option>
+        </select>
+      </div>
+      <div class="profile-field">
+        <label for="subtitle-edge">Contorno</label>
+        <select id="subtitle-edge">
+          <option value="outline">Contorno</option>
+          <option value="shadow">Sombra</option>
+          <option value="none">Nenhum</option>
+        </select>
+      </div>
+      <div class="profile-edit-actions">
+        <button type="button" class="btn btn-outline" id="btn-subtitle-style-reset">Padrão</button>
+        <button type="button" class="btn btn-primary" id="btn-subtitle-style-save">Salvar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ===== Player ===== -->
+  <div class="player-wrap hidden" id="player-wrap">
+    <div class="player-header">
+      <button class="icon-button" id="btn-fechar-player" aria-label="Fechar player" data-icon="arrow-back"></button>
+      <span class="player-title" id="player-titulo">Carregando…</span>
+      <span class="badge badge-live hidden" id="player-live-badge">AO VIVO</span>
+      <span class="badge badge-quality hidden" id="player-quality-badge">HD</span>
+      <div class="player-header-actions">
+        <button class="icon-button" id="btn-favorito-player" aria-label="Favoritar" data-icon="star-outline"></button>
+        <button class="icon-button" id="btn-pip" aria-label="Picture-in-Picture" data-icon="pip"></button>
+      </div>
+    </div>
+
+    <div class="player-stage">
+      <video id="video" playsinline preload="metadata" poster="web/app/assets/img/placeholder-poster.svg"></video>
+
+      <div class="player-controls" id="player-controls">
+        <div class="controls-top">
+          <span id="player-status" class="player-status">Carregando…</span>
+          <button class="btn btn-tonal hidden" id="btn-ao-vivo">
+            <span class="icon icon-sm" data-icon="tv"></span> Voltar ao vivo
+          </button>
+        </div>
+
+        <div class="controls-bottom">
+          <div class="progress-wrap">
+            <span class="time" id="time-current">0:00</span>
+            <div class="progress-bar" id="progress-bar" role="slider" aria-label="Progresso do vídeo" tabindex="0">
+              <div class="progress-filled" id="progress-filled"></div>
+              <div class="progress-handle" id="progress-handle"></div>
+            </div>
+            <span class="time" id="time-duration">0:00</span>
+          </div>
+
+          <div class="controls-row">
+            <button class="ctrl-btn" id="btn-voltar-10" aria-label="Voltar 10s">
+              <span class="icon" data-icon="rewind"></span><span class="ctrl-label">10</span>
+            </button>
+            <button class="ctrl-btn primary" id="btn-play-pause" aria-label="Play/Pause" data-icon="play"></button>
+            <button class="ctrl-btn" id="btn-avancar-10" aria-label="Avançar 10s">
+              <span class="icon" data-icon="forward"></span><span class="ctrl-label">10</span>
+            </button>
+            <span class="controls-spacer"></span>
+            <button class="ctrl-btn" id="btn-mudo" aria-label="Mudo" data-icon="volume"></button>
+            <button class="ctrl-btn text" id="btn-qualidade" aria-label="Qualidade">HD</button>
+            <button class="ctrl-btn" id="btn-audio" aria-label="Áudio" data-icon="audio"></button>
+            <button class="ctrl-btn text" id="btn-legenda" aria-label="Legenda">CC</button>
+            <button class="ctrl-btn optional" id="btn-fullscreen" aria-label="Tela cheia" data-icon="fullscreen"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Menus de faixas -->
+      <div class="track-menu hidden" id="menu-qualidade"></div>
+      <div class="track-menu hidden" id="menu-audio"></div>
+      <div class="track-menu hidden" id="menu-legenda"></div>
+
+      <!-- Erro -->
+      <div id="player-error" class="player-error hidden">
+        <span class="error-icon" data-icon="warning"></span>
+        <div class="error-text" id="player-error-text">Não foi possível iniciar a transmissão.</div>
+        <button class="btn btn-primary" id="btn-retry-player">Tentar novamente</button>
+      </div>
+
+      <!-- Limite de tela -->
+      <div id="stream-limit" class="player-error hidden">
+        <span class="error-icon" data-icon="devices"></span>
+        <div class="error-text">Sua assinatura permite 1 tela por vez. Feche o player em outro aparelho ou aguarde 2 minutos.</div>
+        <button class="btn btn-primary" id="btn-fechar-limite">Entendi</button>
+      </div>
     </div>
   </div>
 
-  <section class="local-server" id="servidor-local" data-local-server hidden aria-labelledby="servidor-local-titulo">
-    <div class="local-server-copy">
-      <span class="section-kicker"><i class="live-dot"></i> Servidor local</span>
-      <h2 id="servidor-local-titulo">A EFTV completa no seu computador</h2>
-      <p>
-        Com o <code>server.py</code> rodando você ganha proxy de streams (sem bloqueio de CORS),
-        importação de playlist por link e a biblioteca salva no disco.
-      </p>
-      <p class="local-server-status" data-local-status role="status">Verificando o servidor local...</p>
-      <p class="local-server-rede" data-local-rede hidden></p>
-      <label class="local-server-lan">
-        <input type="checkbox" data-local-lan>
-        <span>
-          <strong>Acesso pela rede Wi-Fi</strong>
-          <small>Permite abrir a EFTV no celular ou na smart TV, pelo endereço
-          <code>http://IP-DO-NOTEBOOK:8124/</code>. Se o celular não conectar,
-          libere o firewall com <code>instalar/liberar-firewall.bat</code>.</small>
-        </span>
-      </label>
-    </div>
-    <div class="local-server-actions">
-      <button class="btn btn-primary" type="button" data-local-start>Iniciar servidor local</button>
-      <a class="btn btn-ghost" href="http://127.0.0.1:8124/" target="_blank" rel="noopener" data-local-open hidden>Abrir EFTV local</a>
-      <button class="btn btn-ghost" type="button" data-local-stop hidden>Encerrar servidor</button>
-      <button class="btn btn-ghost" type="button" data-local-install>Instalar lançador</button>
-      <button class="btn btn-ghost" type="button" data-local-android hidden>Rode no Android</button>
-      <button class="btn btn-ghost btn-mini" type="button" data-local-expand hidden>Opções do servidor</button>
-    </div>
-  </section>
+  <!-- ===== Modal de autenticação (tela cheia, como no Android) ===== -->
+  <dialog id="auth-modal" class="modal auth-modal">
+    <div class="auth-screen">
+      <button class="icon-button auth-close" id="auth-close" aria-label="Fechar" data-icon="close"></button>
+      <div class="auth-logo" data-icon="play"></div>
+      <div class="auth-brand">EFTV</div>
+      <p class="auth-subtitle">Entre com sua conta para liberar os canais.</p>
 
-  <section class="android-card" id="android" data-android-card hidden aria-labelledby="android-titulo">
-    <div class="android-copy">
-      <span class="section-kicker">Android</span>
-      <h2 id="android-titulo">Rode a EFTV no seu celular</h2>
-      <p>
-        Com o <strong>Termux</strong> (app gratuito) o mesmo <code>server.py</code> roda no Android.
-        Depois, a smart TV, o tablet ou o notebook acessam a EFTV pela rede Wi-Fi.
-      </p>
-      <ol class="android-steps">
-        <li>Instale o <strong>Termux</strong> (F-Droid ou Google Play) e abra o app.</li>
-        <li>Cole o comando abaixo no Termux e toque em Enter. Ele instala o Python, baixa a EFTV e sobe o servidor.</li>
-        <li>Abra <code>http://127.0.0.1:8124/</code> no Chrome do celular. Na smart TV, digite o endereço <strong>Na rede Wi-Fi</strong> mostrado no Termux e salve como favorito.</li>
-        <li>Deixe o celular carregando e com o Termux aberto. Para o servidor continuar com a tela apagada, instale o addon <strong>Termux:API</strong>.</li>
-      </ol>
-      <div class="code-row">
-        <code class="code-block" data-android-comando>pkg install -y python git &amp;&amp; git clone https://github.com/EvertonFagundes/eftv.git ~/eftv &amp;&amp; bash ~/eftv/instalar/instalar-eftv-termux.sh</code>
-        <button class="btn btn-ghost" type="button" data-copiar-comando>Copiar</button>
-        <button class="btn btn-primary" type="button" data-abrir-termux>Abrir o Termux</button>
-      </div>
-      <p class="android-note">
-        Depois de instalar, o Termux cria os comandos <code>eftv</code> (sobe o servidor),
-        <code>eftv-servidor</code> (sobe sem abrir o navegador), <code>eftv-parar</code> (encerra) e
-        <code>eftv-atualizar</code> (atualiza o código).
-      </p>
-      <p class="android-note">
-        Se o <code>git clone</code> falhar porque a rede usa um espelho do GitHub fora do ar,
-        baixe o <a href="eftv-android.zip" download>pacote completo</a> pelo navegador do celular e
-        no Termux rode: <code>pkg install -y unzip</code>,
-        <code>unzip ~/eftv-android.zip -d ~</code> e
-        <code>bash ~/eftv/instalar/instalar-eftv-termux.sh</code>.
-      </p>
-    </div>
-  </section>
-
-  <main class="wrap">
-    <section class="home-hero" aria-label="EFTV">
-      <div class="home-hero-copy">
-        <span class="eyebrow"><i class="spark"></i> Streaming local, sem complicação</span>
-        <h1>Seus canais,<br><span class="gradient-text">em um só lugar.</span></h1>
-        <p>
-          Assista aos seus canais ao vivo ou sob demanda, com busca e categorias.
-          Tudo direto no navegador, e a biblioteca fica salva neste dispositivo.
-        </p>
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="#ao-vivo">Assistir ao vivo</a>
-          <a class="btn btn-ghost" href="#categorias">Explorar categorias</a>
+      <div class="auth-card">
+        <div class="auth-tabs" role="tablist">
+          <button type="button" class="auth-tab active" data-auth-tab="login" role="tab">Entrar</button>
+          <button type="button" class="auth-tab" data-auth-tab="register" role="tab">Criar conta</button>
         </div>
-        <div class="hero-metrics" aria-label="Resumo da biblioteca">
-          <div class="metric"><strong id="contador-canais">0</strong><span>canais</span></div>
-          <div class="metric"><strong data-hero-live>0</strong><span>ao vivo</span></div>
-          <div class="metric"><strong data-hero-playlists>0</strong><span>playlists</span></div>
-        </div>
-      </div>
 
-      <div class="home-hero-art" aria-hidden="true">
-        <div class="signal-glow"></div>
-        <div class="signal-card">
-          <div class="signal-top">
-            <span class="live-pill"><i class="live-dot"></i> AO VIVO</span>
-            <span class="signal-brand">EFTV</span>
+        <form id="form-login" class="auth-form">
+          <div class="field">
+            <label for="login-email">E-mail</label>
+            <input id="login-email" type="email" name="email" placeholder="seu@email.com" required autocomplete="email">
           </div>
-          <div class="signal-screen">
-            <span class="signal-play">
-              <svg viewBox="0 0 24 24"><path d="M8 5.4v13.2L19 12z"/></svg>
-            </span>
-            <span class="signal-scan"></span>
+          <div class="field">
+            <label for="login-senha">Senha</label>
+            <input id="login-senha" type="password" name="senha" placeholder="••••••••" required autocomplete="current-password">
           </div>
-          <div class="signal-bottom">
-            <span></span><span></span><span></span><span class="wide"></span>
-          </div>
-        </div>
-        <div class="signal-note"><i class="dot-blue"></i> Sua playlist, sua programação</div>
-      </div>
-    </section>
-
-    <section class="live-section" id="ao-vivo" data-live-section hidden aria-labelledby="ao-vivo-titulo">
-      <div class="section-head">
-        <div>
-          <span class="section-kicker"><i class="live-dot"></i> Agora</span>
-          <h2 id="ao-vivo-titulo">Ao vivo</h2>
-        </div>
-        <button class="section-link" type="button" data-filter-live>Ver todos ao vivo →</button>
-      </div>
-      <div class="live-rail" data-live-rail></div>
-    </section>
-
-    <section class="category-section" id="categorias" data-category-section hidden aria-labelledby="categorias-titulo">
-      <div class="section-head">
-        <div>
-          <span class="section-kicker">Explore por assunto</span>
-          <h2 id="categorias-titulo">Categorias</h2>
-        </div>
-        <span class="section-hint" data-category-summary></span>
-      </div>
-      <div class="category-grid" data-category-grid></div>
-    </section>
-
-    <section id="canais" class="library-section" aria-labelledby="canais-titulo">
-      <div class="section-head">
-        <div>
-          <span class="section-kicker">Sua biblioteca completa</span>
-          <h2 id="canais-titulo">Todos os canais</h2>
-        </div>
-        <div class="filter-row">
-          <input class="channel-filter" type="search" placeholder="Filtrar por nome ou grupo..." aria-label="Filtrar canais por nome ou grupo" data-channel-filter>
-          <button class="category-filter" type="button" data-so-ao-vivo aria-pressed="false"
-                  title="Mostrar só os canais que estão transmitindo neste momento">Só ao vivo</button>
-        </div>
-      </div>
-
-      <div class="filter-chips" id="filtros" aria-label="Filtrar canais">
-        <button class="category-filter active" type="button" data-category-filter="">Todas</button>
-        <button class="category-filter" type="button" data-category-filter="__ao_vivo">Ao vivo</button>
-        <button class="category-filter" type="button" data-category-filter="__sob_demanda">Sob demanda</button>
-      </div>
-
-      <div class="channel-grid" data-channel-grid></div>
-      <div class="load-more-row">
-        <button class="category-filter load-more" type="button" data-load-more hidden>Mostrar mais canais</button>
-      </div>
-      <div class="no-results" data-no-results hidden>Nenhum canal por aqui. Mude o filtro ou toque em “Gerenciar playlists”, no fim da página.</div>
-    </section>
-
-    <!-- Importar playlist: recolhido por padrão, para não poluir a tela de
-         quem só quer assistir. Abre sozinho quando ainda não há nenhuma. -->
-    <section class="playlist-panel" id="playlists" data-playlist-panel aria-labelledby="playlists-titulo">
-      <button class="playlist-expand" type="button" data-playlist-toggle aria-expanded="false"
-              aria-controls="playlists-corpo">
-        <span aria-hidden="true">＋</span> <span data-playlist-toggle-label>Adicionar playlist</span>
-      </button>
-
-      <div class="playlist-corpo" id="playlists-corpo" data-playlist-body hidden>
-        <div class="playlist-head">
-          <div>
-            <span class="playlist-kicker">Sua biblioteca</span>
-            <h2 id="playlists-titulo">Suas playlists</h2>
-            <p class="playlist-sub">
-              Remova a playlist que não funciona mais ou use <strong>Trocar</strong> para
-              colocar outra no lugar. Também dá para colar um link
-              <code>.m3u</code> / <code>.m3u8</code> ou enviar um arquivo.
-            </p>
-          </div>
-          <div class="playlist-head-actions">
-            <button class="playlist-btn ghost" type="button" data-playlist-toggle aria-expanded="true">Ocultar</button>
-            <button class="playlist-btn ghost" type="button" data-playlist-cancel-replace hidden>Cancelar troca</button>
-            <button class="playlist-btn ghost" type="button" data-playlist-clear hidden>Remover todas</button>
-          </div>
-        </div>
-
-        <form class="playlist-form" data-playlist-form>
-          <div class="playlist-url-row">
-            <input
-              class="channel-filter playlist-url"
-              type="url"
-              inputmode="url"
-              placeholder="https://exemplo.com/lista.m3u8"
-              aria-label="Link da playlist M3U ou M3U8"
-              autocomplete="off"
-              spellcheck="false"
-              data-playlist-url
-            >
-            <button class="playlist-btn primary" type="submit" data-playlist-add>Adicionar link</button>
-          </div>
-
-          <div class="playlist-or"><span>ou envie um arquivo</span></div>
-
-          <div class="playlist-file-row">
-            <label class="playlist-btn" for="playlist-file">Escolher arquivo .m3u/.m3u8</label>
-            <input
-              id="playlist-file"
-              type="file"
-              accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain"
-              data-playlist-file
-              hidden
-            >
-            <span class="playlist-file-name" data-playlist-file-name>Nenhum arquivo selecionado</span>
-          </div>
-
-          <p class="playlist-status" data-playlist-status hidden role="status"></p>
+          <label class="check-row"><input type="checkbox" id="login-lembrar" checked> Lembrar-me</label>
+          <button type="submit" class="btn btn-primary btn-block">Entrar</button>
+          <p class="auth-footer"><a href="#" id="link-esqueci">Esqueci minha senha</a></p>
         </form>
 
-        <div class="playlist-list" data-playlist-list></div>
-        <div class="playlist-empty" data-playlist-empty>
-          Nenhuma playlist adicionada ainda. Cole um link acima ou envie um arquivo para começar.
+        <form id="form-register" class="auth-form hidden">
+          <div class="field">
+            <label for="register-nome">Nome completo</label>
+            <input id="register-nome" type="text" name="nome" placeholder="Seu nome" required autocomplete="name">
+          </div>
+          <div class="field">
+            <label for="register-email">E-mail</label>
+            <input id="register-email" type="email" name="email" placeholder="seu@email.com" required autocomplete="email">
+          </div>
+          <div class="field">
+            <label for="register-senha">Senha</label>
+            <input id="register-senha" type="password" name="senha" placeholder="Mínimo 8 caracteres" minlength="8" required autocomplete="new-password">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Criar conta</button>
+          <p class="auth-footer">Você ganha 7 dias de teste após confirmar o e-mail.</p>
+        </form>
+
+        <form id="form-forgot" class="auth-form hidden">
+          <p class="auth-desc">Informe seu e-mail para receber o código de recuperação.</p>
+          <div class="field">
+            <label for="forgot-email">E-mail</label>
+            <input id="forgot-email" type="email" name="email" placeholder="seu@email.com" required autocomplete="email">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Enviar código</button>
+          <div class="field hidden" id="campo-codigo">
+            <label for="forgot-codigo">Código</label>
+            <input id="forgot-codigo" type="text" name="codigo" placeholder="Código recebido" inputmode="numeric">
+          </div>
+          <div class="field hidden" id="campo-nova-senha">
+            <label for="forgot-senha">Nova senha</label>
+            <input id="forgot-senha" type="password" name="novaSenha" minlength="8" placeholder="Nova senha" autocomplete="new-password">
+          </div>
+          <button type="submit" class="btn btn-outline btn-block hidden" id="btn-redefinir">Redefinir senha</button>
+          <p class="auth-footer"><a href="#" id="link-voltar-login">Voltar para o login</a></p>
+        </form>
+      </div>
+
+      <p class="auth-legal">Ao continuar você concorda com os <a href="termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</p>
+      <p class="auth-version">Versão <span data-app-version>1.4.3</span></p>
+    </div>
+  </dialog>
+
+  <!-- ===== Modal de série (temporadas e episódios) ===== -->
+  <dialog id="serie-modal" class="modal serie-modal">
+    <div class="modal-card serie-card">
+      <button class="icon-button modal-close" id="serie-close" aria-label="Fechar" data-icon="close"></button>
+      <div class="serie-head">
+        <div class="serie-poster" id="serie-poster"></div>
+        <div class="serie-info">
+          <h3 id="serie-titulo">Série</h3>
+          <p id="serie-meta"></p>
         </div>
       </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="wrap footer-inner">
-      <span class="footer-brand">
-        <span class="brand-mark small" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M8 5.4v13.2L19 12z"/></svg>
-        </span>
-        EFTV
-      </span>
-      <span>Sua biblioteca de canais, direto no navegador.</span>
-      <span class="footer-note">Conteúdo reproduzido a partir das playlists que você importa.</span>
-      <span class="footer-18">
-        <button type="button" data-adultos-toggle title="Mostrar ou ocultar os canais 18+" hidden>18+</button>
-        <small data-adultos-msg hidden></small>
-      </span>
-    </div>
-  </footer>
-
-  <!-- Overlay de busca -->
-  <div class="search-overlay" data-search-overlay role="dialog" aria-modal="true"
-       aria-labelledby="search-title" aria-hidden="true">
-    <div class="search-box">
-      <div class="row">
-        <h2 id="search-title" class="visually-hidden">Buscar canal</h2>
-        <input type="search" placeholder="Buscar canal..." aria-label="Nome do canal"
-               data-global-search autocomplete="off">
-        <button class="search-close" type="button" data-search-close aria-label="Fechar busca">✕</button>
+      <div class="serie-detalhes" id="serie-detalhes">
+        <div class="details-chips" id="serie-chips"></div>
+        <p class="serie-sinopse" id="serie-sinopse"></p>
+        <p class="serie-elenco" id="serie-elenco"></p>
+        <div class="ficha" id="serie-ficha"></div>
+        <p class="details-fonte" id="serie-fonte"></p>
       </div>
-      <div class="search-results" data-search-results aria-live="polite"></div>
-    </div>
-  </div>
-
-  <!-- Instalação do app -->
-  <dialog class="install-dialog" data-install-dialog aria-labelledby="install-title">
-    <div class="install-dialog-head">
-      <span class="brand-mark small" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M8 5.4v13.2L19 12z"/></svg>
-      </span>
-      <div>
-        <strong id="install-title">Instalar a EFTV</strong>
-        <span>Tenha um atalho como um aplicativo.</span>
+      <div class="serie-actions">
+        <button class="btn btn-outline" id="btn-serie-fav">
+          <span data-icon="star-outline"></span> Favoritar
+        </button>
       </div>
-      <button class="install-dialog-close" type="button" data-install-close aria-label="Fechar">✕</button>
+      <div class="serie-temporadas" id="serie-temporadas"></div>
     </div>
-    <div class="install-dialog-body">
-      <p>No <strong>Chrome, Edge ou Android</strong>, toque em <strong>Instalar app</strong> e confirme. No <strong>iPhone/iPad</strong>, toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>.</p>
-      <p>O atalho abre a EFTV em tela cheia, com seus canais salvos neste dispositivo.</p>
-    </div>
-    <button class="btn btn-primary" type="button" data-install-close>Entendi</button>
   </dialog>
 
-  <!-- Instalação do lançador do servidor local -->
-  <dialog class="install-dialog" data-local-dialog aria-labelledby="local-dialog-title">
-    <div class="install-dialog-head">
-      <span class="brand-mark small" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M8 5.4v13.2L19 12z"/></svg>
-      </span>
-      <div>
-        <strong id="local-dialog-title">Instalar o lançador da EFTV</strong>
-        <span>Uma vez só. Depois é só clicar em Iniciar.</span>
+  <!-- ===== Modal de detalhes (filmes) ===== -->
+  <dialog id="details-modal" class="modal details-modal">
+    <div class="modal-card details-card">
+      <button class="icon-button modal-close" id="details-close" aria-label="Fechar" data-icon="close"></button>
+      <div class="details-hero">
+        <div class="details-poster" id="details-poster"></div>
+        <div class="details-head">
+          <span class="details-kind" id="details-kind">Filme</span>
+          <h2 id="details-titulo">Título</h2>
+          <div class="details-chips" id="details-chips"></div>
+        </div>
       </div>
-      <button class="install-dialog-close" type="button" data-local-dialog-close aria-label="Fechar">✕</button>
+      <div class="details-actions">
+        <button class="btn btn-primary" id="btn-details-play">
+          <span data-icon="play"></span> Assistir
+        </button>
+        <button class="btn btn-outline" id="btn-details-fav">
+          <span data-icon="star-outline"></span> Favoritar
+        </button>
+      </div>
+      <div class="details-loading" id="details-loading">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Buscando informações…</span>
+      </div>
+      <div class="details-body hidden" id="details-body">
+        <section class="details-section">
+          <h3>Sinopse</h3>
+          <p id="details-sinopse"></p>
+        </section>
+        <section class="details-section" id="details-elenco-secao">
+          <h3>Elenco</h3>
+          <p id="details-elenco"></p>
+        </section>
+        <section class="details-section" id="details-diretor-secao">
+          <h3>Direção</h3>
+          <p id="details-diretor"></p>
+        </section>
+        <section class="details-section" id="details-genero-secao">
+          <h3>Gêneros</h3>
+          <p id="details-genero"></p>
+        </section>
+        <div class="ficha" id="details-ficha"></div>
+      </div>
+      <p class="details-fonte" id="details-fonte"></p>
     </div>
-    <div class="install-dialog-body">
-      <p><strong>1.</strong> Baixe o instalador do seu sistema:</p>
-      <p class="local-dialog-links">
-        <a class="btn btn-ghost" href="instalar/instalar-eftv.bat" download>Windows (.bat)</a>
-        <a class="btn btn-ghost" href="instalar/instalar-eftv.sh" download>macOS e Linux (.sh)</a>
-      </p>
-      <p><strong>2.</strong> Execute o arquivo baixado. Ele instala o Python (se faltar) e registra o protocolo <code>eftv://</code>, que é o que permite iniciar o servidor pela página.</p>
-      <p><strong>3.</strong> Volte para esta página e clique em <strong>Iniciar servidor local</strong>. A aba <strong>http://127.0.0.1:8124/</strong> abre sozinha.</p>
-      <p>Prefere fazer na mão? Clone o repositório, rode <code>python3 server.py</code> e recarregue esta página: o botão <strong>Abrir EFTV local</strong> aparece sozinho.</p>
-      <p class="local-dialog-links">
-        <button class="btn btn-ghost" type="button" data-local-android>No Android? Veja como rodar no Termux</button>
-      </p>
-    </div>
-    <button class="btn btn-primary" type="button" data-local-dialog-close>Entendi</button>
   </dialog>
 
-  <script src="assets/js/data.js"></script>
-  <script src="api/modo.js"></script>
-  <script src="assets/js/catalogo-base.js"></script>
-  <script src="assets/js/catalogo-loader.js"></script>
-  <script src="assets/js/static-store.js"></script>
-  <script src="assets/js/local-server.js"></script>
-  <script src="assets/js/app.js"></script>
-  <script src="assets/js/playlists.js"></script>
-  <script src="assets/js/pwa.js"></script>
-  <script src="assets/js/boot.js"></script>
+  <!-- ===== Modal login por código (TV) ===== -->
+  <dialog id="tv-modal" class="modal">
+    <div class="modal-card">
+      <button class="icon-button modal-close" id="tv-close" aria-label="Fechar" data-icon="close"></button>
+      <div class="modal-icon" data-icon="tv-code"></div>
+      <h3>Entrar na TV com código</h3>
+      <p>Gere o código abaixo e informe em <strong>eftv.com.br/tv</strong> no celular para autorizar esta TV.</p>
+      <div class="tv-code" id="tv-code">——————</div>
+      <button class="btn btn-primary btn-block" id="btn-gerar-codigo">Gerar código</button>
+      <p class="modal-hint" id="tv-status"></p>
+    </div>
+  </dialog>
+
+  <!-- ===== Toast ===== -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- ===== Scripts (ordem importa) ===== -->
+  <script src="web/app/assets/js/icons.js"></script>
+  <script src="web/app/assets/js/config.js"></script>
+  <script src="web/app/assets/js/store.js"></script>
+  <script src="web/app/assets/js/api.js"></script>
+  <script src="web/app/assets/js/source.js"></script>
+  <script src="web/app/assets/js/playlist.js"></script>
+  <script src="web/app/assets/js/catalog.js"></script>
+  <script src="web/app/assets/js/metadata.js"></script>
+  <script src="web/app/assets/js/series-cover.js"></script>
+  <script src="web/app/assets/js/player.js"></script>
+  <script src="web/app/assets/js/app.js"></script>
+  <script src="web/app/assets/js/pwa.js"></script>
 </body>
 </html>

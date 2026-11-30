@@ -11,13 +11,13 @@ contexto. Leia junto com `TODO.md`.
 
 | Item | Valor |
 | --- | --- |
-| App Android | **1.5.34 (`versionCode 59`)** — release publicada pelo GitHub Actions |
-| Última tag/release | `v1.5.34` |
-| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.34/eftv-v1.5.34.apk |
-| SHA-256 do APK | `319e1ccd542003bb80a91d125b5f20d3bd79dc8db2d8fcec41e0397fec87baa4` (42.861.841 bytes) |
-| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.33) |
+| App Android | **1.5.35 (`versionCode 60`)** — release publicada pelo GitHub Actions |
+| Última tag/release | `v1.5.35` |
+| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.35/eftv-v1.5.35.apk |
+| SHA-256 do APK | a confirmar no workflow da release `v1.5.35` |
+| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.34) |
 | Backend | **1.2.9** em produção (deploy pelo CI em 29/11, com catálogo/proxy do Render) — `https://eftv.onrender.com` |
-| Feed de versão | `version.json` anexado à release `v1.5.34`; lido pelo backend 1.2.9 |
+| Feed de versão | `version.json` anexado à release `v1.5.35`; lido pelo backend 1.2.9 |
 | PWA web | **1.4.11** — SW `eftv-web-v24` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
@@ -62,6 +62,37 @@ Commits recentes:
   `arm64-v8a`/`x86_64`. O feed `GET /app/version` já responde 59/1.5.34. As
   `notes` ainda vêm do `APP_UPDATE_NOTES` antigo do Render; trocar no painel é
   opcional.
+
+### Importação interrompida em listas grandes (1.5.35)
+
+- **Relato**: depois de instalar a 1.5.34, o app abria e começava a importar,
+  mas fechava sozinho no meio. Aparelho do cliente: **SM-A127M (Galaxy A12s)**,
+  Android 13 (API 33), páginas de 4 KB, `arm64-v8a`, 3,7 GB de RAM e ~10,8 GB
+  livres. A hipótese de 16 KB não se aplica a esse aparelho.
+- **Causa provável**: pico de memória durante a importação. O fallback do
+  backend baixava a playlist inteira como `String` e criava outra cópia em
+  `ByteArray`; o proxy Python segurava até 128 MB e o `gzip.decompress` podia
+  dobrar o tamanho; `OutOfMemoryError` não era capturado e matava o processo.
+- **Correções**:
+  - `EftvApi.playlistStream`: o corpo do backend é consumido como stream, sem
+    `String`/`ByteArray` intermediários.
+  - `server.py` (Android e raiz): `/api/playlist-remote` repassa em blocos de
+    64 KB com `Transfer-Encoding: chunked`; o limite de 128 MB continua, mas
+    sem bufferizar o arquivo inteiro.
+  - `M3uParser`: atributos e logos em uma única passada por linha.
+  - `CatalogStore`: removida a reconstrução final de `series_cards`; o índice
+    já é mantido incrementalmente a cada lote de 2.000.
+  - `PlaylistRepository` e `MainActivity`: capturam `Throwable`/`OutOfMemoryError`,
+    preservam o catálogo parcial e mostram uma mensagem em vez de fechar.
+  - `largeHeap="true"` no manifesto.
+  - `ImportTrace` grava a fase da importação em disco; `CrashLog` grava o último
+    erro grave antes de tentar a rede. Na abertura seguinte, `StartupState`
+    mostra “A importação foi interrompida” com botão para copiar os detalhes.
+- **Testes desta rodada**: `:app:compileDebugKotlin` e
+  `:app:testDebugUnitTest` OK; `python -m py_compile server.py` OK; testes
+  `unittest` de `tests/test_server_http.py` OK.
+- **Release**: tag `v1.5.35` dispara o workflow Android Release. O SHA-256 e o
+  tamanho do APK devem ser preenchidos aqui depois do workflow.
 
 ### Catálogo local (não reimporta a cada abertura)
 
@@ -590,10 +621,10 @@ valendo como reserva (GitHub fora do ar) e como override manual. Se for
 atualizar o painel, use os valores atuais:
 
 ```
-APP_LATEST_VERSION_CODE=59
-APP_LATEST_VERSION_NAME=1.5.34
-APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.34/eftv-v1.5.34.apk
-APP_UPDATE_NOTES=Correção de abertura em aparelhos novos com Android 15/16 (páginas de 16 KB), atualização do motor Python e proteção contra falhas de inicialização.
+APP_LATEST_VERSION_CODE=60
+APP_LATEST_VERSION_NAME=1.5.35
+APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.35/eftv-v1.5.35.apk
+APP_UPDATE_NOTES=Correção do fechamento durante a importação em listas grandes (streaming, memória e recuperação do catálogo parcial).
 APP_UPDATE_MANDATORY=false
 ```
 
@@ -638,16 +669,17 @@ repositório. Não commitar credenciais.
    editar as env vars de versão a cada release. O código do Pix **já está no
    Render**: o `/openapi.json` de produção expõe `payment_method` com
    `pix|credit_card|boleto`. O backend 1.2.9 lê o `version.json` da release.
-   Conferido em 30/11: `GET /app/version` responde `59/1.5.34` e aponta para a
-   release `v1.5.34`; as env vars `APP_LATEST_*` do `render.yaml` ficam em
-   59/1.5.34 como reserva. As `notes` ainda vêm do `APP_UPDATE_NOTES` antigo
-   do Render; trocar no painel é opcional.
-3. [ ] Instalar a 1.5.34 no aparelho e testar o ciclo de atualização pelo
-   próprio app (abrir o app e ver o aviso na hora; depois download → autorizar →
-   instalar por cima). Login, assinatura e dispositivos devem permanecer.
-   Validar também: ficha completa de um filme/série, pôster da API, link da
-   fonte, seletor/editor de perfis, favoritos separados por perfil, legendas com
-   “Desligadas” e estilo, e logos dos canais ao vivo sem as iniciais atrás.
+   Conferido em 30/11: `GET /app/version` respondeu `59/1.5.34` para a release
+   `v1.5.34`; as env vars `APP_LATEST_*` do `render.yaml` foram atualizadas
+   para 60/1.5.35 como reserva da nova release. As `notes` ainda vêm do
+   `APP_UPDATE_NOTES` antigo do Render; trocar no painel é opcional.
+3. [ ] Instalar a 1.5.35 no aparelho e testar a importação completa e o ciclo
+   de atualização pelo próprio app (abrir o app e ver o aviso na hora; depois
+   download → autorizar → instalar por cima). Login, assinatura e dispositivos
+   devem permanecer. Validar também: ficha completa de um filme/série, pôster
+   da API, link da fonte, seletor/editor de perfis, favoritos separados por
+   perfil, legendas com “Desligadas” e estilo, e logos dos canais ao vivo sem as
+   iniciais atrás.
 4. [ ] Testar o Pix no aparelho: **Pagar com Pix · 30 dias** → confirmar aviso →
    pagar o QR → conferir `active`, `auto_renew=false`, sem botão de cancelar.
    Confirmar que o cartão continua abrindo o checkout recorrente.

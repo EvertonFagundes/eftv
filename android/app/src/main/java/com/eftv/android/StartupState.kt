@@ -8,6 +8,8 @@ import android.os.Build
 import android.system.Os
 import android.system.OsConstants
 import android.widget.Toast
+import com.eftv.android.data.CrashLog
+import com.eftv.android.data.ImportTrace
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import timber.log.Timber
 
@@ -27,6 +29,9 @@ object StartupState {
 
     @Volatile
     private var dialogShown = false
+
+    @Volatile
+    private var importDialogShown = false
 
     fun recordPythonError(error: Throwable) {
         pythonError = error
@@ -96,6 +101,72 @@ object StartupState {
             .show()
 
         Timber.e(error, "Erro de inicializacao exibido ao usuario")
+        return true
+    }
+
+    /**
+     * Mostra uma vez o motivo de a importacao anterior ter sido interrompida.
+     *
+     * O relato fica em disco porque o envio para o backend pode falhar
+     * justamente quando o app esta sem memoria ou sem rede. O botao copia
+     * tudo para o cliente colar no suporte.
+     */
+    fun showImportIssueIfNeeded(activity: Activity): Boolean {
+        if (importDialogShown) return false
+
+        val crash = CrashLog.take(activity)
+        val interrupted = ImportTrace.interrupted(activity)
+        if (crash == null && interrupted == null) return false
+
+        importDialogShown = true
+        ImportTrace.clear(activity)
+
+        val detalhes = buildString {
+            if (crash != null) {
+                appendLine(crash.trim())
+            }
+            if (interrupted != null) {
+                if (isNotEmpty()) appendLine()
+                appendLine("Ultima importacao:")
+                append(interrupted.trim())
+            }
+        }.trim()
+
+        // O CrashLog pode vir de uma falha fora da importacao (Python, player).
+        // Nesse caso o titulo e a mensagem nao podem falar em importacao.
+        val duranteImportacao = interrupted != null
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(
+                if (duranteImportacao) {
+                    R.string.import_interrupted_title
+                } else {
+                    R.string.crash_title
+                },
+            )
+            .setMessage(
+                activity.getString(
+                    if (duranteImportacao) {
+                        R.string.import_interrupted_message
+                    } else {
+                        R.string.crash_message
+                    },
+                    detalhes,
+                ),
+            )
+            .setPositiveButton(R.string.import_interrupted_copy) { _, _ ->
+                val clipboard = activity.getSystemService(
+                    Context.CLIPBOARD_SERVICE,
+                ) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("EFTV", detalhes))
+                Toast.makeText(
+                    activity,
+                    R.string.import_interrupted_copied,
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+            .setNegativeButton(R.string.close, null)
+            .setCancelable(true)
+            .show()
         return true
     }
 }

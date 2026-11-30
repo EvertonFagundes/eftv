@@ -9,6 +9,7 @@ import coil.ImageLoaderFactory
 import coil.decode.SvgDecoder
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
+import com.eftv.android.data.CrashLog
 import com.eftv.android.data.DeviceIdentity
 import com.eftv.android.data.LogUtils
 import com.eftv.android.data.SeriesCoverFetcher
@@ -106,6 +107,9 @@ class EftvApplication : Application(), ImageLoaderFactory {
     }
 
     private fun reportCrash(throwable: Throwable) {
+        // Grava em disco antes de tentar a rede: se o app estiver sem memoria
+        // ou sem conexao, o relato ainda aparece na proxima abertura.
+        runCatching { CrashLog.record(this, throwable) }
         val device = DeviceIdentity(this)
         val api = EftvApi(deviceId = device.id, deviceName = device.name)
         val sender = Thread {

@@ -9,15 +9,22 @@ EFTV.
 
 | Item | Valor |
 | --- | --- |
-| Versão | `1.5.34` (`versionCode 59`) |
-| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.34> |
-| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.34/eftv-v1.5.34.apk> |
-| Metadados | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.34/version.json> |
-| SHA-256 | `319e1ccd542003bb80a91d125b5f20d3bd79dc8db2d8fcec41e0397fec87baa4` |
-| Tamanho | 42.861.841 bytes |
-| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.33) |
+| Versão | `1.5.35` (`versionCode 60`) |
+| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.35> |
+| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.35/eftv-v1.5.35.apk> |
+| Metadados | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.35/version.json> |
+| SHA-256 | a confirmar no workflow da release `v1.5.35` |
+| Tamanho | a confirmar no workflow da release `v1.5.35` |
+| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.34) |
 
-A 1.5.34 corrige a abertura em aparelhos com Android 15/16 e páginas de
+A 1.5.35 corrige o fechamento durante a importação em listas grandes. O
+fallback do backend passou a entregar a playlist em streaming, o proxy Python
+repassa em blocos de 64 KB, o parser foi simplificado e o app captura
+`OutOfMemoryError` em vez de morrer. O catálogo parcial continua salvo e, se a
+importação for interrompida, a próxima abertura mostra o motivo com botão para
+copiar os detalhes.
+
+A 1.5.34 corrigiu a abertura em aparelhos com Android 15/16 e páginas de
 16 KB. O APK 1.5.33 usava Chaquopy 15/Python 3.12 com bibliotecas nativas de
 4 KB; nesses aparelhos o Python não carregava e o app entrava em loop de
 “parou”. A versão nova usa Chaquopy 17.2 + Python 3.14 + AGP 8.5.1.
@@ -26,9 +33,11 @@ O APK publicado é baixado de volta do GitHub, verificado com `apksigner` e
 conferido contra o SHA-256 acima. O DEX contém `UpdateActivity` e
 `UpdateInstaller`; `minSdk 24`, `targetSdk 34`.
 
-Conferido em 30/11: workflow `46489841577` concluído em 3m23s, APK assinado com
-42.861.841 bytes e todas as `.so` em 16 KB. O feed `GET /app/version` responde
-`59/1.5.34` e aponta para esta release.
+Conferido em 30/11: a 1.5.34 (workflow `46489841577`) foi publicada com
+42.861.841 bytes e todas as `.so` em 16 KB; o feed `GET /app/version` respondeu
+`59/1.5.34`. A 1.5.35 (`versionCode 60`) corrige o fechamento durante a
+importação; o SHA-256 e o tamanho do APK são preenchidos após o workflow da
+release `v1.5.35`.
 
 ## Como o cliente usa
 
@@ -66,9 +75,9 @@ concedida, o download continua sozinho.
 
    ```json
    {
-     "version_code": 59,
-     "version_name": "1.5.34",
-     "apk_url": "https://github.com/.../eftv-v1.5.34.apk",
+     "version_code": 60,
+     "version_name": "1.5.35",
+     "apk_url": "https://github.com/.../eftv-v1.5.35.apk",
      "notes": "novidades desta versao",
      "mandatory": false,
      "update_available_from": true
@@ -159,12 +168,12 @@ O arquivo precisa ter este formato:
 >
 > ```powershell
 > git push origin main
-> git tag -a v1.5.34 -m "EFTV 1.5.34 (versionCode 59)"
-> git push origin v1.5.34
+> git tag -a v1.5.35 -m "EFTV 1.5.35 (versionCode 60)"
+> git push origin v1.5.35
 > ```
 >
 > O asset fica em
-> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.34/eftv-v1.5.34.apk`.
+> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.35/eftv-v1.5.35.apk`.
 > Acompanhe em **Actions → Android Release**. O build local abaixo é apenas
 > para validar antes de publicar.
 

@@ -13,6 +13,13 @@
     <string name="startup_error_title">Não foi possível iniciar</string>
     <string name="startup_error_copy">Copiar detalhes</string>
     <string name="startup_error_copied">Detalhes copiados.</string>
+    <string name="import_interrupted_title">A importação foi interrompida</string>
+    <string name="import_interrupted_message">O EFTV fechou durante a importação da lista. Os itens que já chegaram continuam salvos.\n\nDetalhes técnicos:\n%1$s</string>
+    <string name="import_interrupted_copy">Copiar detalhes</string>
+    <string name="import_interrupted_copied">Detalhes copiados.</string>
+    <string name="crash_title">O EFTV registrou uma falha</string>
+    <string name="crash_message">O EFTV fechou na última execução. Os itens já importados continuam salvos.\n\nDetalhes técnicos:\n%1$s</string>
+    <string name="import_out_of_memory">A lista é grande demais para a memória deste aparelho. A importação parou em %1$s itens; o que já foi salvo continua disponível.</string>
     <string name="using_cached_list">Sem conexão. Mostrando a última lista salva.</string>
 
     <string name="retry">Tentar novamente</string>

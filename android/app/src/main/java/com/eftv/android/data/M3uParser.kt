@@ -40,13 +40,17 @@ object M3uParser {
 
             when {
                 line.startsWith("#EXTINF", ignoreCase = true) -> {
-                    val matches = ATTR_REGEX.findAll(line).toList()
-                    val attrs = matches.associate {
-                        it.groupValues[1].lowercase() to it.groupValues[2].trim()
+                    // Uma unica passada: antes cada linha criava uma lista de
+                    // MatchResult, um map e outra lista so para os logos.
+                    // Em listas de 200 mil itens isso pesava no coletor.
+                    val attrs = HashMap<String, String>(8)
+                    val logoValues = ArrayList<String>(2)
+                    for (match in ATTR_REGEX.findAll(line)) {
+                        val chave = match.groupValues[1].lowercase()
+                        val valor = match.groupValues[2].trim()
+                        attrs[chave] = valor
+                        if (chave == "tvg-logo") logoValues.add(valor)
                     }
-                    val logoValues = matches
-                        .filter { it.groupValues[1].equals("tvg-logo", ignoreCase = true) }
-                        .map { it.groupValues[2] }
                     val rawName = nameAfterAttributes(line)
                     val name = rawName
                         .ifBlank { attrs["tvg-name"].orEmpty() }
