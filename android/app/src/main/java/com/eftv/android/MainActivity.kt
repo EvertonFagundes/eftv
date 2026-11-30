@@ -160,6 +160,10 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        // Se a tela de login nao passou por aqui (sessao/deep link), mostra
+        // uma vez o erro de inicializacao do Python em vez de falhar depois.
+        StartupState.showErrorIfNeeded(this)
+
         adultEnabled = SettingsActivity.isAdultContentEnabled(this)
 
         setupToolbar()

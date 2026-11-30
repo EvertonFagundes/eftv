@@ -97,6 +97,10 @@ class LoginActivity : AppCompatActivity() {
         setContentView(binding.root)
         requestNotificationPermissionIfNeeded()
 
+        // Se o Python nao iniciou, explica o motivo em vez de deixar o
+        // Android repetir "o app parou". O login continua na tela.
+        val startupFailed = StartupState.showErrorIfNeeded(this)
+
         val versionLabel = if (BuildConfig.DEBUG) {
             getString(R.string.login_version, BuildConfig.VERSION_NAME, BuildConfig.API_BASE_URL)
         } else {
@@ -117,13 +121,13 @@ class LoginActivity : AppCompatActivity() {
 
         // No modo local o servidor embutido e a fonte do catalogo: nao ha
         // login nem backend para esperar.
-        if (BuildConfig.LOCAL_MODE) {
+        if (BuildConfig.LOCAL_MODE && !startupFailed) {
             openCatalog(skipAuth = true)
             return
         }
 
         // Já tem sessão válida?
-        if (session.hasSession()) {
+        if (session.hasSession() && !startupFailed) {
             if (session.isEmailVerified()) {
                 openCatalog()
             } else {

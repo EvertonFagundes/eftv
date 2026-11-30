@@ -9,13 +9,18 @@ EFTV.
 
 | Item | Valor |
 | --- | --- |
-| Versão | `1.5.33` (`versionCode 58`) |
-| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.33> |
-| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk> |
-| Metadados | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/version.json> |
-| SHA-256 | `8530ecc9706f20cfa94fb21d772c05ac5eac855142bd6a095da2c6f22c1a162b` |
-| Tamanho | 40.066.952 bytes |
-| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.32) |
+| Versão | `1.5.34` (`versionCode 59`) |
+| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.34> |
+| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.34/eftv-v1.5.34.apk> |
+| Metadados | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.34/version.json> |
+| SHA-256 | a confirmar após o build do CI |
+| Tamanho | a confirmar após o build do CI |
+| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.33) |
+
+A 1.5.34 corrige a abertura em aparelhos com Android 15/16 e páginas de
+16 KB. O APK 1.5.33 usava Chaquopy 15/Python 3.12 com bibliotecas nativas de
+4 KB; nesses aparelhos o Python não carregava e o app entrava em loop de
+“parou”. A versão nova usa Chaquopy 17.2 + Python 3.14 + AGP 8.5.1.
 
 O APK publicado é baixado de volta do GitHub, verificado com `apksigner` e
 conferido contra o SHA-256 acima. O DEX contém `UpdateActivity` e
@@ -57,9 +62,9 @@ concedida, o download continua sozinho.
 
    ```json
    {
-     "version_code": 58,
-     "version_name": "1.5.33",
-     "apk_url": "https://github.com/.../eftv-v1.5.33.apk",
+     "version_code": 59,
+     "version_name": "1.5.34",
+     "apk_url": "https://github.com/.../eftv-v1.5.34.apk",
      "notes": "novidades desta versao",
      "mandatory": false,
      "update_available_from": true
@@ -150,12 +155,12 @@ O arquivo precisa ter este formato:
 >
 > ```powershell
 > git push origin main
-> git tag -a v1.5.33 -m "EFTV 1.5.33 (versionCode 58)"
-> git push origin v1.5.33
+> git tag -a v1.5.34 -m "EFTV 1.5.34 (versionCode 59)"
+> git push origin v1.5.34
 > ```
 >
 > O asset fica em
-> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk`.
+> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.34/eftv-v1.5.34.apk`.
 > Acompanhe em **Actions → Android Release**. O build local abaixo é apenas
 > para validar antes de publicar.
 

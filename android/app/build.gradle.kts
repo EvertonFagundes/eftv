@@ -125,8 +125,8 @@ android {
         applicationId = "com.eftv.android"
         minSdk = 24
         targetSdk = 34
-        versionCode = 58
-        versionName = "1.5.33"
+        versionCode = 59
+        versionName = "1.5.34"
 
         // Debug no emulador usa 127.0.0.1; num celular, configure local.properties
         // com EFTV_API_URL=http://IP-DO-PC:8000
@@ -205,7 +205,19 @@ android {
 
 chaquopy {
     defaultConfig {
-        version = "3.12"
+        // 3.14 e a versao do python3 do runner ubuntu-latest atual. Manter a
+        // mesma major.minor evita que o build falhe ao compilar o .pyc.
+        version = "3.14"
+
+        // O buildPython precisa ter a mesma versao major.minor do Python do
+        // app. No Windows local o caminho fica em local.properties (arquivo
+        // fora do Git); no CI o proprio python3 do runner e usado.
+        val buildPythonPath = localProperties
+            .getProperty("EFTV_BUILD_PYTHON", "")
+            .trim()
+        if (buildPythonPath.isNotEmpty()) {
+            buildPython(buildPythonPath)
+        }
     }
 }
 

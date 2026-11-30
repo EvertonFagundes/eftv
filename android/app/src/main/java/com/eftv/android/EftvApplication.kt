@@ -67,13 +67,27 @@ class EftvApplication : Application(), ImageLoaderFactory {
 
         installCrashReporter()
 
-        // Cache persistente das capas de serie (IMDb/TVMaze).
-        SeriesCoverFetcher.init(this)
+        // Cache persistente das capas de serie (IMDb/TVMaze). Se falhar, as
+        // capas caem no fallback gerado; nao vale derrubar o app por isso.
+        runCatching { SeriesCoverFetcher.init(this) }
+            .onFailure { Timber.w(it, "Falha ao iniciar o cache de capas") }
 
         if (!Python.isStarted()) {
-            Python.start(AndroidPlatform(this))
+            try {
+                Python.start(AndroidPlatform(this))
+            } catch (error: Throwable) {
+                // UnsatisfiedLinkError (ABI/pagina incompativel) nao e
+                // Exception: sem este catch o app morria antes de abrir.
+                if (error is VirtualMachineError) throw error
+                StartupState.recordPythonError(error)
+                runCatching { reportCrash(error) }
+            }
         }
-        EftvServerService.start(this)
+        // Sem Python o servidor local nao tem como subir: evita uma segunda
+        // falha nativa dentro do servico.
+        if (StartupState.pythonError == null) {
+            EftvServerService.start(this)
+        }
     }
 
     /**

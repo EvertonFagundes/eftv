@@ -38,6 +38,10 @@ class EftvServerService : Service() {
         startNetworkMonitoring()
         thread(name = "eftv-server-boot", isDaemon = true) {
             try {
+                if (!Python.isStarted()) {
+                    Timber.e("Python nao iniciado; servidor local nao pode subir")
+                    return@thread
+                }
                 val www = syncAssets()
                 val data = File(filesDir, "eftv-data").apply { mkdirs() }
                 val result = Python.getInstance()
@@ -59,7 +63,8 @@ class EftvServerService : Service() {
                         result.callAttr("get", "error", "falha").toString(),
                     )
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                if (e is VirtualMachineError) throw e
                 Timber.e(e, "Falha ao iniciar servidor EFTV")
             }
         }
@@ -73,7 +78,8 @@ class EftvServerService : Service() {
             if (Python.isStarted()) {
                 Python.getInstance().getModule("eftv_runner").callAttr("stop_server")
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            if (e is VirtualMachineError) throw e
             Timber.w(e, "Falha ao parar servidor EFTV")
         }
         super.onDestroy()
@@ -155,11 +161,14 @@ class EftvServerService : Service() {
 
     /** Derruba e sobe o servidor Python de novo. */
     private fun reiniciarServidor() {
+        if (!Python.isStarted()) {
+            Timber.w("Python nao iniciado; reinicio do servidor ignorado")
+            return
+        }
         try {
-            if (Python.isStarted()) {
-                Python.getInstance().getModule("eftv_runner").callAttr("stop_server")
-            }
-        } catch (e: Exception) {
+            Python.getInstance().getModule("eftv_runner").callAttr("stop_server")
+        } catch (e: Throwable) {
+            if (e is VirtualMachineError) throw e
             Timber.w(e, "Falha ao parar servidor para reinicio")
         }
         try {
@@ -172,7 +181,8 @@ class EftvServerService : Service() {
             if (result.callAttr("get", "ok").toBoolean()) {
                 com.eftv.android.data.LocalServer.markReady()
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            if (e is VirtualMachineError) throw e
             Timber.e(e, "Falha ao reiniciar servidor EFTV")
         }
     }

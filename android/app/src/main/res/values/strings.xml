@@ -10,6 +10,9 @@
     <string name="empty_catalog">A lista não retornou canais.</string>
     <string name="empty_search">Nenhum item encontrado para essa busca.</string>
     <string name="load_error">Não foi possível carregar a lista de canais.</string>
+    <string name="startup_error_title">Não foi possível iniciar</string>
+    <string name="startup_error_copy">Copiar detalhes</string>
+    <string name="startup_error_copied">Detalhes copiados.</string>
     <string name="using_cached_list">Sem conexão. Mostrando a última lista salva.</string>
 
     <string name="retry">Tentar novamente</string>

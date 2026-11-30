@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 28/11/2026, ~22:05 (America/Sao_Paulo).
+Última atualização: 30/11/2026, ~16:10 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -11,13 +11,13 @@ contexto. Leia junto com `TODO.md`.
 
 | Item | Valor |
 | --- | --- |
-| App Android | **1.5.33 (`versionCode 58`)** — release publicada pelo GitHub Actions |
-| Última tag/release | `v1.5.33` |
-| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk |
-| SHA-256 do APK | `8530ecc9706f20cfa94fb21d772c05ac5eac855142bd6a095da2c6f22c1a162b` (40.066.952 bytes) |
-| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.32) |
+| App Android | **1.5.34 (`versionCode 59`)** — release publicada pelo GitHub Actions |
+| Última tag/release | `v1.5.34` |
+| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.34/eftv-v1.5.34.apk |
+| SHA-256 do APK | a confirmar após o build do CI (tamanho também) |
+| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.33) |
 | Backend | **1.2.9** em produção (deploy pelo CI em 29/11, com catálogo/proxy do Render) — `https://eftv.onrender.com` |
-| Feed de versão | `version.json` anexado à release `v1.5.33`; lido pelo backend 1.2.9 |
+| Feed de versão | `version.json` anexado à release `v1.5.34`; lido pelo backend 1.2.9 |
 | PWA web | **1.4.11** — SW `eftv-web-v24` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
@@ -32,6 +32,29 @@ eb84ecd feat: adiciona metadados completos de filmes e series e publica 1.5.33 (
 ---
 
 ## 2. O que já está funcionando
+
+### Abertura em Android 15/16 — páginas de 16 KB (1.5.34)
+
+- **Causa provável do relato “o app está tendo falhas continuamente e não
+  abre”**: o APK 1.5.33 contém apenas `arm64-v8a`/`x86_64`, mas as bibliotecas
+  do Chaquopy 15/Python 3.12 estavam alinhadas em páginas de 4 KB. Aparelhos
+  com Android 15/16 configurados para páginas de 16 KB instalam o APK, porém o
+  `dlopen` de `libpython3.12.so` falha no `Python.start`, antes de qualquer
+  tela. O Android então mostra “o EFTV parou” repetidamente.
+- **Correção**: Chaquopy 17.2.0 (primeira linha com suporte a 16 KB), Python
+  3.14 e AGP 8.5.1 (alinha as bibliotecas não comprimidas no ZIP em 16 KB).
+- **Verificação local**: todas as `.so` de `lib/` e de
+  `assets/chaquopy/bootstrap-native/` estão com `p_align=0x4000`; os dados das
+  `.so` no ZIP começam em offsets múltiplos de 16.384 bytes. O APK continua
+  com `extractNativeLibs=false`.
+- **Proteção extra**: `StartupState` captura `Throwable` do `Python.start`
+  (incluindo `UnsatisfiedLinkError`), registra o erro no backend e mostra um
+  diálogo com versão, aparelho, Android, ABIs, tamanho da página e stacktrace.
+  O login continua abrindo em vez de o processo morrer.
+- **Testes**: `:app:testReleaseUnitTest` e `:app:assembleRelease` passam;
+  smoke test do `server.py` com Python 3.14 respondeu `/api/status` e carregou
+  a playlist fixa. A validação em um aparelho real de 16 KB ainda depende do
+  cliente.
 
 ### Catálogo local (não reimporta a cada abertura)
 
@@ -560,10 +583,10 @@ valendo como reserva (GitHub fora do ar) e como override manual. Se for
 atualizar o painel, use os valores atuais:
 
 ```
-APP_LATEST_VERSION_CODE=58
-APP_LATEST_VERSION_NAME=1.5.33
-APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk
-APP_UPDATE_NOTES=Metadados completos de filmes e séries (sinopse, elenco, direção, roteiro, país, idioma, emissora, temporadas, situação, pôster e fonte) e manutenção geral.
+APP_LATEST_VERSION_CODE=59
+APP_LATEST_VERSION_NAME=1.5.34
+APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.34/eftv-v1.5.34.apk
+APP_UPDATE_NOTES=Correção de abertura em aparelhos novos com Android 15/16 (páginas de 16 KB), atualização do motor Python e proteção contra falhas de inicialização.
 APP_UPDATE_MANDATORY=false
 ```
 
@@ -607,8 +630,10 @@ repositório. Não commitar credenciais.
    com `app_version_code=58` após a primeira consulta. Não é mais preciso
    editar as env vars de versão a cada release. O código do Pix **já está no
    Render**: o `/openapi.json` de produção expõe `payment_method` com
-   `pix|credit_card|boleto`.
-3. [ ] Instalar a 1.5.33 no aparelho e testar o ciclo de atualização pelo
+   `pix|credit_card|boleto`. O backend 1.2.9 lê o `version.json` da release;
+   conferir `GET /app/version` depois de publicar a v1.5.34 (as env vars
+   `APP_LATEST_*` do `render.yaml` ficam em 59/1.5.34 como reserva).
+3. [ ] Instalar a 1.5.34 no aparelho e testar o ciclo de atualização pelo
    próprio app (abrir o app e ver o aviso na hora; depois download → autorizar →
    instalar por cima). Login, assinatura e dispositivos devem permanecer.
    Validar também: ficha completa de um filme/série, pôster da API, link da

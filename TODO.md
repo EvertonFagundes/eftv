@@ -3,6 +3,29 @@
 > **Retomada em outra máquina:** leia `docs/ESTADO-ATUAL.md`. Ele tem versões,
 > comandos de teste em 4G, hipóteses e o que falta para concluir.
 
+## Correção de abertura em Android 15/16 — 16 KB (30/11/2026 — Android 1.5.34)
+
+- [x] **Diagnóstico**: o APK 1.5.33 (Chaquopy 15/Python 3.12) tem `.so` com
+  `p_align=0x1000` (4 KB). Em aparelho com Android 15/16 e páginas de 16 KB, o
+  `libpython3.12.so` não carrega no `Python.start`; o app instala mas entra em
+  loop de “parou”. O mesmo APK funciona em aparelhos de 4 KB.
+- [x] **Correção**: Chaquopy 17.2.0 + Python 3.14 + AGP 8.5.1; todas as `.so`
+  (de `lib/` e de `assets/chaquopy`) com `p_align=0x4000` e dados no ZIP em
+  offsets de 16 KB. `extractNativeLibs=false` mantido.
+- [x] **Proteção de startup**: `StartupState` captura falhas nativas, registra
+  em `/app/crashes` e mostra diálogo com detalhes; o app não morre antes do
+  login.
+- [x] **Testes**: `:app:testReleaseUnitTest` e `:app:assembleRelease` OK;
+  smoke test do servidor com Python 3.14 OK (`/api/status` e playlist fixa).
+- [ ] **Publicar `v1.5.34` (59)** pelo workflow Android Release e conferir o
+  APK assinado (tamanho, SHA-256, `aapt2 dump badging`).
+- [ ] **Conferir o feed da release v1.5.34**: `GET /app/version` deve
+  responder 59/1.5.34 via `version.json`; as env vars `APP_LATEST_*` ficam
+  como reserva (`render.yaml` já está em 59/1.5.34).
+- [ ] **Validar no aparelho do cliente** (modelo/Android/erro exato): instalar
+  a 1.5.34 por cima ou limpa; se ainda falhar, o diálogo de startup mostra
+  página de memória, ABIs e stacktrace para copiar.
+
 ## Catálogo e streams pelo Render, sem o PC ligado (1.4.11, 29/11/2026)
 
 - [x] **Backend: catálogo sem URLs** (`GET /player/catalogo`): autenticado por

@@ -1,8 +1,8 @@
 # EFTV Android — documentação técnica
 
 App do assinante para celular, tablet e **Android TV / TV box** (o mesmo APK).
-Versão atual: **1.5.33** (`versionCode 58`) · `minSdk 24` · `targetSdk 34` ·
-Media3/ExoPlayer 1.3.1 · Kotlin.
+Versão atual: **1.5.34** (`versionCode 59`) · `minSdk 24` · `targetSdk 34` ·
+Media3/ExoPlayer 1.3.1 · Kotlin · Chaquopy 17.2 / Python 3.14.
 
 > Regra do projeto: o usuário **não** cadastra playlist no app. O catálogo vem
 > da playlist licenciada que o backend entrega. Trocar a URL do provedor não
@@ -113,6 +113,14 @@ de TV pedir o código. Ver `docs/TV.md`.
   (espelhar o celular para uma TV que já tem o EFTV piora qualidade, atraso e
   bateria). Também saíram as permissões `RECORD_AUDIO`,
   `FOREGROUND_SERVICE_MEDIA_PROJECTION` e `CHANGE_WIFI_MULTICAST_STATE`.
+- **Abertura em Android 15/16 (1.5.34)**: a 1.5.33 usava Chaquopy 15 /
+  Python 3.12, com bibliotecas nativas alinhadas em páginas de 4 KB. Em
+  aparelhos configurados com páginas de 16 KB (Android 15/16), o
+  `libpython3.12.so` não carregava e o app entrava no loop “o app parou”. A
+  1.5.34 usa Chaquopy 17.2 + Python 3.14 + AGP 8.5.1: todas as `.so`
+  (inclusive as de `assets/chaquopy`) ficam com `p_align=0x4000` e os dados no
+  ZIP em offsets de 16 KB. O startup também captura falhas nativas e mostra um
+  diálogo com os detalhes em vez de derrubar o processo.
 - **Detalhes de filmes e séries (1.5.33)**: o card do filme abre
   `DetailsActivity` com sinopse, ano, elenco, direção, roteiro, gêneros, duração,
   nota, país, idioma, emissora, situação, pôster e link da fonte. A tela da série
@@ -238,7 +246,10 @@ Suporte lê em `GET /admin/crashes`.
 
 ## 7. Build, assinatura e instalação
 
-Pré-requisitos: JDK 17, Android SDK 34, Python 3 (Chaquopy).
+Pré-requisitos: JDK 17, Android SDK 34, Python 3.14 (Chaquopy 17.2) e AGP
+8.5.1 ou superior. No Windows, o caminho do Python 3.14 fica em
+`android/local.properties` (`EFTV_BUILD_PYTHON=...`); no CI o `python3` do
+runner é usado.
 
 ```bat
 cd C:\Users\evert\eftv\android
