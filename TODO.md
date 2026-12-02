@@ -3,6 +3,34 @@
 > **Retomada em outra máquina:** leia `docs/ESTADO-ATUAL.md`. Ele tem versões,
 > comandos de teste em 4G, hipóteses e o que falta para concluir.
 
+## Importar playlist e remover demonstração (02/12/2026 — PWA 1.4.12 / Android 1.5.37)
+
+- [x] **Remover demonstração**: saíram `DEMO_CANAIS`, `DEMO_CATEGORIAS`,
+  `usarDemo()`, `DEMO_MODE`/`DEMO_FALLBACK`, `sessaoLocal`/`demo-access`, o
+  aviso de demonstração, o checkout simulado e o vídeo `demo.mp4` como fonte.
+  Caches antigos com `demo: true` continuam sendo ignorados.
+- [x] **Tela de importação**: `#view-importar` com link M3U/M3U8, upload de
+  arquivo, resumo de playlists/canais, “Remover todas” e mensagens de sucesso
+  ou erro. Sem catálogo, a abertura cai direto nela; a lista Ao Vivo ganhou o
+  botão “Importar playlist”.
+- [x] **Disponibilidade**: `/api/status` devolve `readonly`; o menu só aparece
+  com `disponivel=true`, `mesmoServidor=true` e `readonly=false`. No PWA
+  público e no APK (somente leitura) fica oculto.
+- [x] **Teste no navegador**: com `server.py` em `127.0.0.1:8124`, importou M3U
+  de teste por arquivo e por link, exibiu “2 canais importados” / “1 playlist ·
+  2 canais” e “Remover todas” limpou tudo sem erros de console.
+- [x] **Versões**: PWA `1.4.12` (SW `eftv-web-v25`), assets sincronizados no
+  Android, APK `1.5.37` (`versionCode 62`).
+- [x] **Conferir a release `v1.5.37`**: workflow `46963942673` concluído em
+  4m15s; APK com 43.367.202 bytes, SHA-256
+  `311e388086f450a54719566d7cc2385be8b1ced3283a0b0934545c0506bc6f75`,
+  `versionCode 62`, `versionName 1.5.37`, ABIs `arm64-v8a`/`x86_64` e a mesma
+  assinatura `b23096e6…`. Falta só o feed `GET /app/version` virar `62/1.5.37`
+  após o cache de 10 min do backend.
+- [ ] **Validar no aparelho do cliente**: instalar a 1.5.37 e conferir que a
+  página local abre sem demonstração. A importação manual só aparece no
+  `server.py` do PC, não dentro do APK.
+
 ## Página local com o estilo do PWA (02/12/2026 — Android 1.5.36)
 
 - [x] **Diagnóstico**: o `index.html` da raiz já carregava o CSS/JS de
@@ -18,9 +46,11 @@
   `app.js`, `termos.html`, `privacidade.html` e `checkout.html` com 200; no
   navegador o fundo ficou `rgb(5, 11, 22)`, fonte Inter e header
   `top-app-bar`. O 404 de `/api/status` é esperado no servidor estático.
-- [ ] **Publicar `v1.5.36` (61)** pelo workflow Android Release e conferir o
-  APK assinado (tamanho, SHA-256, `aapt2 dump badging`).
-- [ ] **Validar no aparelho do cliente**: instalar a 1.5.36 e conferir a
+- [x] **Publicar `v1.5.36` (61)** pelo workflow Android Release e conferir o
+  APK assinado (tamanho, SHA-256, `aapt2 dump badging`). Run `46957011431`
+  concluído em 5m35s; APK com 43.365.486 bytes e SHA-256
+  `fc7f112c0949e1359e34a0a40f658473fd98ba7facd88d89f43e8d59eb3ffb1d`.
+- [ ] **Validar no aparelho do cliente**: instalar a 1.5.37 e conferir a
   página local com o estilo novo e a importação completa. Se ainda fechar,
   copiar o texto do diálogo “A importação foi interrompida”.
 

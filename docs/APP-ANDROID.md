@@ -1,7 +1,7 @@
 # EFTV Android — documentação técnica
 
 App do assinante para celular, tablet e **Android TV / TV box** (o mesmo APK).
-Versão atual: **1.5.36** (`versionCode 61`) · `minSdk 24` · `targetSdk 34` ·
+Versão atual: **1.5.37** (`versionCode 62`) · `minSdk 24` · `targetSdk 34` ·
 Media3/ExoPlayer 1.3.1 · Kotlin · Chaquopy 17.2 / Python 3.14.
 
 > Regra do projeto: o usuário **não** cadastra playlist no app. O catálogo vem
@@ -113,6 +113,11 @@ de TV pedir o código. Ver `docs/TV.md`.
   (espelhar o celular para uma TV que já tem o EFTV piora qualidade, atraso e
   bateria). Também saíram as permissões `RECORD_AUDIO`,
   `FOREGROUND_SERVICE_MEDIA_PROJECTION` e `CHANGE_WIFI_MULTICAST_STATE`.
+- **Importação local sem demonstração (1.5.37)**: os assets do PWA 1.4.12
+  (SW `eftv-web-v25`) entraram no APK. O modo demonstração, o vídeo de exemplo e
+  a sessão `demo-access` foram removidos. A página local mostra a tela
+  **Importar playlist** apenas quando o `server.py` está gravável na mesma
+  origem; dentro do APK `EFTV_PLAYLIST_READONLY=1`, então o menu fica oculto.
 - **Página local com o estilo do PWA (1.5.36)**: o `syncEftvAssets` passou a
   copiar `web/app/**` e as páginas `termos.html`, `privacidade.html` e
   `checkout.html`, então o `index.html` local dentro do APK carrega o CSS/JS

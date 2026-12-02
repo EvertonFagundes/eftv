@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 02/12/2026, ~17:00 (America/Sao_Paulo).
+Última atualização: 02/12/2026, ~17:35 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -11,23 +11,23 @@ contexto. Leia junto com `TODO.md`.
 
 | Item | Valor |
 | --- | --- |
-| App Android | **1.5.36 (`versionCode 61`)** — release publicada pelo GitHub Actions |
-| Última tag/release | `v1.5.36` |
-| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.36/eftv-v1.5.36.apk |
-| SHA-256 do APK | preencher após o workflow da release `v1.5.36` |
-| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.35) |
+| App Android | **1.5.37 (`versionCode 62`)** — release publicada pelo GitHub Actions |
+| Última tag/release | `v1.5.37` |
+| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.37/eftv-v1.5.37.apk |
+| SHA-256 do APK | `311e388086f450a54719566d7cc2385be8b1ced3283a0b0934545c0506bc6f75` · 43.367.202 bytes |
+| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.36) |
 | Backend | **1.2.10** em produção (feed da release direto do GitHub) — `https://eftv.onrender.com` |
-| Feed de versão | `version.json` anexado à release `v1.5.36`; lido pelo backend 1.2.10 |
-| PWA web | **1.4.11** — SW `eftv-web-v24` (<https://evertonfagundes.github.io/eftv/web/app/>) |
+| Feed de versão | `version.json` anexado à release `v1.5.37`; lido pelo backend 1.2.10 |
+| PWA web | **1.4.12** — SW `eftv-web-v25` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
 Commits recentes:
 
 ```
+22c5f71 feat(web): remove demonstracao e adiciona importacao de playlist local
 1b106e9 docs: registra release 1.5.35 (60) e o SHA-256 do APK
 97151aa fix(android): corrige fechamento na importacao de listas grandes e publica 1.5.35 (60)
 5d01300 docs: confirma release 1.5.34 e o feed 59/1.5.34
-9c68ed2 fix(android): corrige abertura em aparelhos com paginas de 16 KB e publica 1.5.34 (59)
 ```
 
 ---
@@ -98,6 +98,31 @@ Commits recentes:
   `aapt2` confirma `versionCode 60`, `versionName 1.5.35` e ABIs
   `arm64-v8a`/`x86_64`. O feed `GET /app/version` responde `60/1.5.35`.
 
+### Importar playlist e fim do modo demonstração (PWA 1.4.12 / Android 1.5.37)
+
+- **Pedido**: remover todo conteúdo de demonstração da página local/PWA e
+  deixar somente o lugar de importar a playlist.
+- **O que saiu**: `DEMO_CANAIS`, `DEMO_CATEGORIAS`, `catalog.usarDemo()`,
+  `DEMO_MODE`/`DEMO_FALLBACK`, `sessaoLocal()`/`demo-access`, o aviso “modo
+  demonstração”, o checkout simulado e o `assets/media/demo.mp4` como fonte de
+  reprodução. Caches antigos com `demo: true` continuam sendo ignorados.
+- **Nova tela**: `#view-importar`, com link M3U/M3U8, envio de arquivo,
+  contagem de playlists/canais, botão “Remover todas” e aviso de sucesso/erro.
+  Sem catálogo, a abertura vai direto para ela; a lista “Ao Vivo” também ganhou
+  o botão “Importar playlist”.
+- **Onde aparece**: o item de menu só existe quando `/api/status` responde
+  `disponivel=true`, `mesmoServidor=true` e `readonly=false`. No PWA público e
+  no APK (servidor somente leitura) a tela fica oculta.
+- **API**: `GET /api/status` passou a devolver `readonly`; o frontend usa
+  `POST /api/playlists`, `POST /api/playlists/upload?name=` e
+  `POST /api/playlists/clear`. As URLs do provedor continuam só no servidor.
+- **Validação no navegador**: com `server.py` em `127.0.0.1:8124`, a página
+  abriu em Importar playlist; importou um M3U de teste por arquivo e por link,
+  mostrou “2 canais importados” e o resumo “1 playlist · 2 canais”; “Remover
+  todas” limpou a lista e o catálogo sem erros de console.
+- **Versões**: PWA `1.4.12` com SW `eftv-web-v25`; APK `1.5.37`
+  (`versionCode 62`), com os assets do PWA sincronizados.
+
 ### Página local com o estilo do PWA (1.5.36)
 
 - **Problema**: o `index.html` da raiz passou a usar o CSS/JS de `web/app`
@@ -131,7 +156,7 @@ Commits recentes:
   passa pela API com limite. O cache em memória continua: 10 min para sucesso e
   5 min para falha; as env vars `APP_LATEST_*` seguem como fallback/override.
 - **Pendência manual**: as env vars do serviço no Render ainda estão em
-  `53/1.5.28` (o `render.yaml` já está em `61/1.5.36`). Atualizar no painel é
+  `53/1.5.28` (o `render.yaml` já está em `62/1.5.37`). Atualizar no painel é
   opcional enquanto o feed do GitHub estiver funcionando, mas serve de reserva.
 
 ### Catálogo local (não reimporta a cada abertura)
@@ -211,8 +236,13 @@ O endpoint do backend está implementado e deployado:
   reserva da logo e o link da fonte clicável.
 - Testes: `.\gradlew.bat :app:testDebugUnitTest` e `assembleRelease`.
 
-### Web/PWA (versão 1.4.11)
+### Web/PWA (versão 1.4.12)
 
+- **Importação local e sem demo (1.4.12, SW `eftv-web-v25`)**: a página servida
+  pelo `server.py` mostra a tela **Importar playlist** (link ou arquivo
+  M3U/M3U8) quando não há catálogo e só exibe o item de menu quando o servidor
+  é gravável na mesma origem. Toda a demonstração foi removida; sem login e sem
+  servidor local, o PWA público abre o login.
 - Publicado em <https://evertonfagundes.github.io/eftv/web/app/> (GitHub Pages).
 - **Catálogo e streams pelo Render (1.4.11, SW `eftv-web-v24`)**: quando o
   `server.py` não está disponível, a lista vem de `GET /player/catalogo` (sem
@@ -661,10 +691,10 @@ valendo como reserva (GitHub fora do ar) e como override manual. Se for
 atualizar o painel, use os valores atuais:
 
 ```
-APP_LATEST_VERSION_CODE=61
-APP_LATEST_VERSION_NAME=1.5.36
-APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.36/eftv-v1.5.36.apk
-APP_UPDATE_NOTES=Página local do app com o mesmo estilo do PWA e correção do cache antigo no navegador.
+APP_LATEST_VERSION_CODE=62
+APP_LATEST_VERSION_NAME=1.5.37
+APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.37/eftv-v1.5.37.apk
+APP_UPDATE_NOTES=Importação da playlist na página local e remoção de todo o conteúdo de demonstração.
 APP_UPDATE_MANDATORY=false
 ```
 
@@ -711,11 +741,11 @@ repositório. Não commitar credenciais.
    `pix|credit_card|boleto`. O backend 1.2.10 lê o `version.json` da release.
    Conferido em 30/11: `GET /app/version` respondeu `59/1.5.34` para a release
    `v1.5.34`; as env vars `APP_LATEST_*` do `render.yaml` foram atualizadas
-   para 61/1.5.36 como reserva da nova release. As env vars do serviço no
+   para 62/1.5.37 como reserva da nova release. As env vars do serviço no
    Render ainda estão em 53/1.5.28; o feed do GitHub é o caminho principal.
    As `notes` ainda vêm do `APP_UPDATE_NOTES` antigo do Render; trocar no
    painel é opcional.
-3. [ ] Instalar a 1.5.36 no aparelho e testar a importação completa e o ciclo
+3. [ ] Instalar a 1.5.37 no aparelho e testar a importação completa e o ciclo
    de atualização pelo próprio app (abrir o app e ver o aviso na hora; depois
    download → autorizar → instalar por cima). Login, assinatura e dispositivos
    devem permanecer. Conferir também que a página local do app abre com o

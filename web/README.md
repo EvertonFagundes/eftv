@@ -2,7 +2,7 @@
 
 Versão web do EFTV (canais ao vivo, filmes e séries) com **landing page** de vendas e **app instalável (PWA)**. O app Android em `android/` não foi alterado.
 
-> **Status:** interface e fluxos completos. O catálogo real é provisionado **automaticamente**, como no Android: o app baixa a playlist licenciada por `GET /player/playlist` (URL do backend) ou, se o navegador bloquear, por `GET /player/playlist-text`. Em build privado, `PLAYLIST_URL` em `config.js` pode trazer a URL embutida. Não há tela de importação para o assinante. No modo **self-hosted**, o app detecta o `server.py` (mesma origem ou `PROXY_URL`) e usa o catálogo magro + proxy com headers/DoH. O modo demonstração aparece com `?demo=1` ou quando não há sessão nem servidor local. Os canais **não são embutidos** no repositório. Falta validar login/player/checkout com uma conta real em produção e testar a M3U real de ~84 MB (ver `CONTINUAR.md`).
+> **Status:** interface e fluxos completos. O catálogo real é provisionado **automaticamente**, como no Android: o app baixa a playlist licenciada por `GET /player/playlist` (URL do backend) ou, se o navegador bloquear, por `GET /player/playlist-text`. Em build privado, `PLAYLIST_URL` em `config.js` pode trazer a URL embutida. No modo **self-hosted**, o app detecta o `server.py` (mesma origem ou `PROXY_URL`) e usa o catálogo magro + proxy com headers/DoH; quando a página é servida pelo próprio `server.py`, a tela **Importar playlist** aceita link ou arquivo M3U/M3U8. Não há mais catálogo de demonstração. Os canais **não são embutidos** no repositório. Falta validar login/player/checkout com uma conta real em produção e testar a M3U real de ~84 MB (ver `CONTINUAR.md`).
 
 ---
 
@@ -21,7 +21,7 @@ web/
 │   └── assets/
 │       ├── css/style.css
 │       ├── js/
-│       │   ├── config.js        # API_URL, versão, intervalos, modo demo
+│       │   ├── config.js        # API_URL, versão e intervalos
 │       │   ├── store.js         # IndexedDB do catálogo + localStorage (sessão etc.)
 │       │   ├── api.js           # Cliente da API FastAPI
 │       │   ├── playlist.js      # Parser M3U, diagnóstico, classificação e agrupamento de séries
@@ -30,7 +30,7 @@ web/
 │       │   ├── app.js           # Router, telas, auth, conta, ajustes, séries
 │       │   └── pwa.js           # Instalação + service worker
 │       ├── img/                 # Ícones PNG, poster, prints reais (screens/)
-│       └── media/demo.mp4       # Vídeo de demonstração (12s, ~90 KB)
+│       └── media/demo.mp4       # Vídeo de teste do smoke test (não é catálogo)
 └── tools/
     ├── servidor.js              # Servidor estático local (sem dependências)
     ├── testar-playlist.js       # Testes do parser M3U (Node, sem dependências)
@@ -58,8 +58,7 @@ Abra:
 
 - Landing: <http://localhost:4173/web/landing/>
 - App: <http://localhost:4173/web/app/>
-- App em modo demonstração: <http://localhost:4173/web/app/?demo=1>
-- Player direto (demo): <http://localhost:4173/web/app/?demo=1&canal=globo>
+- App com o `server.py`: <http://127.0.0.1:8124/> (a página local abre em **Importar playlist** quando não há catálogo)
 
 > O service worker só registra em `https://`, `localhost` ou `127.0.0.1`. Em `file://` o app funciona, mas sem instalação/offline.
 
@@ -69,7 +68,7 @@ Abra:
 # parser M3U: canais, filmes, séries, temporadas, categorias e casos inválidos
 node web/tools/testar-playlist.js
 
-# app no Chrome headless: demo, provisionamento automático (URL do backend e fallback de texto), paginação, série, player, IndexedDB, SW, manifest e offline
+# app no Chrome headless: provisionamento automático (URL do backend e fallback de texto), paginação, série, player, IndexedDB, SW, manifest e offline
 node web/tools/testar-app.js
 ```
 
@@ -123,12 +122,10 @@ Edite `web/app/assets/js/config.js`:
 ```js
 window.EFTV_CONFIG = {
   API_URL: "https://eftv.onrender.com", // troque por https://api.eftv.com.br em produção
-  APP_VERSION: "1.4.3",
+  APP_VERSION: "1.4.12",
   PLAYLIST_URL: "",     // opcional: só em build privado; nunca comite credenciais
   PROXY_URL: "",        // opcional: Worker HTTPS (proxy/) ou server.py local
   TRIAL_NUDGE_DAYS: 3,  // aviso de fim de teste nos últimos N dias
-  DEMO_FALLBACK: false, // não troca por demo quando a rede falha
-  DEMO_MODE: true,      // mantém ?demo=1 explícito para landing/testes
   HEARTBEAT_MS: 45000,
   PROGRESS_SAVE_MS: 5000,
   PAGE_SIZE: 60,
@@ -141,7 +138,7 @@ Também é possível trocar a URL sem editar o arquivo:
 localStorage.setItem("eftv_api_url", "https://api.eftv.com.br");
 ```
 
-**Antes de publicar:** mantenha `DEMO_FALLBACK: false`. Com `true`, falhas de rede liberam o app em modo demonstração — ótimo para testar, ruim para produção. O modo demo explícito (`DEMO_MODE: true` + `?demo=1`) continua disponível para a landing e para os testes automatizados.
+**Antes de publicar:** não existe mais fallback de demonstração. Se a rede falhar, o app mantém o catálogo salvo e mostra o erro. A importação manual fica disponível somente quando a página é servida pelo `server.py` local gravável.
 
 ---
 
@@ -217,7 +214,7 @@ Implementado em `api.js`, alinhado ao backend em `backend/app/routes/`:
 - Instalação PWA (Android/Chrome/Edge e instruções para iPhone/Safari).
 - Deep link `?canal=slug` / `?id=UUID` e retorno de pagamento em `checkout.html`.
 - Login por código para TV (quando o backend expõe `/auth/device-code`).
-- Modo demonstração completo (`?demo=1`) com catálogo de exemplo e vídeo local.
+- Importação de playlist pelo `server.py` local (link ou arquivo M3U/M3U8), com resumo e remoção; o menu fica oculto no PWA público e no APK somente leitura.
 
 ### Diferenças inevitáveis em relação ao Android
 
