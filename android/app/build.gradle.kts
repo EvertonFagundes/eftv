@@ -224,8 +224,15 @@ chaquopy {
 val repoRoot = rootProject.projectDir.parentFile
 val syncEftvAssets = tasks.register<Copy>("syncEftvAssets") {
     from(repoRoot) {
-        include("index.html", "canal.html", "manifest.webmanifest", "sw.js")
+        include("index.html", "canal.html", "checkout.html", "manifest.webmanifest", "sw.js")
+        include("termos.html", "privacidade.html")
         include("assets/**", "embed/**", "api/**")
+        // O index da raiz referencia o CSS/JS de web/app. Sem esta copia a
+        // pagina local dentro do APK abria sem estilo e sem os scripts.
+        include("web/app/**")
+        // As capturas de tela sao usadas so pela landing page, que nao entra
+        // no APK; evita ~1,4 MB de imagens duplicadas.
+        exclude("web/app/assets/img/screens/**")
     }
     into(layout.projectDirectory.dir("src/main/assets/eftv"))
 }
