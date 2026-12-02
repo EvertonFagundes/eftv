@@ -16,8 +16,8 @@ contexto. Leia junto com `TODO.md`.
 | APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.36/eftv-v1.5.36.apk |
 | SHA-256 do APK | preencher após o workflow da release `v1.5.36` |
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.35) |
-| Backend | **1.2.9** em produção (deploy pelo CI em 29/11, com catálogo/proxy do Render) — `https://eftv.onrender.com` |
-| Feed de versão | `version.json` anexado à release `v1.5.36`; lido pelo backend 1.2.9 |
+| Backend | **1.2.10** em produção (feed da release direto do GitHub) — `https://eftv.onrender.com` |
+| Feed de versão | `version.json` anexado à release `v1.5.36`; lido pelo backend 1.2.10 |
 | PWA web | **1.4.11** — SW `eftv-web-v24` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
@@ -117,6 +117,22 @@ Commits recentes:
   `/privacidade.html` e `/checkout.html` responderam 200; no navegador o fundo
   ficou `rgb(5, 11, 22)`, a fonte Inter e o header `top-app-bar`. O único 404
   foi `/api/status`, esperado em servidor estático.
+
+### Feed de atualização direto do GitHub (backend 1.2.10)
+
+- **Problema**: em 02/12 o `GET /app/version` voltou a responder `53/1.5.28`,
+  o fallback antigo das env vars do Render. A rota dependia da API
+  `api.github.com/repos/.../releases/latest`, que tem limite de 60 requisições
+  por hora por IP e falhava na saída compartilhada do Render. Sem o feed, o app
+  não avisava sobre a 1.5.36.
+- **Correção**: o backend agora baixa diretamente
+  `https://github.com/EvertonFagundes/eftv/releases/latest/download/version.json`,
+  que é o atalho público do GitHub para o asset da release mais recente e não
+  passa pela API com limite. O cache em memória continua: 10 min para sucesso e
+  5 min para falha; as env vars `APP_LATEST_*` seguem como fallback/override.
+- **Pendência manual**: as env vars do serviço no Render ainda estão em
+  `53/1.5.28` (o `render.yaml` já está em `61/1.5.36`). Atualizar no painel é
+  opcional enquanto o feed do GitHub estiver funcionando, mas serve de reserva.
 
 ### Catálogo local (não reimporta a cada abertura)
 
@@ -692,11 +708,13 @@ repositório. Não commitar credenciais.
    com `app_version_code=58` após a primeira consulta. Não é mais preciso
    editar as env vars de versão a cada release. O código do Pix **já está no
    Render**: o `/openapi.json` de produção expõe `payment_method` com
-   `pix|credit_card|boleto`. O backend 1.2.9 lê o `version.json` da release.
+   `pix|credit_card|boleto`. O backend 1.2.10 lê o `version.json` da release.
    Conferido em 30/11: `GET /app/version` respondeu `59/1.5.34` para a release
    `v1.5.34`; as env vars `APP_LATEST_*` do `render.yaml` foram atualizadas
-   para 61/1.5.36 como reserva da nova release. As `notes` ainda vêm do
-   `APP_UPDATE_NOTES` antigo do Render; trocar no painel é opcional.
+   para 61/1.5.36 como reserva da nova release. As env vars do serviço no
+   Render ainda estão em 53/1.5.28; o feed do GitHub é o caminho principal.
+   As `notes` ainda vêm do `APP_UPDATE_NOTES` antigo do Render; trocar no
+   painel é opcional.
 3. [ ] Instalar a 1.5.36 no aparelho e testar a importação completa e o ciclo
    de atualização pelo próprio app (abrir o app e ver o aviso na hora; depois
    download → autorizar → instalar por cima). Login, assinatura e dispositivos

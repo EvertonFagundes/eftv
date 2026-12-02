@@ -126,13 +126,15 @@ Arquivos principais:
 ## Feed da release (GitHub → backend)
 
 O Render não atualiza variáveis de ambiente sozinho a cada release. Por isso o
-backend 1.2.8 passou a ler a versão diretamente do GitHub:
+backend passou a ler a versão diretamente do GitHub:
 
-1. Consulta `GET /repos/EvertonFagundes/eftv/releases/latest` (API pública).
-2. Procura o asset `version.json` na release.
-3. Valida `version_code`, `version_name` e uma `apk_url` HTTPS; qualquer campo
+1. Baixa `https://github.com/EvertonFagundes/eftv/releases/latest/download/version.json`,
+   que é o atalho público do GitHub para o asset da release mais recente. Essa
+   rota não passa pela API `api.github.com/repos/.../releases`, que tem limite
+   de requisições por IP — era ela que fazia o Render cair no fallback antigo.
+2. Valida `version_code`, `version_name` e uma `apk_url` HTTPS; qualquer campo
    inválido é ignorado.
-4. Guarda o resultado em memória por **10 minutos** (sucesso) ou **5 minutos**
+3. Guarda o resultado em memória por **10 minutos** (sucesso) ou **5 minutos**
    (falha), para não consultar o GitHub a cada abertura do app.
 
 Se o GitHub estiver fora do ar, a release não tiver `version.json` ou o

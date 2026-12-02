@@ -2,9 +2,11 @@
 
 O Render nao atualiza variaveis de ambiente sozinho a cada release, e o
 cliente ficava preso na versao antiga do aviso de atualizacao. Este servico
-consulta ``GET /repos/{repo}/releases/latest`` e o asset ``version.json``
-publicado junto do APK. As variaveis ``APP_LATEST_*`` continuam valendo como
-fallback e como override manual.
+baixa ``releases/latest/download/version.json`` - o atalho publico do GitHub
+para o asset da release mais recente - sem passar pela API ``/releases``, que
+tem limite de requisicoes por IP e falhava na saida compartilhada do Render.
+As variaveis ``APP_LATEST_*`` continuam valendo como fallback e como override
+manual.
 
 A consulta e cacheada em memoria: sucesso por 10 min e falha por 5 min. Se o
 GitHub estiver fora do ar ou bloquear a saida do Render, o app volta para as
@@ -24,10 +26,11 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-GITHUB_LATEST_RELEASE = "https://api.github.com/repos/{repo}/releases/latest"
+GITHUB_LATEST_METADATA = (
+    "https://github.com/{repo}/releases/latest/download/version.json"
+)
 SUCCESS_TTL_SECONDS = 10 * 60
 FAILURE_TTL_SECONDS = 5 * 60
-METADATA_ASSET = "version.json"
 
 _lock = asyncio.Lock()
 _cached: ReleaseInfo | None = None
@@ -88,35 +91,15 @@ async def _fetch_release() -> ReleaseInfo | None:
     try:
         async with httpx.AsyncClient(timeout=6.0, follow_redirects=True) as client:
             response = await client.get(
-                GITHUB_LATEST_RELEASE.format(repo=repo),
+                GITHUB_LATEST_METADATA.format(repo=repo),
                 headers=headers,
             )
             if response.status_code != 200:
-                logger.info("GitHub releases respondeu HTTP %s", response.status_code)
-                return None
-
-            assets = response.json().get("assets") or []
-            metadata_url = next(
-                (
-                    asset.get("browser_download_url")
-                    for asset in assets
-                    if asset.get("name") == METADATA_ASSET
-                ),
-                None,
-            )
-            if not metadata_url:
-                logger.info("Release mais recente nao tem %s", METADATA_ASSET)
-                return None
-
-            metadata_response = await client.get(metadata_url, headers=headers)
-            if metadata_response.status_code != 200:
                 logger.info(
-                    "Download do %s respondeu HTTP %s",
-                    METADATA_ASSET,
-                    metadata_response.status_code,
+                    "Feed da release respondeu HTTP %s", response.status_code
                 )
                 return None
-            metadata = metadata_response.json()
+            metadata = response.json()
     except Exception as exc:  # noqa: BLE001 - fallback para env vars
         logger.info("Falha ao consultar a release do app (%s)", exc.__class__.__name__)
         return None

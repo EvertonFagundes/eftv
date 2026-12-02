@@ -122,3 +122,42 @@ async def test_latest_release_respects_switch(monkeypatch):
     monkeypatch.setattr(release_info, "_expires_at", 0.0)
 
     assert await release_info.latest_release(force=True) is None
+
+
+async def test_fetch_release_baixa_version_json_direto(monkeypatch):
+    """O feed nao pode depender da API /releases (limite por IP do Render)."""
+    seen = {}
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return VALID
+
+    class FakeClient:
+        def __init__(self, **_kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def get(self, url, headers=None):
+            seen["url"] = url
+            seen["headers"] = headers
+            return FakeResponse()
+
+    monkeypatch.setattr(release_info.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(
+        release_info.settings, "APP_RELEASE_REPO", "EvertonFagundes/eftv"
+    )
+
+    info = await release_info._fetch_release()
+
+    assert info is not None
+    assert info.version_code == 58
+    assert seen["url"] == (
+        "https://github.com/EvertonFagundes/eftv/releases/latest/download/version.json"
+    )
