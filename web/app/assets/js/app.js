@@ -17,6 +17,17 @@
   // lote por vez (como no app Android) para não travar o navegador.
   const LIMITE_GRADE = 240;
 
+  // O painel de gerência fica na raiz do site, um nível acima de web/app.
+  // A URL é resolvida a partir do próprio app.js para funcionar tanto em
+  // /index.html (raiz) quanto em /web/app/index.html (PWA).
+  const URL_ADMIN = (() => {
+    try {
+      const base = document.currentScript && document.currentScript.src;
+      if (base) return new URL("../../../../admin.html", base).href;
+    } catch (_) {}
+    return "admin.html";
+  })();
+
   // Avatares dos perfis: mesmas chaves do Android/backend.
   const AVATARES = {
     star: { icone: "star", cor: "#2f9bff" },
@@ -2508,6 +2519,7 @@
 
   async function iniciarPosLogin() {
     atualizarUsuarioUI();
+    sincronizarUsuario();
     // Conta nova/outro login: não herda o perfil selecionado da sessão
     // anterior neste aparelho (mesma regra do app Android).
     store.clearProfiles();
@@ -3375,7 +3387,32 @@
     $("#settings-perfis-grupo")?.classList.toggle("hidden", !state.usuario || state.demo);
     const itemConta = $('.menu-item.nav-link[data-view="conta"]');
     if (itemConta) itemConta.classList.toggle("hidden", !state.usuario);
+    // Atalho de gerência: só para administradores logados de verdade.
+    $("#btn-menu-admin")?.classList.toggle(
+      "hidden",
+      !(state.usuario && state.usuario.is_admin && !state.demo)
+    );
     atualizarAvatarMenu();
+  }
+
+  /**
+   * Confirma no backend quem é o usuário (is_admin, nome etc.).
+   * O login devolve só os tokens; o papel de admin vem do /auth/me.
+   */
+  async function sincronizarUsuario() {
+    if (!state.usuario || state.demo) {
+      $("#btn-menu-admin")?.classList.add("hidden");
+      return;
+    }
+    try {
+      const me = await api.me();
+      if (me) {
+        state.usuario = { ...state.usuario, ...me, email: me.email || state.usuario.email };
+        atualizarUsuarioUI();
+      }
+    } catch (_) {
+      // Sem rede: mantém o estado atual. O atalho só aparece com is_admin.
+    }
   }
 
   function abrirMenu() {
@@ -3427,6 +3464,11 @@
       else if (dialog) dialog.hidden = false;
     });
 
+    $("#btn-menu-admin")?.addEventListener("click", () => {
+      fecharMenu();
+      location.href = URL_ADMIN;
+    });
+
     $("#btn-logout")?.addEventListener("click", (e) => sair(e.currentTarget));
   }
 
@@ -3451,6 +3493,7 @@
     // interface ser montada (o catálogo ainda vai carregar).
     prepararPerfisLocais();
     atualizarUsuarioUI();
+    sincronizarUsuario();
 
     const versao = `Web PWA · v${cfg.APP_VERSION}`;
     const versaoEl = $("#app-version");

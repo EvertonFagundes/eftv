@@ -5,6 +5,8 @@ reativar assinaturas sem mexer no banco.
 
 ## Como abrir
 
+- **Pelo app (atalho):** no menu **Mais opções**, item **Gerência** — aparece
+  só para quem está logado como admin. Abre o painel já autenticado.
 - **Com o `server.py` (Termux/PC):**
   `http://127.0.0.1:8124/admin.html` ou `http://IP-DO-APARELHO:8124/admin.html`
 - **Pelo GitHub Pages:**
@@ -50,6 +52,8 @@ O último administrador ativo não pode ser rebaixado nem desativado.
 - Todas as rotas `/admin/*` exigem token de um usuário com `is_admin`.
 - A página não guarda senha: o token fica só na sessão da aba
   (`sessionStorage`) e expira junto com o login.
+- Aberto pelo app, o painel reaproveita a sessão já existente e não pede
+  login de novo.
 - Toda alteração fica registrada no log do backend com o e-mail do admin.
 - A página é pública (está no repositório), mas sem login de admin ela não
   mostra nem altera nada.

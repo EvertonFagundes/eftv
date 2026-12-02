@@ -143,6 +143,22 @@
     sessionStorage.removeItem(SS_EMAIL);
   }
 
+  /**
+   * Quando o painel é aberto pelo próprio app, a sessão já existe em
+   * localStorage ("eftv:session"). Reaproveita para não pedir login de novo.
+   */
+  function sessaoDoApp() {
+    try {
+      const bruto = localStorage.getItem("eftv:session");
+      if (!bruto) return null;
+      const sessao = JSON.parse(bruto);
+      if (!sessao || !sessao.access || sessao.access === "demo-access") return null;
+      return sessao;
+    } catch (_) {
+      return null;
+    }
+  }
+
   async function renovarToken() {
     const refresh = sessionStorage.getItem(SS_REFRESH);
     if (!refresh) return false;
@@ -903,7 +919,15 @@
     ligarEventos();
     $("#login-api").value = apiBase();
 
-    const token = sessionStorage.getItem(SS_ACCESS);
+    const token = sessionStorage.getItem(SS_ACCESS) || (() => {
+      const sessao = sessaoDoApp();
+      if (!sessao) return null;
+      sessionStorage.setItem(SS_ACCESS, sessao.access);
+      if (sessao.refresh) sessionStorage.setItem(SS_REFRESH, sessao.refresh);
+      if (sessao.email) sessionStorage.setItem(SS_EMAIL, sessao.email);
+      return sessao.access;
+    })();
+
     if (!token) {
       mostrarLogin("");
       return;
