@@ -26,9 +26,7 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-GITHUB_LATEST_METADATA = (
-    "https://github.com/{repo}/releases/latest/download/version.json"
-)
+GITHUB_LATEST_METADATA = "https://github.com/{repo}/releases/latest/download/version.json"
 SUCCESS_TTL_SECONDS = 10 * 60
 FAILURE_TTL_SECONDS = 5 * 60
 
@@ -95,9 +93,7 @@ async def _fetch_release() -> ReleaseInfo | None:
                 headers=headers,
             )
             if response.status_code != 200:
-                logger.info(
-                    "Feed da release respondeu HTTP %s", response.status_code
-                )
+                logger.info("Feed da release respondeu HTTP %s", response.status_code)
                 return None
             metadata = response.json()
     except Exception as exc:  # noqa: BLE001 - fallback para env vars

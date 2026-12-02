@@ -1060,7 +1060,9 @@ async def cancel_subscription(
     )
     return {
         "ok": True,
-        "message": "Assinatura cancelada agora." if payload.immediate else "Cancelada no fim do periodo.",
+        "message": (
+            "Assinatura cancelada agora." if payload.immediate else "Cancelada no fim do periodo."
+        ),
         "mercadopago": mercadopago,
         "subscription": _resumo_assinatura(subscription, user, plan),
     }
@@ -1123,9 +1125,7 @@ async def grant_user_subscription(
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
     if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Usuario nao encontrado"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario nao encontrado")
 
     plan = await get_or_create_plan(db)
     sub_result = await db.execute(
