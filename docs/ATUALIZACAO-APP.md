@@ -9,15 +9,23 @@ EFTV.
 
 | Item | Valor |
 | --- | --- |
-| Versão | `1.5.35` (`versionCode 60`) |
-| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.35> |
-| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.35/eftv-v1.5.35.apk> |
-| Metadados | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.35/version.json> |
-| SHA-256 | `8e618ab9cea450a9842b645a563f0cf24e1792eaf6e6dd407df044aecc076fa6` |
-| Tamanho | 42.865.077 bytes |
-| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.34) |
+| Versão | `1.5.36` (`versionCode 61`) |
+| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.36> |
+| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.36/eftv-v1.5.36.apk> |
+| Metadados | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.36/version.json> |
+| SHA-256 | preencher após o workflow |
+| Tamanho | preencher após o workflow |
+| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.35) |
 
-A 1.5.35 corrige o fechamento durante a importação em listas grandes. O
+A 1.5.36 leva para dentro do APK o mesmo frontend do PWA que o `index.html`
+da raiz já usava. O build passou a copiar `web/app/**` e as páginas
+`termos.html`, `privacidade.html` e `checkout.html`, então a página local do
+app abre com o visual novo (fundo escuro, fonte Inter e barra superior). As
+capturas de tela da landing ficam fora do APK. O `sw.js` antigo da raiz também
+foi trocado por um worker de migração que limpa apenas os caches `eftv-v*` e se
+desregistra; o cache do PWA (`eftv-web-v24`) não é afetado.
+
+A 1.5.35 corrigiu o fechamento durante a importação em listas grandes. O
 fallback do backend passou a entregar a playlist em streaming, o proxy Python
 repassa em blocos de 64 KB, o parser foi simplificado e o app captura
 `OutOfMemoryError` em vez de morrer. O catálogo parcial continua salvo e, se a
@@ -38,7 +46,8 @@ Conferido em 30/11: a 1.5.34 (workflow `46489841577`) foi publicada com
 `59/1.5.34`. A 1.5.35 (`versionCode 60`) foi publicada pelo workflow
 `46504223046` em 3m59s, com 42.865.077 bytes e SHA-256
 `8e618ab9cea450a9842b645a563f0cf24e1792eaf6e6dd407df044aecc076fa6`; o feed
-responde `60/1.5.35`.
+respondeu `60/1.5.35`. A 1.5.36 (`versionCode 61`) sincroniza o frontend do
+PWA com a página local do APK; o feed deve passar a responder `61/1.5.36`.
 
 ## Como o cliente usa
 
@@ -76,9 +85,9 @@ concedida, o download continua sozinho.
 
    ```json
    {
-     "version_code": 60,
-     "version_name": "1.5.35",
-     "apk_url": "https://github.com/.../eftv-v1.5.35.apk",
+     "version_code": 61,
+     "version_name": "1.5.36",
+     "apk_url": "https://github.com/.../eftv-v1.5.36.apk",
      "notes": "novidades desta versao",
      "mandatory": false,
      "update_available_from": true
@@ -169,12 +178,12 @@ O arquivo precisa ter este formato:
 >
 > ```powershell
 > git push origin main
-> git tag -a v1.5.35 -m "EFTV 1.5.35 (versionCode 60)"
-> git push origin v1.5.35
+> git tag -a v1.5.36 -m "EFTV 1.5.36 (versionCode 61)"
+> git push origin v1.5.36
 > ```
 >
 > O asset fica em
-> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.35/eftv-v1.5.35.apk`.
+> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.36/eftv-v1.5.36.apk`.
 > Acompanhe em **Actions → Android Release**. O build local abaixo é apenas
 > para validar antes de publicar.
 

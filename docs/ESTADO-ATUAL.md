@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 30/11/2026, ~17:21 (America/Sao_Paulo).
+Última atualização: 02/12/2026, ~17:00 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -11,13 +11,13 @@ contexto. Leia junto com `TODO.md`.
 
 | Item | Valor |
 | --- | --- |
-| App Android | **1.5.35 (`versionCode 60`)** — release publicada pelo GitHub Actions |
-| Última tag/release | `v1.5.35` |
-| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.35/eftv-v1.5.35.apk |
-| SHA-256 do APK | `8e618ab9cea450a9842b645a563f0cf24e1792eaf6e6dd407df044aecc076fa6` (42.865.077 bytes) |
-| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.34) |
+| App Android | **1.5.36 (`versionCode 61`)** — release publicada pelo GitHub Actions |
+| Última tag/release | `v1.5.36` |
+| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.36/eftv-v1.5.36.apk |
+| SHA-256 do APK | preencher após o workflow da release `v1.5.36` |
+| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.35) |
 | Backend | **1.2.9** em produção (deploy pelo CI em 29/11, com catálogo/proxy do Render) — `https://eftv.onrender.com` |
-| Feed de versão | `version.json` anexado à release `v1.5.35`; lido pelo backend 1.2.9 |
+| Feed de versão | `version.json` anexado à release `v1.5.36`; lido pelo backend 1.2.9 |
 | PWA web | **1.4.11** — SW `eftv-web-v24` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
@@ -97,6 +97,26 @@ Commits recentes:
   `8e618ab9cea450a9842b645a563f0cf24e1792eaf6e6dd407df044aecc076fa6`;
   `aapt2` confirma `versionCode 60`, `versionName 1.5.35` e ABIs
   `arm64-v8a`/`x86_64`. O feed `GET /app/version` responde `60/1.5.35`.
+
+### Página local com o estilo do PWA (1.5.36)
+
+- **Problema**: o `index.html` da raiz passou a usar o CSS/JS de `web/app`
+  (commit `32e3a16`), mas o `syncEftvAssets` do Android copiava apenas
+  `assets/**`. A página local dentro do APK abria sem estilo e sem os scripts.
+- **Correção**: o `syncEftvAssets` agora copia `web/app/**` e as páginas
+  `termos.html`, `privacidade.html` e `checkout.html`; as capturas de tela de
+  `web/app/assets/img/screens/**` ficam de fora (~1,4 MB a menos). O APK recebe
+  ~0,78 MB em 31 arquivos de `web/app`.
+- **Cache antigo do navegador**: o `sw.js` da raiz foi substituído por um
+  worker de migração que apaga somente caches `eftv-v*`, se desregistra e
+  recarrega as abas abertas. O cache `eftv-web-v24` do PWA é preservado. Se
+  ainda aparecer o visual antigo, um hard refresh/limpar dados do site resolve
+  na primeira visita.
+- **Validação local**: com `python -m http.server 8125`, `/`,
+  `/web/app/assets/css/style.css`, `/web/app/assets/js/app.js`, `/termos.html`,
+  `/privacidade.html` e `/checkout.html` responderam 200; no navegador o fundo
+  ficou `rgb(5, 11, 22)`, a fonte Inter e o header `top-app-bar`. O único 404
+  foi `/api/status`, esperado em servidor estático.
 
 ### Catálogo local (não reimporta a cada abertura)
 
@@ -625,10 +645,10 @@ valendo como reserva (GitHub fora do ar) e como override manual. Se for
 atualizar o painel, use os valores atuais:
 
 ```
-APP_LATEST_VERSION_CODE=60
-APP_LATEST_VERSION_NAME=1.5.35
-APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.35/eftv-v1.5.35.apk
-APP_UPDATE_NOTES=Correção do fechamento durante a importação em listas grandes (streaming, memória e recuperação do catálogo parcial).
+APP_LATEST_VERSION_CODE=61
+APP_LATEST_VERSION_NAME=1.5.36
+APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.36/eftv-v1.5.36.apk
+APP_UPDATE_NOTES=Página local do app com o mesmo estilo do PWA e correção do cache antigo no navegador.
 APP_UPDATE_MANDATORY=false
 ```
 
@@ -675,12 +695,14 @@ repositório. Não commitar credenciais.
    `pix|credit_card|boleto`. O backend 1.2.9 lê o `version.json` da release.
    Conferido em 30/11: `GET /app/version` respondeu `59/1.5.34` para a release
    `v1.5.34`; as env vars `APP_LATEST_*` do `render.yaml` foram atualizadas
-   para 60/1.5.35 como reserva da nova release. As `notes` ainda vêm do
+   para 61/1.5.36 como reserva da nova release. As `notes` ainda vêm do
    `APP_UPDATE_NOTES` antigo do Render; trocar no painel é opcional.
-3. [ ] Instalar a 1.5.35 no aparelho e testar a importação completa e o ciclo
+3. [ ] Instalar a 1.5.36 no aparelho e testar a importação completa e o ciclo
    de atualização pelo próprio app (abrir o app e ver o aviso na hora; depois
    download → autorizar → instalar por cima). Login, assinatura e dispositivos
-   devem permanecer. Validar também: ficha completa de um filme/série, pôster
+   devem permanecer. Conferir também que a página local do app abre com o
+   mesmo estilo do PWA (fundo escuro, fonte Inter e barra superior). Validar
+   ainda: ficha completa de um filme/série, pôster
    da API, link da fonte, seletor/editor de perfis, favoritos separados por
    perfil, legendas com “Desligadas” e estilo, e logos dos canais ao vivo sem as
    iniciais atrás.

@@ -3,6 +3,27 @@
 > **Retomada em outra máquina:** leia `docs/ESTADO-ATUAL.md`. Ele tem versões,
 > comandos de teste em 4G, hipóteses e o que falta para concluir.
 
+## Página local com o estilo do PWA (02/12/2026 — Android 1.5.36)
+
+- [x] **Diagnóstico**: o `index.html` da raiz já carregava o CSS/JS de
+  `web/app` (commit `32e3a16`), mas o `syncEftvAssets` copiava só `assets/**`.
+  A página local dentro do APK abria sem estilo e sem os scripts do PWA.
+- [x] **Correção do build**: `syncEftvAssets` agora copia `web/app/**` e as
+  páginas `termos.html`, `privacidade.html` e `checkout.html`, excluindo
+  `web/app/assets/img/screens/**` (~1,4 MB a menos).
+- [x] **Cache antigo do navegador**: o `sw.js` da raiz virou um worker de
+  migração que apaga só caches `eftv-v*`, se desregistra e recarrega as abas;
+  o cache `eftv-web-v24` do PWA continua intacto.
+- [x] **Teste local**: `python -m http.server 8125` entregou `/`, o CSS, o
+  `app.js`, `termos.html`, `privacidade.html` e `checkout.html` com 200; no
+  navegador o fundo ficou `rgb(5, 11, 22)`, fonte Inter e header
+  `top-app-bar`. O 404 de `/api/status` é esperado no servidor estático.
+- [ ] **Publicar `v1.5.36` (61)** pelo workflow Android Release e conferir o
+  APK assinado (tamanho, SHA-256, `aapt2 dump badging`).
+- [ ] **Validar no aparelho do cliente**: instalar a 1.5.36 e conferir a
+  página local com o estilo novo e a importação completa. Se ainda fechar,
+  copiar o texto do diálogo “A importação foi interrompida”.
+
 ## Importação interrompida em listas grandes (30/11/2026 — Android 1.5.35)
 
 - [x] **Diagnóstico**: a 1.5.34 instala e abre no SM-A127M (Android 13, 4 KB,
@@ -26,7 +47,7 @@
   assinatura das versões anteriores.
 - [x] **Conferir o feed**: `GET /app/version` responde `60/1.5.35` e aponta
   para a release `v1.5.35`.
-- [ ] **Validar no aparelho do cliente**: instalar a 1.5.35 e importar. Se
+- [ ] **Validar no aparelho do cliente**: instalar a 1.5.36 e importar. Se
   ainda fechar, reabrir e copiar o texto do diálogo “A importação foi
   interrompida” (fase, itens, heap e stacktrace).
 
