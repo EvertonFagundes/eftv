@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#050b16">
+  <meta name="robots" content="noindex, nofollow">
+  <title>EFTV — Gerência</title>
+  <link rel="stylesheet" href="assets/admin/admin.css">
+</head>
+<body>
+
+  <!-- ================= Login ================= -->
+  <section class="login-wrap" id="tela-login">
+    <form class="login-card" id="form-login" autocomplete="on">
+      <h1>EFTV <span>Gerência</span></h1>
+      <p class="sub">Entre com uma conta administradora para gerenciar assinaturas.</p>
+
+      <div class="campo">
+        <label for="login-api">Servidor da API</label>
+        <input id="login-api" type="url" placeholder="https://eftv.onrender.com" spellcheck="false">
+      </div>
+      <p class="dica">Abra esta página pelo <code>server.py</code> (http) ou pelo GitHub Pages. Abrir o arquivo direto do disco bloqueia a conexão com a API.</p>
+
+      <div class="campo">
+        <label for="login-email">E-mail</label>
+        <input id="login-email" type="email" placeholder="seu@email.com" required autocomplete="username">
+      </div>
+
+      <div class="campo">
+        <label for="login-senha">Senha</label>
+        <input id="login-senha" type="password" placeholder="••••••••" required autocomplete="current-password">
+      </div>
+
+      <button class="btn primario largo" id="btn-entrar" type="submit">Entrar</button>
+      <p class="erro" id="login-erro" hidden></p>
+    </form>
+  </section>
+
+  <!-- ================= Painel ================= -->
+  <div id="tela-painel" class="hidden">
+    <header class="topbar">
+      <div class="marca">EFTV <span>Gerência</span></div>
+      <div class="espaco"></div>
+      <span class="quem" id="quem"></span>
+      <button class="btn mini" id="btn-servidor" type="button" title="Trocar o servidor da API">Servidor</button>
+      <button class="btn mini" id="btn-sair" type="button">Sair</button>
+    </header>
+
+    <main>
+      <section class="stats" id="stats" aria-label="Resumo"></section>
+
+      <nav class="abas" aria-label="Seções">
+        <button class="aba ativa" id="aba-assinaturas" type="button" data-aba="assinaturas">Assinaturas</button>
+        <button class="aba" id="aba-usuarios" type="button" data-aba="usuarios">Usuários</button>
+      </nav>
+
+      <!-- ---------- Assinaturas ---------- -->
+      <section id="secao-assinaturas">
+        <div class="filtros">
+          <input type="search" id="busca-assinaturas" placeholder="Buscar por e-mail ou nome" autocomplete="off">
+          <select id="filtro-status" aria-label="Status">
+            <option value="">Todos os status</option>
+            <option value="active">Ativa</option>
+            <option value="trial">Teste</option>
+            <option value="past_due">Pagamento pendente</option>
+            <option value="pending">Aguardando</option>
+            <option value="cancelled">Cancelada</option>
+            <option value="expired">Vencida</option>
+          </select>
+          <select id="filtro-vencimento" aria-label="Vencimento">
+            <option value="">Qualquer vencimento</option>
+            <option value="7">Vencidas ou vencendo em 7 dias</option>
+            <option value="15">Vencidas ou vencendo em 15 dias</option>
+            <option value="30">Vencidas ou vencendo em 30 dias</option>
+            <option value="60">Vencidas ou vencendo em 60 dias</option>
+          </select>
+          <button class="btn" id="btn-atualizar-assinaturas" type="button">Atualizar</button>
+        </div>
+
+        <div class="tabela-wrap">
+          <table class="assinaturas">
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>Status</th>
+                <th>Plano</th>
+                <th>Vencimento</th>
+                <th>Acesso</th>
+                <th>Criada em</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="corpo-assinaturas">
+              <tr><td colspan="7" class="vazio">Carregando…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="paginacao">
+          <span id="info-assinaturas"></span>
+          <div class="botoes">
+            <button class="btn mini" id="pag-assinaturas-ant" type="button">Anterior</button>
+            <button class="btn mini" id="pag-assinaturas-prox" type="button">Próxima</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- Usuários ---------- -->
+      <section id="secao-usuarios" class="hidden">
+        <div class="filtros">
+          <input type="search" id="busca-usuarios" placeholder="Buscar por e-mail ou nome" autocomplete="off">
+          <button class="btn" id="btn-atualizar-usuarios" type="button">Atualizar</button>
+        </div>
+
+        <div class="tabela-wrap">
+          <table class="usuarios">
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>Situação</th>
+                <th>Admin</th>
+                <th>Verificado</th>
+                <th>Criado em</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="corpo-usuarios">
+              <tr><td colspan="6" class="vazio">Carregando…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="paginacao">
+          <span id="info-usuarios"></span>
+          <div class="botoes">
+            <button class="btn mini" id="pag-usuarios-ant" type="button">Anterior</button>
+            <button class="btn mini" id="pag-usuarios-prox" type="button">Próxima</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= Diálogos ================= -->
+
+  <dialog id="dlg-editar">
+    <form method="dialog" id="form-editar">
+      <div class="dlg-topo">
+        <h2>Editar assinatura</h2>
+        <button class="dlg-fechar" type="button" data-fechar>×</button>
+      </div>
+      <div class="dlg-corpo">
+        <div class="dlg-info" id="editar-info"></div>
+
+        <div class="campo">
+          <label for="editar-data">Vencimento</label>
+          <input id="editar-data" type="datetime-local" required>
+        </div>
+
+        <div class="campo">
+          <label for="editar-status">Status</label>
+          <select id="editar-status">
+            <option value="active">Ativa</option>
+            <option value="trial">Teste</option>
+            <option value="past_due">Pagamento pendente</option>
+            <option value="pending">Aguardando</option>
+            <option value="cancelled">Cancelada</option>
+            <option value="expired">Vencida</option>
+          </select>
+        </div>
+
+        <div class="linha-checks">
+          <label><input type="checkbox" id="editar-cancelar-fim"> Cancelar no fim do período</label>
+          <label><input type="checkbox" id="editar-renovar"> Renovação automática</label>
+        </div>
+      </div>
+      <div class="dlg-acoes">
+        <button class="btn" type="button" data-fechar>Cancelar</button>
+        <button class="btn primario" type="submit">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-estender">
+    <form method="dialog" id="form-estender">
+      <div class="dlg-topo">
+        <h2>Estender assinatura</h2>
+        <button class="dlg-fechar" type="button" data-fechar>×</button>
+      </div>
+      <div class="dlg-corpo">
+        <div class="dlg-info" id="estender-info"></div>
+
+        <div class="campo">
+          <label for="estender-dias">Dias a adicionar</label>
+          <input id="estender-dias" type="number" min="1" max="3650" value="30" required>
+        </div>
+
+        <div class="atalhos">
+          <button class="btn mini" type="button" data-dias="7">+7 dias</button>
+          <button class="btn mini" type="button" data-dias="15">+15 dias</button>
+          <button class="btn mini" type="button" data-dias="30">+30 dias</button>
+          <button class="btn mini" type="button" data-dias="90">+90 dias</button>
+          <button class="btn mini" type="button" data-dias="365">+365 dias</button>
+        </div>
+      </div>
+      <div class="dlg-acoes">
+        <button class="btn" type="button" data-fechar>Cancelar</button>
+        <button class="btn ok" type="submit">Adicionar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-cancelar">
+    <form method="dialog" id="form-cancelar">
+      <div class="dlg-topo">
+        <h2>Cancelar assinatura</h2>
+        <button class="dlg-fechar" type="button" data-fechar>×</button>
+      </div>
+      <div class="dlg-corpo">
+        <div class="dlg-info" id="cancelar-info"></div>
+
+        <div class="campo">
+          <label>Quando cortar o acesso?</label>
+          <label class="check-linha"><input type="radio" name="quando" value="fim" checked> No fim do período pago</label>
+          <label class="check-linha"><input type="radio" name="quando" value="agora"> Agora (desconecta os aparelhos)</label>
+        </div>
+
+        <div class="linha-checks">
+          <label><input type="checkbox" id="cancelar-mp" checked> Cancelar também no Mercado Pago</label>
+        </div>
+      </div>
+      <div class="dlg-acoes">
+        <button class="btn" type="button" data-fechar>Voltar</button>
+        <button class="btn perigo" type="submit">Cancelar assinatura</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-usuario">
+    <div class="dlg-topo">
+      <h2>Detalhes do usuário</h2>
+      <button class="dlg-fechar" type="button" data-fechar>×</button>
+    </div>
+    <div class="dlg-corpo" id="usuario-conteudo"></div>
+    <div class="dlg-acoes">
+      <button class="btn" type="button" data-fechar>Fechar</button>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/admin/admin.js"></script>
+</body>
+</html>
