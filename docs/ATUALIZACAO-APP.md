@@ -56,8 +56,8 @@ respondeu `60/1.5.35`. A 1.5.36 (`versionCode 61`) sincronizou o frontend do
 PWA com a página local do APK. A 1.5.37 (`versionCode 62`) foi publicada pelo
 workflow `46963942673` em 4m15s, com 43.367.202 bytes, SHA-256
 `311e388086f450a54719566d7cc2385be8b1ced3283a0b0934545c0506bc6f75`, ABIs
-`arm64-v8a`/`x86_64` e a mesma assinatura; o feed deve passar a responder
-`62/1.5.37` após o cache de 10 min do backend.
+`arm64-v8a`/`x86_64` e a mesma assinatura; o feed passou a responder
+`62/1.5.37` depois do cache de 10 min do backend.
 
 ## Como o cliente usa
 

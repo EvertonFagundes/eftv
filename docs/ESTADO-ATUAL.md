@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 02/12/2026, ~17:35 (America/Sao_Paulo).
+Última atualização: 02/12/2026, ~17:45 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -741,7 +741,8 @@ repositório. Não commitar credenciais.
    `pix|credit_card|boleto`. O backend 1.2.10 lê o `version.json` da release.
    Conferido em 30/11: `GET /app/version` respondeu `59/1.5.34` para a release
    `v1.5.34`; as env vars `APP_LATEST_*` do `render.yaml` foram atualizadas
-   para 62/1.5.37 como reserva da nova release. As env vars do serviço no
+   para 62/1.5.37 como reserva da nova release. Em 02/12 o feed confirmou
+   `62/1.5.37` após a `v1.5.37` e o cache de 10 min. As env vars do serviço no
    Render ainda estão em 53/1.5.28; o feed do GitHub é o caminho principal.
    As `notes` ainda vêm do `APP_UPDATE_NOTES` antigo do Render; trocar no
    painel é opcional.

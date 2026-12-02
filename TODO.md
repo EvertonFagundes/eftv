@@ -25,8 +25,7 @@
   4m15s; APK com 43.367.202 bytes, SHA-256
   `311e388086f450a54719566d7cc2385be8b1ced3283a0b0934545c0506bc6f75`,
   `versionCode 62`, `versionName 1.5.37`, ABIs `arm64-v8a`/`x86_64` e a mesma
-  assinatura `b23096e6…`. Falta só o feed `GET /app/version` virar `62/1.5.37`
-  após o cache de 10 min do backend.
+  assinatura `b23096e6…`. `GET /app/version` confirmado em `62/1.5.37`.
 - [ ] **Validar no aparelho do cliente**: instalar a 1.5.37 e conferir que a
   página local abre sem demonstração. A importação manual só aparece no
   `server.py` do PC, não dentro do APK.
