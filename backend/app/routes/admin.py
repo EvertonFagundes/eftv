@@ -949,7 +949,8 @@ async def update_subscription(
     if (
         payload.status is None
         and subscription.status in ("expired", "cancelled")
-        and _aware(subscription.current_period_end) > agora
+        and novo_fim is not None
+        and novo_fim > agora
     ):
         subscription.status = "active"
         subscription.cancelled_at = None
