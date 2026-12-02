@@ -1276,6 +1276,65 @@ ul { padding: 0; }
 }
 
 /* ============================================================
+   Importar playlist (modo local/server.py)
+   ============================================================ */
+.import-card {
+  width: calc(100% - 32px);
+  max-width: 640px;
+  margin: 12px auto 0;
+  padding: 18px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.import-form { display: flex; flex-direction: column; gap: 4px; }
+.import-form .btn { margin-top: 4px; }
+.import-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+  color: var(--on-surface-variant);
+  font-size: 0.72rem;
+}
+.import-or::before,
+.import-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--outline);
+}
+.import-status {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  font-size: 0.78rem;
+}
+.import-status.is-error { background: var(--error-container); color: #ffb4a8; }
+.import-status.is-ok { background: rgba(39, 174, 96, 0.14); color: #7ee2a8; }
+.import-resumo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  color: var(--on-surface-variant);
+  font-size: 0.76rem;
+}
+.text-button.danger { color: #ff8b80; }
+.import-dica {
+  width: calc(100% - 32px);
+  max-width: 640px;
+  margin: 10px auto 24px;
+  color: #5b7595;
+  font-size: 0.7rem;
+  text-align: center;
+}
+.import-dica code { color: var(--primary); }
+
+/* ============================================================
    Ajuda
    ============================================================ */
 .help-card {
@@ -1300,14 +1359,6 @@ ul { padding: 0; }
   font-size: 0.78rem;
 }
 .help-card a { color: var(--primary); }
-.demo-note {
-  margin-top: 16px !important;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: rgba(243, 156, 18, 0.12);
-  border: 1px solid rgba(243, 156, 18, 0.3);
-  color: #ffcf80 !important;
-}
 
 /* ============================================================
    Modal genérico

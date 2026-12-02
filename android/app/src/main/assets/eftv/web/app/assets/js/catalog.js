@@ -1,7 +1,7 @@
 /* ============================================================
    EFTV — Catálogo
    Carrega canais/categorias da API, da playlist licenciada ou do
-   servidor local (modo self-hosted). Mantém fallback de demonstração.
+   servidor local (modo self-hosted). Sem conteúdo de demonstração.
    Espelha busca sem acento, filtros, categorias, "Abertos" e A-Z.
    ============================================================ */
 
@@ -125,42 +125,6 @@
     "24h": "🕓",
     streaming: "📱",
   };
-
-  const DEMO_CANAIS = [
-    { id: 1, nome: "Globo", slug: "globo", grupo: "Canais | TV Aberta", categoria: "tv", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 2, nome: "Record", slug: "record", grupo: "Canais | TV Aberta", categoria: "tv", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 3, nome: "SBT", slug: "sbt", grupo: "Canais | TV Aberta", categoria: "tv", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 4, nome: "Band", slug: "band", grupo: "Canais | TV Aberta", categoria: "tv", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 5, nome: "RedeTV", slug: "redetv", grupo: "Canais | TV Aberta", categoria: "tv", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 6, nome: "GloboNews", slug: "globonews", grupo: "Canais | Notícias", categoria: "noticias", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 7, nome: "CNN Brasil", slug: "cnn-brasil", grupo: "Canais | Notícias", categoria: "noticias", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 8, nome: "BandNews", slug: "bandnews", grupo: "Canais | Notícias", categoria: "noticias", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 9, nome: "Sportv", slug: "sportv", grupo: "Canais | Esportes", categoria: "esportes", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 10, nome: "Premiere", slug: "premiere", grupo: "Canais | Esportes", categoria: "esportes", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 11, nome: "ESPN", slug: "espn", grupo: "Canais | Esportes", categoria: "esportes", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 12, nome: "HBO", slug: "hbo", grupo: "Canais | Filmes", categoria: "filmes", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 13, nome: "Telecine", slug: "telecine", grupo: "Canais | Filmes", categoria: "filmes", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 14, nome: "Cartoon Network", slug: "cartoon-network", grupo: "Canais | Infantil", categoria: "infantil", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 15, nome: "Discovery Kids", slug: "discovery-kids", grupo: "Canais | Infantil", categoria: "infantil", aoVivo: true, tipo: "canal", logo: null, url: null },
-    { id: 16, nome: "Ação Total", slug: "acao-total", grupo: "Filmes | Ação", categoria: "filmes", aoVivo: false, tipo: "filme", logo: null, url: null },
-    { id: 17, nome: "Comédia em Casa", slug: "comedia-em-casa", grupo: "Filmes | Comédia", categoria: "filmes", aoVivo: false, tipo: "filme", logo: null, url: null },
-    { id: 18, nome: "Série Noir", slug: "serie-noir", grupo: "Séries | Drama", categoria: "series", aoVivo: false, tipo: "serie", logo: null, url: null },
-    { id: 19, nome: "Mundo Selvagem", slug: "mundo-selvagem", grupo: "Documentários", categoria: "documentarios", aoVivo: false, tipo: "filme", logo: null, url: null },
-    { id: 20, nome: "Anime Night", slug: "anime-night", grupo: "Séries | Anime", categoria: "anime", aoVivo: false, tipo: "serie", logo: null, url: null },
-  ];
-
-  const DEMO_CATEGORIAS = [
-    { id: "todos", nome: "Todos", icone: "📺" },
-    { id: "abertos", nome: "Abertos", icone: "📡" },
-    { id: "tv", nome: "TV Aberta", icone: "🏠" },
-    { id: "noticias", nome: "Notícias", icone: "🗞️" },
-    { id: "esportes", nome: "Esportes", icone: "⚽" },
-    { id: "filmes", nome: "Filmes", icone: "🎬" },
-    { id: "series", nome: "Séries", icone: "📺" },
-    { id: "infantil", nome: "Infantil", icone: "🧸" },
-    { id: "documentarios", nome: "Documentários", icone: "🌍" },
-    { id: "anime", nome: "Anime", icone: "🎌" },
-  ];
 
   function normalizar(texto) {
     return String(texto || "")
@@ -385,15 +349,6 @@
       }
 
       this.erro = erro;
-      if (window.EFTV_CONFIG.DEMO_FALLBACK) {
-        this.usarDemo();
-        store.setCatalogCache({
-          canais: this.canais,
-          categorias: this.categorias,
-          demo: true,
-        });
-        return this;
-      }
       throw erro;
     },
 
@@ -676,13 +631,6 @@
       });
     },
 
-    // Usa os dados de demonstração imediatamente (sem tentar a API)
-    usarDemo() {
-      this.aplicar(DEMO_CANAIS.slice(), DEMO_CATEGORIAS.slice(), true, "demo", false);
-      this.erro = null;
-      return this;
-    },
-
     limpar() {
       this.aplicar([], [], false, null, false);
       return this;
@@ -802,7 +750,7 @@
   };
 
   function normalizarCategorias(bruto) {
-    if (!Array.isArray(bruto)) return DEMO_CATEGORIAS.slice();
+    if (!Array.isArray(bruto)) return [];
     return bruto.map((c) => ({
       id: c.id ?? c.slug ?? c.name,
       slug: c.slug ?? null,

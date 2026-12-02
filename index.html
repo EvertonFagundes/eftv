@@ -108,6 +108,36 @@
     <!-- ===== Conteúdo ===== -->
     <main class="app-main" id="app-main">
 
+      <!-- Importar playlist (modo local/server.py) -->
+      <section class="view hidden" id="view-importar" data-view="importar">
+        <div class="view-heading">
+          <div>
+            <h2>Importar playlist</h2>
+            <p class="muted">Cole o link M3U/M3U8 ou envie o arquivo. A lista fica salva no servidor local.</p>
+          </div>
+        </div>
+        <div class="import-card">
+          <form id="form-importar-url" class="import-form">
+            <div class="field">
+              <label for="importar-url">Link da playlist</label>
+              <input id="importar-url" type="url" inputmode="url" placeholder="https://exemplo.com/lista.m3u8" autocomplete="off" spellcheck="false">
+            </div>
+            <button class="btn btn-primary" type="submit" id="btn-importar-url">Adicionar link</button>
+          </form>
+          <div class="import-or"><span>ou envie um arquivo</span></div>
+          <button class="btn btn-outline btn-block" type="button" id="btn-importar-arquivo">
+            <span class="icon" data-icon="folder"></span> Escolher arquivo .m3u/.m3u8
+          </button>
+          <input id="importar-arquivo" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain" hidden>
+          <p class="import-status hidden" id="importar-status" role="status" aria-live="polite"></p>
+          <div class="import-resumo hidden" id="importar-resumo">
+            <span id="importar-resumo-texto"></span>
+            <button class="text-button danger" type="button" id="btn-importar-limpar">Remover todas</button>
+          </div>
+        </div>
+        <p class="import-dica">A playlist é processada pelo <code>server.py</code>. As URLs do provedor ficam só no servidor local.</p>
+      </section>
+
       <!-- Ao Vivo -->
       <section class="view" id="view-ao-vivo" data-view="ao-vivo">
         <div class="catalog-alert hidden" id="catalog-alert" role="status" aria-live="polite"></div>
@@ -120,6 +150,7 @@
           <span class="empty-icon" data-icon="tv"></span>
           <h3>Nenhum canal encontrado</h3>
           <p>Ajuste a busca ou tente atualizar o catálogo.</p>
+          <button type="button" class="btn btn-primary hidden" id="btn-empty-importar">Importar playlist</button>
         </div>
       </section>
 
@@ -413,6 +444,7 @@
             <li>O plano permite 2 aparelhos e 1 tela simultânea.</li>
             <li>Use a busca (sem acento) ou a barra A-Z para achar canais rapidamente.</li>
           </ul>
+          <p class="hidden" id="ajuda-importar">No servidor local, use <strong>Importar playlist</strong> no menu para adicionar um link ou arquivo M3U/M3U8.</p>
           <h2>Problemas comuns</h2>
           <ul>
             <li><strong>“Limite de tela”</strong>: feche o player em outro aparelho ou aguarde 2 minutos.</li>
@@ -421,7 +453,6 @@
           </ul>
           <h2>Suporte</h2>
           <p>E-mail: <a href="mailto:suporte@eftv.com.br">suporte@eftv.com.br</a></p>
-          <p class="demo-note" id="demo-note" hidden>⚠️ Você está no modo demonstração: os dados são de exemplo e não há cobrança real.</p>
         </div>
       </section>
 
@@ -440,6 +471,9 @@
     </div>
     <button type="button" class="menu-item hidden" id="btn-perfis" role="menuitem">
       <span class="icon" data-icon="profiles"></span> Trocar de perfil
+    </button>
+    <button type="button" class="menu-item nav-link hidden" id="btn-menu-importar" data-view="importar" role="menuitem">
+      <span class="icon" data-icon="folder"></span> Importar playlist
     </button>
     <button type="button" class="menu-item nav-link" data-view="conta" role="menuitem">
       <span class="icon" data-icon="card"></span> Minha assinatura

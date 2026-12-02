@@ -77,7 +77,7 @@
     categoriasOrigem: "ao-vivo",
     termo: "",
     categoriaAtual: "todos",
-    demo: false,
+    importar: false,
     catalogError: null,
     carregando: false,
     playerItem: null,
@@ -261,6 +261,7 @@
   const rotas = [
     "ao-vivo", "filmes", "series", "categorias",
     "favoritos", "continuar", "recentes", "conta", "ajustes", "ajuda", "busca",
+    "importar",
   ];
   const abas = ["ao-vivo", "filmes", "series"];
   const titulos = {
@@ -275,6 +276,7 @@
     ajustes: "Configurações",
     ajuda: "Ajuda",
     busca: "Busca",
+    importar: "Importar playlist",
   };
 
   function atualizarAppBar(view, total) {
@@ -320,6 +322,7 @@
       case "conta": carregarConta(); break;
       case "ajustes": renderAjustes(); break;
       case "ajuda": renderAjuda(); break;
+      case "importar": renderImportacao(); break;
     }
   }
 
@@ -774,6 +777,18 @@
     itens.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
     preencherGrid(grid, itens, { layout: "list", aoMais: renderAoVivo });
     renderCatalogoAviso(itens);
+    const semPlaylist = state.importar && !catalog.canais.length && !state.catalogError;
+    const vazioTitulo = vazio.querySelector("h3");
+    const vazioTexto = vazio.querySelector("p");
+    if (vazioTitulo) {
+      vazioTitulo.textContent = semPlaylist ? "Nenhuma playlist importada" : "Nenhum canal encontrado";
+    }
+    if (vazioTexto) {
+      vazioTexto.textContent = semPlaylist
+        ? "Use Importar playlist no menu para adicionar seu link ou arquivo M3U/M3U8."
+        : "Ajuste a busca ou tente atualizar o catálogo.";
+    }
+    $("#btn-empty-importar")?.classList.toggle("hidden", !semPlaylist);
     vazio.classList.toggle("hidden", itens.length > 0 || !!state.catalogError);
 
     renderAZ(itens.slice(0, state.limiteGrade));
@@ -790,17 +805,6 @@
 
     alerta.classList.remove("erro");
     alerta.innerHTML = "";
-
-    if (state.demo) {
-      alerta.innerHTML = `
-        <span><strong>Modo demonstração.</strong> Os canais exibidos são exemplos. Entre na sua conta para carregar os canais reais automaticamente.</span>
-        <button type="button" class="btn-mini" id="btn-demo-entrar">Entrar</button>
-      `;
-      alerta.classList.remove("hidden");
-      const entrar = $("#btn-demo-entrar");
-      if (entrar) entrar.addEventListener("click", () => abrirAuth("login"));
-      return;
-    }
 
     if (!itens.length && state.catalogError) {
       alerta.classList.add("erro");
@@ -1599,7 +1603,7 @@
 
   async function iniciarReproducao(item) {
     const modoLocal = !!(catalog.local || catalog.fonte === "local" || item.local);
-    if (!state.usuario && !state.demo && !modoLocal) {
+    if (!state.usuario && !modoLocal) {
       abrirAuth("login");
       mostrarToast("Entre para assistir");
       return;
@@ -1664,8 +1668,8 @@
       }
     }
 
-    // Sessão no backend apenas para catálogo autenticado (não demo/local).
-    if (!state.demo && !modoLocal && store.getSession() && (item.url || item.ref)) {
+    // Sessão no backend apenas para catálogo autenticado (não local).
+    if (!modoLocal && store.getSession() && (item.url || item.ref)) {
       try {
         const dados = await api.iniciarPlayer(
           item.url || "catalog:" + item.ref,
@@ -1685,7 +1689,7 @@
 
     // Sem URL no item (catálogo local ou Render): resolve pelo slug/ref.
     // A URL real do provedor nunca vai ao navegador.
-    if (!streamUrl && item.slug && (!state.demo || item.ref || item.local)) {
+    if (!streamUrl && item.slug) {
       try {
         const fonte = await catalog.fonteItem(item);
         if (fonte && fonte.url) {
@@ -1697,16 +1701,12 @@
       } catch (_) {}
     }
 
-    // Sem URL real (demo): usa o vídeo de demonstração local.
+    // Sem URL real: o servidor local/prestador não entregou uma fonte.
     if (!streamUrl) {
-      if (!state.demo) {
-        $("#player-error").classList.remove("hidden");
-        $("#player-error-text").textContent =
-          "Abra o app pelo servidor local para assistir sem expor a URL do provedor.";
-        return;
-      }
-      streamUrl = "assets/media/demo.mp4";
-      tipo = "mp4";
+      $("#player-error").classList.remove("hidden");
+      $("#player-error-text").textContent =
+        "Abra o app pelo servidor local para assistir sem expor a URL do provedor.";
+      return;
     }
 
     // Garante que o proxy local foi detectado antes de montar as fontes.
@@ -2008,7 +2008,7 @@
   // Aviso de fim de teste: uma vez por dia nos últimos TRIAL_NUDGE_DAYS,
   // como o TRIAL_NUDGE_DAYS/eftv_nudge do Android.
   async function verificarAvisoTeste(assinatura) {
-    if (!store.getSession() || state.demo) return;
+    if (!store.getSession()) return;
     let dados = assinatura;
     if (!dados) {
       try {
@@ -2071,15 +2071,13 @@
     let assinatura = null;
     let planos = [];
 
-    if (!state.demo) {
-      try {
-        const [a, p] = await Promise.allSettled([api.assinatura(), api.planos()]);
-        if (a.status === "fulfilled") assinatura = a.value;
-        if (p.status === "fulfilled") {
-          planos = Array.isArray(p.value) ? p.value : (p.value && (p.value.plans || p.value.planos)) || [];
-        }
-      } catch (_) {}
-    }
+    try {
+      const [a, p] = await Promise.allSettled([api.assinatura(), api.planos()]);
+      if (a.status === "fulfilled") assinatura = a.value;
+      if (p.status === "fulfilled") {
+        planos = Array.isArray(p.value) ? p.value : (p.value && (p.value.plans || p.value.planos)) || [];
+      }
+    } catch (_) {}
 
     state.planos = planos;
     state.planoPadrao =
@@ -2088,29 +2086,17 @@
       null;
 
     if (!assinatura) {
-      if (!state.demo) {
-        card.innerHTML = `
-          <div class="account-empty">
-            <div class="empty-icon">${icone("warning")}</div>
-            <h3>Não foi possível carregar sua assinatura</h3>
-            <p>Verifique sua conexão e tente novamente. Seus canais continuam disponíveis no catálogo salvo.</p>
-            <button class="btn btn-outline btn-block" id="btn-recarregar-conta">Tentar novamente</button>
-          </div>
-        `;
-        const tentar = $("#btn-recarregar-conta");
-        if (tentar) tentar.addEventListener("click", carregarConta);
-        return;
-      }
-      assinatura = {
-        status: "trialing",
-        plano: state.planoPadrao
-          ? `${state.planoPadrao.name || state.planoPadrao.nome || "Mensal"} — ${formatarPreco(state.planoPadrao)}`
-          : "Mensal — R$ 19,90/mês",
-        plano_id: state.planoPadrao ? state.planoPadrao.id : null,
-        dias_restantes: 7,
-        valido_ate: new Date(Date.now() + 7 * 86400000).toLocaleDateString("pt-BR"),
-        pagamento: "Demonstração",
-      };
+      card.innerHTML = `
+        <div class="account-empty">
+          <div class="empty-icon">${icone("warning")}</div>
+          <h3>Não foi possível carregar sua assinatura</h3>
+          <p>Verifique sua conexão e tente novamente. Seus canais continuam disponíveis no catálogo salvo.</p>
+          <button class="btn btn-outline btn-block" id="btn-recarregar-conta">Tentar novamente</button>
+        </div>
+      `;
+      const tentar = $("#btn-recarregar-conta");
+      if (tentar) tentar.addEventListener("click", carregarConta);
+      return;
     }
 
     // Normaliza nomes de campos do backend (snake_case / camelCase / aninhados).
@@ -2233,10 +2219,6 @@
   function configurarConta() {
     async function iniciarCheckout(paymentMethod, botao) {
       if (!state.usuario) { abrirAuth("login"); return; }
-      if (state.demo) {
-        mostrarToast("Modo demonstração: checkout simulado");
-        return;
-      }
       if (paymentMethod === "pix") {
         const continuar = confirm(
           "Pix é pagamento único de 30 dias, sem renovação automática. Deseja continuar?"
@@ -2288,9 +2270,7 @@
       const restaurar = marcarOcupado(e.currentTarget, "Verificando…");
       mostrarToast("Verificando assinatura…");
       try {
-        if (!state.demo) {
-          try { await api.sincronizarAssinatura(); } catch (_) {}
-        }
+        try { await api.sincronizarAssinatura(); } catch (_) {}
         carregarConta();
       } finally {
         restaurar();
@@ -2303,10 +2283,6 @@
       if (card.classList.contains("hidden")) return;
       const lista = $("#lista-dispositivos");
       lista.innerHTML = '<p class="muted">Carregando dispositivos…</p>';
-      if (state.demo) {
-        lista.innerHTML = "<p>Web PWA (este aparelho) — ativo</p>";
-        return;
-      }
       try {
         const dados = await api.dispositivo();
         const itens = dados.devices || dados.aparelhos || [];
@@ -2361,14 +2337,6 @@
     $("#form-forgot").classList.toggle("hidden", aba !== "forgot");
   }
 
-  function sessaoLocal(email) {
-    return {
-      access: "demo-access",
-      refresh: "demo-refresh",
-      email,
-    };
-  }
-
   function configurarAuth() {
     $("#auth-close").addEventListener("click", fecharAuth);
     $$(".auth-tab").forEach((t) => {
@@ -2392,21 +2360,12 @@
       try {
         const dados = await api.login(email, senha);
         state.usuario = { email, ...dados };
-        state.demo = false;
         // api.login já salvou a sessão real (access + refresh).
         await iniciarPosLogin();
         fecharAuth();
         mostrarToast("Bem-vindo de volta!");
       } catch (erro) {
-        const falhaDeRede = !erro.status || erro.status >= 500;
-        if (cfg.DEMO_FALLBACK && falhaDeRede) {
-          state.usuario = { email };
-          state.demo = true;
-          store.setSession(sessaoLocal(email));
-          await iniciarPosLogin();
-          fecharAuth();
-          mostrarToast("Backend offline — modo demonstração ativado");
-        } else if (erro.status === 401) {
+        if (erro.status === 401) {
           mostrarToast("E-mail ou senha inválidos");
         } else {
           mostrarToast(erro.message || "Falha no login");
@@ -2441,17 +2400,7 @@
         mostrarToast("Conta criada! Confirme o e-mail para ativar o teste.");
         trocarAbaAuth("login");
       } catch (erro) {
-        const falhaDeRede = !erro.status || erro.status >= 500;
-        if (cfg.DEMO_FALLBACK && falhaDeRede) {
-          state.usuario = { email };
-          state.demo = true;
-          store.setSession(sessaoLocal(email));
-          await iniciarPosLogin();
-          fecharAuth();
-          mostrarToast("Backend offline — conta de demonstração criada");
-        } else {
-          mostrarToast(erro.message || "Falha no cadastro");
-        }
+        mostrarToast(erro.message || "Falha no cadastro");
       } finally {
         restaurar();
       }
@@ -2528,7 +2477,6 @@
     state.perfisAberturaMostrada = false;
     state.favoritos = store.getFavorites();
     // Recarrega o catálogo real (playlist autenticada).
-    state.demo = false;
     await carregarCatalogo(true);
     renderViewAtual();
     if (state.view === "conta") carregarConta();
@@ -2547,7 +2495,6 @@
       await store.clearCatalogCacheAsync();
       state.usuario = null;
       state.assinatura = null;
-      state.demo = true;
       state.catalogError = null;
       state.perfis = [];
       state.perfilSelecionado = null;
@@ -2588,7 +2535,7 @@
     if (overscanValor) overscanValor.textContent = overscan + "%";
     if (player.setOverscan) player.setOverscan(overscan);
 
-    const fonte = catalog.fonte || (state.demo ? "demo" : "—");
+    const fonte = catalog.fonte || "—";
     const erro = state.catalogError ? ` · Erro: ${state.catalogError}` : "";
     const statusProxy = source ? source.statusTexto() : "Servidor local indisponível.";
     const proxyStatus = $("#proxy-status");
@@ -2677,8 +2624,8 @@
             mostrarToast("Servidor local conectado");
             const local = await catalog.carregarLocal();
             if (local) {
-              state.demo = false;
               state.catalogError = null;
+              atualizarImportacaoMenu();
               renderAoVivo();
               renderAjustes();
             }
@@ -2751,7 +2698,173 @@
   }
 
   function renderAjuda() {
-    $("#demo-note").hidden = !state.demo;
+    const local = $("#ajuda-importar");
+    if (local) local.classList.toggle("hidden", !state.importar);
+  }
+
+  /* ------------------------------------------------------------------
+     Importação de playlist (somente no server.py local gravável)
+  ------------------------------------------------------------------ */
+  function importacaoDisponivel() {
+    if (!source) return false;
+    const status = source.status();
+    // Só a página servida pelo próprio server.py pode gravar: o servidor
+    // bloqueia POST/DELETE de outra origem (CSRF local).
+    return !!(status.disponivel && status.mesmoServidor && !status.readonly);
+  }
+
+  function atualizarImportacaoMenu() {
+    state.importar = importacaoDisponivel();
+    $("#btn-menu-importar")?.classList.toggle("hidden", !state.importar);
+  }
+
+  function definirStatusImportacao(mensagem = "", tipo = "") {
+    const el = $("#importar-status");
+    if (!el) return;
+    el.textContent = mensagem;
+    el.classList.remove("is-error", "is-ok");
+    if (tipo) el.classList.add("is-" + tipo);
+    el.classList.toggle("hidden", !mensagem);
+  }
+
+  function renderImportacao() {
+    const status = source ? source.status() : null;
+    const disponivel = importacaoDisponivel();
+    const form = $("#form-importar-url");
+    const arquivo = $("#btn-importar-arquivo");
+    const resumo = $("#importar-resumo");
+    const resumoTexto = $("#importar-resumo-texto");
+
+    form?.classList.toggle("hidden", !disponivel);
+    arquivo?.classList.toggle("hidden", !disponivel);
+
+    if (!disponivel) {
+      resumo?.classList.add("hidden");
+      definirStatusImportacao(
+        status && status.readonly
+          ? "Este aplicativo usa uma playlist fixa e não permite importar outra."
+          : "Abra esta página pelo server.py local para importar uma playlist.",
+        "error"
+      );
+      return;
+    }
+
+    const el = $("#importar-status");
+    if (el && el.classList.contains("is-error")) definirStatusImportacao("");
+    const total = Number(status && status.canais) || 0;
+    const playlists = Number(status && status.playlists) || 0;
+    if (playlists > 0) {
+      if (resumoTexto) {
+        resumoTexto.textContent =
+          `${playlists} ${playlists === 1 ? "playlist" : "playlists"} · ` +
+          `${total.toLocaleString("pt-BR")} ${total === 1 ? "canal" : "canais"}`;
+      }
+      resumo?.classList.remove("hidden");
+    } else {
+      resumo?.classList.add("hidden");
+    }
+  }
+
+  async function aposImportarPlaylist(dados) {
+    const mensagem = (dados && dados.message) || "Playlist importada.";
+    try {
+      await source.detectar(true);
+    } catch (_) {}
+    atualizarImportacaoMenu();
+    await store.clearCatalogCacheAsync();
+    const local = await catalog.carregarLocal(true);
+    state.catalogError = local
+      ? null
+      : "A playlist foi importada, mas o catálogo não pôde ser lido.";
+    renderAoVivo();
+    definirStatusImportacao(
+      local ? `${mensagem} Toque em Voltar para assistir.` : state.catalogError,
+      local ? "ok" : "error"
+    );
+    renderImportacao();
+    mostrarToast(mensagem);
+  }
+
+  function configurarImportacao() {
+    $("#form-importar-url")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = $("#importar-url");
+      const url = (input && input.value ? input.value : "").trim();
+      if (!source) return;
+      if (!url) {
+        definirStatusImportacao("Cole o link da playlist .m3u ou .m3u8.", "error");
+        input?.focus();
+        return;
+      }
+      const botao = $("#btn-importar-url");
+      const restaurar = marcarOcupado(botao, "Importando…");
+      definirStatusImportacao("Baixando e processando a playlist…");
+      try {
+        const dados = await source.adicionarPlaylist(url);
+        if (input) input.value = "";
+        await aposImportarPlaylist(dados);
+      } catch (erro) {
+        definirStatusImportacao(
+          erro.message || "Não foi possível importar a playlist.",
+          "error"
+        );
+      } finally {
+        restaurar();
+      }
+    });
+
+    $("#btn-importar-arquivo")?.addEventListener("click", () => {
+      $("#importar-arquivo")?.click();
+    });
+
+    $("#btn-empty-importar")?.addEventListener("click", () => navegar("importar"));
+
+    $("#importar-arquivo")?.addEventListener("change", async (e) => {
+      const input = e.currentTarget;
+      const file = input.files && input.files[0];
+      input.value = "";
+      if (!file || !source) return;
+      const botao = $("#btn-importar-arquivo");
+      const restaurar = marcarOcupado(botao, "Enviando…");
+      definirStatusImportacao("Enviando o arquivo…");
+      try {
+        const dados = await source.enviarPlaylistArquivo(file);
+        await aposImportarPlaylist(dados);
+      } catch (erro) {
+        definirStatusImportacao(
+          erro.message || "Não foi possível enviar o arquivo.",
+          "error"
+        );
+      } finally {
+        restaurar();
+      }
+    });
+
+    $("#btn-importar-limpar")?.addEventListener("click", async (e) => {
+      if (!source) return;
+      if (!confirm("Remover todas as playlists importadas? O catálogo será apagado.")) {
+        return;
+      }
+      const restaurar = marcarOcupado(e.currentTarget, "Removendo…");
+      try {
+        await source.limparPlaylists();
+        await store.clearCatalogCacheAsync();
+        catalog.limpar();
+        state.catalogError = null;
+        await source.detectar(true);
+        atualizarImportacaoMenu();
+        renderImportacao();
+        definirStatusImportacao("Playlists removidas.", "ok");
+        mostrarToast("Playlists removidas");
+      } catch (erro) {
+        definirStatusImportacao(
+          erro.message || "Não foi possível remover as playlists.",
+          "error"
+        );
+      } finally {
+        restaurar();
+      }
+    });
   }
 
   /* ------------------------------------------------------------------
@@ -2790,7 +2903,6 @@
               if (r.access_token) {
                 store.setSession({ access: r.access_token, refresh: r.refresh_token, email: r.email || "tv@eftv" });
                 state.usuario = { email: r.email || "tv@eftv" };
-                state.demo = false;
                 await iniciarPosLogin();
                 const m = $("#tv-modal");
                 if (typeof m.close === "function") m.close();
@@ -2801,7 +2913,7 @@
         setTimeout(() => clearInterval(intervalo), 5 * 60 * 1000);
       } catch (_) {
         el.textContent = "------";
-        $("#tv-status").textContent = "Modo demonstração: use o app Android para autorizar.";
+        $("#tv-status").textContent = "Não foi possível gerar o código agora. Tente novamente.";
       }
     });
   }
@@ -2816,34 +2928,28 @@
     if (loading) loading.classList.remove("hidden");
 
     const sessao = store.getSession();
-    const semLogin = !sessao || sessao.access === "demo-access";
 
-    if (semLogin) {
+    if (!sessao) {
       // Modo self-hosted: o server.py pode ter playlists mesmo sem login.
-      const local = await catalog.carregarLocal();
+      const local = await catalog.carregarLocal(forcar);
       if (local) {
-        state.demo = false;
         state.catalogError = null;
       } else {
-        catalog.usarDemo();
-        state.demo = true;
+        // Sem login e sem playlist local não existe catálogo: a tela de
+        // importação é o único caminho (nada de conteúdo de exemplo).
+        catalog.limpar();
         state.catalogError = null;
       }
     } else {
       try {
         await catalog.carregar(forcar);
-        state.demo = catalog.demo;
         state.catalogError = null;
         if (catalog.erro) {
           mostrarToast("Não foi possível atualizar; usando o catálogo salvo.");
         }
       } catch (erro) {
-        state.demo = false;
         state.catalogError = erro.message || "Falha ao carregar o catálogo";
-        if (cfg.DEMO_FALLBACK) {
-          catalog.usarDemo();
-          state.demo = true;
-        } else if (!catalog.canais.length || catalog.demo) {
+        if (!catalog.canais.length || catalog.demo) {
           catalog.limpar();
         }
         mostrarToast(state.catalogError);
@@ -2852,9 +2958,9 @@
 
     state.carregando = false;
     if (loading) loading.classList.add("hidden");
-    const badge = $("#demo-note");
-    if (badge) badge.hidden = !state.demo;
+    atualizarImportacaoMenu();
     if (state.view === "ajustes") renderAjustes();
+    if (state.view === "importar") renderImportacao();
   }
 
   /* ------------------------------------------------------------------
@@ -2923,7 +3029,7 @@
   }
 
   function prepararPerfisLocais() {
-    if (!store.getSession() || state.demo) return;
+    if (!store.getSession()) return;
     state.perfis = store.getProfiles();
     state.maxPerfis = store.getMaxProfiles();
     const selecionado = store.getSelectedProfileId();
@@ -2938,7 +3044,7 @@
 
   async function carregarPerfisRemoto(opcoes = {}) {
     const { mostrarSeletor = false } = opcoes;
-    if (!store.getSession() || state.demo) return;
+    if (!store.getSession()) return;
     const perfilAnterior = store.getSelectedProfileId();
     try {
       const dados = await api.perfis();
@@ -3035,7 +3141,7 @@
   }
 
   function abrirPerfis() {
-    if (!state.usuario || state.demo) {
+    if (!state.usuario) {
       mostrarToast("Entre na sua conta para usar perfis.");
       return;
     }
@@ -3383,15 +3489,16 @@
     const email = $("#sidebar-profile-email");
     if (email) email.textContent = state.usuario ? state.usuario.email : "EFTV Web";
     $("#btn-logout")?.classList.toggle("hidden", !state.usuario);
-    $("#btn-perfis")?.classList.toggle("hidden", !state.usuario || state.demo);
-    $("#settings-perfis-grupo")?.classList.toggle("hidden", !state.usuario || state.demo);
+    $("#btn-perfis")?.classList.toggle("hidden", !state.usuario);
+    $("#settings-perfis-grupo")?.classList.toggle("hidden", !state.usuario);
     const itemConta = $('.menu-item.nav-link[data-view="conta"]');
     if (itemConta) itemConta.classList.toggle("hidden", !state.usuario);
     // Atalho de gerência: só para administradores logados de verdade.
     $("#btn-menu-admin")?.classList.toggle(
       "hidden",
-      !(state.usuario && state.usuario.is_admin && !state.demo)
+      !(state.usuario && state.usuario.is_admin)
     );
+    atualizarImportacaoMenu();
     atualizarAvatarMenu();
   }
 
@@ -3400,7 +3507,7 @@
    * O login devolve só os tokens; o papel de admin vem do /auth/me.
    */
   async function sincronizarUsuario() {
-    if (!state.usuario || state.demo) {
+    if (!state.usuario) {
       $("#btn-menu-admin")?.classList.add("hidden");
       return;
     }
@@ -3478,16 +3585,13 @@
   async function init() {
     const params = new URLSearchParams(location.search);
 
-    // Modo demonstração explícito (útil para testar a interface sem backend).
-    if (params.get("demo") === "1" && cfg.DEMO_MODE && !store.getSession()) {
-      store.setSession(sessaoLocal("cliente@eftv.com.br"));
-    }
-
-    // Sessão salva
+    // Sessão salva. A sessão "demo-access" de versões antigas é descartada:
+    // o app não exibe mais conteúdo de demonstração.
     const sessao = store.getSession();
-    if (sessao && sessao.email) {
+    if (sessao && sessao.access === "demo-access") {
+      store.clearSession();
+    } else if (sessao && sessao.email) {
       state.usuario = { email: sessao.email };
-      if (sessao.access === "demo-access") state.demo = true;
     }
     // O perfil escolhido define favoritos/histórico/progresso antes de a
     // interface ser montada (o catálogo ainda vai carregar).
@@ -3517,6 +3621,7 @@
     configurarErros();
     configurarPerfis();
     configurarEstiloLegenda();
+    configurarImportacao();
 
     $("#btn-atualizar-catalogo").addEventListener("click", async (e) => {
       if (state.carregando) {
@@ -3537,19 +3642,31 @@
     window.addEventListener("hashchange", () => navegar(rotaDoHash(), { hash: false }));
 
     await carregarCatalogo(false);
-    navegar(rotaDoHash(), { hash: false });
+    const semCatalogo = !catalog.canais.length && !state.catalogError;
+    const rotaInicial = rotaDoHash();
+    if (state.importar && semCatalogo && abas.includes(rotaInicial)) {
+      navegar("importar", { hash: false });
+    } else {
+      navegar(rotaInicial, { hash: false });
+    }
     atualizarChrome(state.view);
+
+    // Sem login e sem importação local disponível (PWA público), o login é o
+    // único caminho: não existe mais catálogo de demonstração.
+    if (!store.getSession() && !state.importar && !catalog.canais.length && !state.catalogError) {
+      abrirAuth("login");
+    }
 
     // Com mais de um perfil, abre "Quem está assistindo?" já na abertura,
     // como na Netflix. Com um perfil só, ele é aplicado sem interromper.
-    if (state.perfis.length > 1 && !state.demo) {
+    if (state.perfis.length > 1) {
       state.perfisAberturaMostrada = true;
       abrirPerfis();
-    } else if (store.getSession() && !state.demo) {
+    } else if (store.getSession()) {
       carregarPerfisRemoto({ mostrarSeletor: true });
     }
 
-    if (store.getSession() && !state.demo) {
+    if (store.getSession()) {
       verificarAvisoTeste().catch(() => {});
     }
 

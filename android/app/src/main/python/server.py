@@ -1301,6 +1301,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "rede": len(urls) > 1,
                     "playlists": len(playlists),
                     "canais": total_canais,
+                    "readonly": playlists_readonly(),
                     "python": platform.python_version(),
                     "plataforma": platform.system(),
                     "android": eh_android(),

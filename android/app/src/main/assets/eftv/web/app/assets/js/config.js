@@ -8,7 +8,7 @@ window.EFTV_CONFIG = {
   API_URL: localStorage.getItem("eftv_api_url") || "https://eftv.onrender.com",
 
   // Versão exibida no app. Atualizações do PWA são tratadas pelo service worker.
-  APP_VERSION: "1.4.11",
+  APP_VERSION: "1.4.12",
 
   // Proxy opcional (server.py local ou um proxy HTTPS próprio).
   // Ex.: "http://127.0.0.1:8124" quando a página também é http.
@@ -22,15 +22,6 @@ window.EFTV_CONFIG = {
   // ser preenchida aqui para o app baixar a lista automaticamente.
   // NUNCA comite credenciais do provedor: em repositório público, deixe vazio.
   PLAYLIST_URL: "",
-
-  // Quando true, se a API não responder, o app usa dados de demonstração.
-  // Em produção fica false: falha de rede mantém o catálogo salvo e mostra
-  // erro, em vez de exibir conteúdo de exemplo para um assinante.
-  DEMO_FALLBACK: false,
-
-  // Libera o modo demonstração explícito (?demo=1), útil para a landing e
-  // para testar a interface sem backend.
-  DEMO_MODE: true,
 
   // Intervalo do heartbeat de sessão de player (o backend expira em 120s).
   HEARTBEAT_MS: 45000,

@@ -21,6 +21,7 @@
     versao: "",
     canais: 0,
     playlists: 0,
+    readonly: false,
     atualizadoEm: "",
   };
 
@@ -116,6 +117,7 @@
       status.versao = "";
       status.canais = 0;
       status.playlists = 0;
+      status.readonly = false;
       status.atualizadoEm = "";
 
       async function consultar(base, mesmoServidor, limite = 3500) {
@@ -137,6 +139,7 @@
           status.versao = dados.versao || "";
           status.canais = Number(dados.canais) || 0;
           status.playlists = Number(dados.playlists) || 0;
+          status.readonly = !!dados.readonly;
           status.atualizadoEm = String(dados.atualizadoEm || "");
           status.motivo = mesmoServidor ? "servidor local na mesma origem" : "proxy local configurado";
           return true;
@@ -350,6 +353,77 @@
     return dados;
   }
 
+  async function lerRespostaLocal(resposta) {
+    let dados = null;
+    try {
+      dados = await resposta.json();
+    } catch (_) {
+      throw new Error("O servidor local não respondeu como esperado.");
+    }
+    if (!resposta.ok || !dados || dados.ok === false) {
+      throw new Error(
+        (dados && (dados.error || dados.detail)) ||
+          "Não foi possível concluir a importação."
+      );
+    }
+    return dados;
+  }
+
+  /** Importa uma playlist M3U/M3U8 por link no server.py local. */
+  async function adicionarPlaylist(url, nome = "") {
+    if (!status.disponivel) {
+      throw new Error("Inicie o server.py para importar a playlist.");
+    }
+    const endereco = String(url || "").trim();
+    if (!/^https?:\/\//i.test(endereco)) {
+      throw new Error("O link precisa começar com http:// ou https://.");
+    }
+    const resposta = await fetch(apiPath("/api/playlists"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: endereco, name: String(nome || "").trim() }),
+    });
+    return lerRespostaLocal(resposta);
+  }
+
+  /** Envia um arquivo .m3u/.m3u8 lido no navegador para o server.py local. */
+  async function enviarPlaylistArquivo(file) {
+    if (!status.disponivel) {
+      throw new Error("Inicie o server.py para importar a playlist.");
+    }
+    if (!file) throw new Error("Escolha um arquivo .m3u ou .m3u8.");
+    if (!/\.m3u8?$/i.test(file.name || "")) {
+      throw new Error("Escolha um arquivo com extensão .m3u ou .m3u8.");
+    }
+    const texto = await file.text();
+    if (!texto.trim()) throw new Error("O arquivo está vazio.");
+    const nome = String(file.name).replace(/\.m3u8?$/i, "");
+    const resposta = await fetch(
+      apiPath("/api/playlists/upload?name=" + encodeURIComponent(nome)),
+      {
+        method: "POST",
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+        body: texto,
+      }
+    );
+    return lerRespostaLocal(resposta);
+  }
+
+  async function listarPlaylists() {
+    if (!status.disponivel) return [];
+    const resposta = await fetch(apiPath("/api/playlists"), { cache: "no-store" });
+    const dados = await lerRespostaLocal(resposta);
+    return Array.isArray(dados.playlists) ? dados.playlists : [];
+  }
+
+  async function limparPlaylists() {
+    if (!status.disponivel) {
+      throw new Error("Inicie o server.py para alterar a playlist.");
+    }
+    const resposta = await fetch(apiPath("/api/playlists/clear"), { method: "POST" });
+    return lerRespostaLocal(resposta);
+  }
+
   function absolutizarCanal(canal) {
     if (!canal) return canal;
     const copia = { ...canal };
@@ -385,6 +459,10 @@
     catalogoLocal,
     canalLocal,
     importarBackend,
+    adicionarPlaylist,
+    enviarPlaylistArquivo,
+    listarPlaylists,
+    limparPlaylists,
     absolutizarCanal,
     absoluta,
     varianteHls,

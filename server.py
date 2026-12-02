@@ -1488,6 +1488,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "rede": len(urls) > 1,
                     "playlists": len(playlists),
                     "canais": total_canais,
+                    "readonly": playlists_readonly(),
                     "atualizadoEm": atualizado_em,
                     "python": platform.python_version(),
                     "plataforma": platform.system(),
