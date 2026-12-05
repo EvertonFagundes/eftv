@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, unquote, urljoin, urlsplit, urlunsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 def _diretorio_base() -> str:
     env = os.environ.get("EFTV_ROOT", "").strip()
@@ -86,6 +86,17 @@ def backend_url_permitida(api_url: str) -> bool:
 # (roteador, cameras, 169.254.169.254 de nuvem). Quem tem provedor na LAN
 # pode liberar explicitamente com EFTV_PROXY_ALLOW_PRIVATE=1.
 PROXY_ALLOW_PRIVATE = os.environ.get("EFTV_PROXY_ALLOW_PRIVATE", "").strip().lower() in (
+    "1",
+    "true",
+    "sim",
+    "yes",
+)
+
+# HTTP_PROXY/HTTPS_PROXY do sistema nao devem valer para playlist/streams.
+# Um proxy morto herdado de outro programa (ou de uma sessao antiga) fazia
+# toda requisicao externa travar ate o timeout. Quem realmente precisa de
+# proxy pode ligar explicitamente com EFTV_USE_ENV_PROXY=1.
+USE_ENV_PROXY = os.environ.get("EFTV_USE_ENV_PROXY", "").strip().lower() in (
     "1",
     "true",
     "sim",
@@ -217,7 +228,7 @@ def _consulta_doh(nome: str, tipo: str, force: bool = False) -> list:
                     modelo.format(nome=quote(nome), tipo=tipo),
                     headers={"Accept": "application/dns-json", "User-Agent": USER_AGENT},
                 )
-                with urlopen(requisicao, timeout=4) as resposta:
+                with novo_opener().open(requisicao, timeout=4) as resposta:
                     dados = json.loads(resposta.read(16384).decode("utf-8", "replace"))
                 ips = [
                     str(item.get("data", "")).strip()
@@ -486,7 +497,7 @@ def encerrar_servidor(porta: int) -> int:
     requisicao = Request(url, method="POST")
     requisicao.add_header("X-EFTV-Local", "1")
     try:
-        with urlopen(requisicao, timeout=5) as resposta:
+        with novo_opener().open(requisicao, timeout=5) as resposta:
             print(resposta.read().decode("utf-8", "replace").strip(), flush=True)
         return 0
     except HTTPError as exc:
@@ -593,7 +604,7 @@ def fetch_text(url: str, user_agent: str = "") -> tuple[str, str]:
     }
     try:
         req = Request(url, headers=headers)
-        with urlopen(req, timeout=FETCH_TIMEOUT) as resp:
+        with novo_opener().open(req, timeout=FETCH_TIMEOUT) as resp:
             data = resp.read(MAX_PLAYLIST_BYTES + 1)
             if len(data) > MAX_PLAYLIST_BYTES:
                 raise FetchError(f"A playlist é maior que o limite de {MAX_PLAYLIST_MB} MB.")
@@ -898,6 +909,19 @@ class _RedirecionamentoSeguro(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def novo_opener():
+    """Opener das requisicoes externas (playlist, stream, DoH).
+
+    Por padrao ignora HTTP_PROXY/HTTPS_PROXY do ambiente: o servidor local
+    fala direto com o provedor. Sem isso, um proxy de sistema morto vira
+    timeout em tudo. Para usar o proxy do ambiente, defina
+    EFTV_USE_ENV_PROXY=1 antes de iniciar.
+    """
+    if USE_ENV_PROXY:
+        return build_opener(_RedirecionamentoSeguro())
+    return build_opener(ProxyHandler({}), _RedirecionamentoSeguro())
+
+
 def abrir_url_resiliente(req: Request, timeout: int = FETCH_TIMEOUT):
     """Abre a URL; se a conexão falhar, refaz o DNS pelo DoH e tenta de novo.
 
@@ -905,7 +929,7 @@ def abrir_url_resiliente(req: Request, timeout: int = FETCH_TIMEOUT):
     bloqueio: a conexão com ele morre e uma nova resposta do DoH costuma
     apontar para o IP verdadeiro.
     """
-    opener = build_opener(_RedirecionamentoSeguro())
+    opener = novo_opener()
     try:
         return opener.open(req, timeout=timeout)
     except HTTPError:
@@ -915,7 +939,7 @@ def abrir_url_resiliente(req: Request, timeout: int = FETCH_TIMEOUT):
         if not host or _eh_ip_literal(host):
             raise
         _consulta_doh(host, "A", force=True)
-        opener = build_opener(_RedirecionamentoSeguro())
+        opener = novo_opener()
         return opener.open(req, timeout=timeout)
 
 
