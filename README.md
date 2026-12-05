@@ -135,6 +135,27 @@ npm run build                          # Build produção (pasta dist/)
 npm run preview                        # Preview build
 ```
 
+### Termux (celular + smart TV)
+
+O modo local roda o `server.py` dentro do Termux e serve a mesma interface
+para o celular e para a TV, sem depender de nuvem:
+
+```bash
+bash ~/eftv/instalar/instalar-eftv-termux.sh   # instala e cria os comandos
+eftv-fundo      # sobe em segundo plano e mostra os enderecos
+eftv-parar      # encerra
+```
+
+- Celular: `http://127.0.0.1:8124/`
+- TV: `http://IP-DO-CELULAR:8124/` (mesma rede Wi-Fi)
+- `eftv-fundo --porta=9000` usa outra porta.
+- Não abra o app Android ao mesmo tempo: ele sobe um servidor próprio na
+  porta `8124` e conflita com o do Termux.
+- O servidor ignora `HTTP_PROXY`/`HTTPS_PROXY` do ambiente; para usar um proxy
+  de verdade, inicie com `EFTV_USE_ENV_PROXY=1`.
+- O limite de conexões é do provedor: com `max_connections = 1`, assistir em
+  dois aparelhos ao mesmo tempo pode derrubar um deles.
+
 ## 🌐 Deploy Produção
 
 ### Backend → Render

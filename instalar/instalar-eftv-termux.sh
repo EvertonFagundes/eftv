@@ -256,6 +256,56 @@ cat > "$BIN/eftv-servidor" <<EOF
 exec "$PYTHON" "$DEST/server.py" --lan --sem-navegador "\$@"
 EOF
 
+cat > "$BIN/eftv-fundo" <<EOF
+#!/data/data/com.termux/files/usr/bin/bash
+# Sobe a EFTV em segundo plano e mostra o endereco para a smart TV.
+# Diferente de "eftv", nao abre o navegador e nao precisa deixar a janela
+# do Termux aberta (usa nohup + setsid e liga o wake lock).
+# Uso: eftv-fundo [--porta=9000]
+set -u
+if [ ! -d "\${HOME:-}/eftv" ] && [ -d /data/data/com.termux/files/home/eftv ]; then
+  export HOME=/data/data/com.termux/files/home
+fi
+export PATH="\$HOME/bin:/data/data/com.termux/files/usr/bin:\$PATH"
+
+PORTA=8124
+for argumento in "\$@"; do
+  case "\$argumento" in
+    --porta=*) PORTA="\${argumento#--porta=}" ;;
+    --port=*)  PORTA="\${argumento#--port=}" ;;
+  esac
+done
+
+termux-wake-lock >/dev/null 2>&1 || true
+"$PYTHON" "$DEST/server.py" --parar >/dev/null 2>&1 || true
+pkill -f "server.py --lan" >/dev/null 2>&1 || true
+sleep 1
+
+setsid nohup "$PYTHON" "$DEST/server.py" --lan --sem-navegador "\$@" >> "\$HOME/eftv.log" 2>&1 &
+sleep 3
+
+if curl -s -m 5 "http://127.0.0.1:\$PORTA/api/status" >/dev/null 2>&1; then
+  echo "EFTV no ar."
+  "$PYTHON" - "\$PORTA" <<'PY'
+import json, sys, urllib.request
+porta = int(sys.argv[1]) if len(sys.argv) > 1 else 8124
+try:
+    d = json.load(urllib.request.urlopen("http://127.0.0.1:%d/api/status" % porta, timeout=5))
+except Exception:
+    d = {}
+for u in d.get("urls", []):
+    rotulo = "Celular" if "127.0.0.1" in u else "TV / outros aparelhos"
+    print("  %s: %s" % (rotulo, u))
+PY
+  echo "  Log:     \$HOME/eftv.log"
+  echo "  Parar:   eftv-parar"
+else
+  echo "Nao subiu. Veja o erro com: tail -n 30 \$HOME/eftv.log"
+  tail -n 15 "\$HOME/eftv.log" 2>/dev/null
+  exit 1
+fi
+EOF
+
 cat > "$BIN/eftv-atualizar" <<EOF
 #!/data/data/com.termux/files/usr/bin/bash
 # Atualiza a copia do codigo da EFTV. Com git usa o repositorio; sem git
@@ -266,7 +316,7 @@ fi
 exec "$PYTHON" "$DEST/instalar/atualizar.py" "$DEST"
 EOF
 
-chmod +x "$BIN/eftv" "$BIN/eftv-parar" "$BIN/eftv-servidor" "$BIN/eftv-atualizar"
+chmod +x "$BIN/eftv" "$BIN/eftv-parar" "$BIN/eftv-servidor" "$BIN/eftv-fundo" "$BIN/eftv-atualizar"
 
 # ------------------------------------------------- iniciar com o aparelho
 # O Termux:Boot roda este script quando o Android lanca o aparelho.
@@ -295,7 +345,7 @@ for arquivo in "$HOME/.bashrc" "$HOME/.profile"; do
   }
 done
 
-echo "  Comandos prontos: eftv, eftv-servidor, eftv-parar, eftv-atualizar"
+echo "  Comandos prontos: eftv, eftv-servidor, eftv-fundo, eftv-parar, eftv-atualizar"
 echo
 
 if [ "$apenas_instalar" -eq 1 ]; then
