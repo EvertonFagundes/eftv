@@ -1,171 +1,85 @@
-// ============================================================
-// EFTV — Landing Page (interatividade)
-// ============================================================
-
-(() => {
+/* ============================================================
+   EFTV — Landing page
+   Interações: header, menu mobile, reveals e FAQ
+   ============================================================ */
+(function () {
   "use strict";
 
+  /* Header com fundo ao rolar */
   const header = document.querySelector(".site-header");
-  const nav = document.getElementById("main-nav");
-  const navToggle = document.getElementById("nav-toggle");
-
-  // ---------- Header com estado ao rolar ----------
-
-  function atualizarHeader() {
+  const atualizarHeader = () => {
     if (!header) return;
-    header.classList.toggle("scrolled", window.scrollY > 8);
-  }
-
+    header.classList.toggle("scrolled", window.scrollY > 10);
+  };
   atualizarHeader();
   window.addEventListener("scroll", atualizarHeader, { passive: true });
 
-  // ---------- Menu mobile ----------
+  /* Menu mobile */
+  const botao = document.getElementById("menu-btn");
+  const nav = document.getElementById("nav");
 
-  function fecharMenu() {
-    if (!nav || !navToggle) return;
-    nav.classList.remove("is-open");
-    navToggle.setAttribute("aria-expanded", "false");
-    navToggle.setAttribute("aria-label", "Abrir menu");
+  function definirMenu(aberto) {
+    if (!botao || !nav) return;
+    nav.classList.toggle("open", aberto);
+    document.body.classList.toggle("menu-open", aberto);
+    botao.setAttribute("aria-expanded", String(aberto));
+    botao.setAttribute("aria-label", aberto ? "Fechar menu" : "Abrir menu");
   }
 
-  if (nav && navToggle) {
-    navToggle.addEventListener("click", () => {
-      const aberto = nav.classList.toggle("is-open");
-      navToggle.setAttribute("aria-expanded", String(aberto));
-      navToggle.setAttribute("aria-label", aberto ? "Fechar menu" : "Abrir menu");
+  if (botao && nav) {
+    botao.addEventListener("click", () => {
+      definirMenu(!nav.classList.contains("open"));
     });
 
     nav.querySelectorAll("a").forEach((link) => {
-      link.addEventListener("click", fecharMenu);
+      link.addEventListener("click", () => definirMenu(false));
     });
 
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") fecharMenu();
+    document.addEventListener("keydown", (evento) => {
+      if (evento.key === "Escape") definirMenu(false);
     });
 
-    document.addEventListener("click", (e) => {
-      if (!nav.classList.contains("is-open")) return;
-      if (nav.contains(e.target) || navToggle.contains(e.target)) return;
-      fecharMenu();
+    document.addEventListener("click", (evento) => {
+      if (!nav.classList.contains("open")) return;
+      if (nav.contains(evento.target) || botao.contains(evento.target)) return;
+      definirMenu(false);
+    });
+
+    window.addEventListener("resize", () => {
+      if (window.innerWidth > 1040) definirMenu(false);
     });
   }
 
-  // ---------- Animações de entrada ----------
-
-  const elementosReveal = document.querySelectorAll("[data-reveal]");
-  const reduzirMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  if ("IntersectionObserver" in window && !reduzirMovimento) {
+  /* Revelar elementos ao entrar na tela */
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window && reveals.length) {
     const observador = new IntersectionObserver(
       (entradas) => {
         entradas.forEach((entrada) => {
           if (!entrada.isIntersecting) return;
-          entrada.target.classList.add("is-visible");
+          entrada.target.classList.add("in");
           observador.unobserve(entrada.target);
         });
       },
-      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" }
+      { rootMargin: "0px 0px -10% 0px", threshold: 0.08 }
     );
-
-    elementosReveal.forEach((el) => observador.observe(el));
+    reveals.forEach((elemento) => observador.observe(elemento));
   } else {
-    elementosReveal.forEach((el) => el.classList.add("is-visible"));
+    reveals.forEach((elemento) => elemento.classList.add("in"));
   }
 
-  // ---------- Prévia do catálogo ----------
-
-  const canais = [
-    { nome: "Globo", categoria: "tv", aoVivo: true },
-    { nome: "Record", categoria: "tv", aoVivo: true },
-    { nome: "SBT", categoria: "tv", aoVivo: false },
-    { nome: "Band", categoria: "tv", aoVivo: false },
-    { nome: "RedeTV", categoria: "tv", aoVivo: false },
-    { nome: "GloboNews", categoria: "noticias", aoVivo: true },
-    { nome: "CNN Brasil", categoria: "noticias", aoVivo: true },
-    { nome: "BandNews", categoria: "noticias", aoVivo: false },
-    { nome: "Jovem Pan News", categoria: "noticias", aoVivo: false },
-    { nome: "Sportv", categoria: "esportes", aoVivo: true },
-    { nome: "Premiere", categoria: "esportes", aoVivo: true },
-    { nome: "ESPN", categoria: "esportes", aoVivo: false },
-    { nome: "Band Sports", categoria: "esportes", aoVivo: false },
-    { nome: "HBO", categoria: "filmes", aoVivo: false },
-    { nome: "Telecine", categoria: "filmes", aoVivo: false },
-    { nome: "Universal TV", categoria: "filmes", aoVivo: false },
-    { nome: "Warner Channel", categoria: "filmes", aoVivo: false },
-    { nome: "Discovery", categoria: "docs", aoVivo: false },
-    { nome: "History", categoria: "docs", aoVivo: false },
-    { nome: "Nat Geo", categoria: "docs", aoVivo: false },
-    { nome: "Cartoon Network", categoria: "infantil", aoVivo: false },
-    { nome: "Discovery Kids", categoria: "infantil", aoVivo: false },
-    { nome: "Gloob", categoria: "infantil", aoVivo: false },
-  ];
-
-  const tons = {
-    tv: 210,
-    esportes: 145,
-    noticias: 20,
-    filmes: 265,
-    docs: 185,
-    infantil: 330,
-  };
-
-  const grid = document.getElementById("channels-grid");
-  const chips = document.querySelectorAll(".chip");
-
-  function render(filtro = "todos") {
-    if (!grid) return;
-
-    const lista =
-      filtro === "todos"
-        ? canais
-        : canais.filter((canal) => canal.categoria === filtro);
-
-    grid.innerHTML = "";
-
-    lista.forEach((canal) => {
-      const item = document.createElement("article");
-      item.className = "ch-item";
-      item.style.setProperty("--hue", tons[canal.categoria] ?? 210);
-      item.setAttribute("aria-label", canal.nome + (canal.aoVivo ? " — ao vivo" : ""));
-
-      const inicial = document.createElement("span");
-      inicial.className = "ch-initial";
-      inicial.setAttribute("aria-hidden", "true");
-      inicial.textContent = canal.nome.charAt(0);
-
-      const categoria = document.createElement("span");
-      categoria.className = "ch-cat";
-      categoria.textContent = canal.categoria;
-
-      const nome = document.createElement("span");
-      nome.className = "ch-name";
-      nome.textContent = canal.nome;
-
-      item.append(inicial, categoria, nome);
-
-      if (canal.aoVivo) {
-        const badge = document.createElement("span");
-        badge.className = "ch-badge";
-        badge.textContent = "AO VIVO";
-        item.appendChild(badge);
-      }
-
-      grid.appendChild(item);
-    });
-  }
-
-  chips.forEach((chip) => {
-    chip.addEventListener("click", () => {
-      chips.forEach((outro) => {
-        outro.classList.remove("active");
-        outro.setAttribute("aria-pressed", "false");
+  /* FAQ: mantém apenas uma resposta aberta */
+  const perguntas = Array.from(document.querySelectorAll(".faq-item"));
+  perguntas.forEach((item) => {
+    item.addEventListener("toggle", () => {
+      if (!item.open) return;
+      perguntas.forEach((outro) => {
+        if (outro !== item) outro.open = false;
       });
-
-      chip.classList.add("active");
-      chip.setAttribute("aria-pressed", "true");
-      render(chip.dataset.cat);
     });
   });
 
-  render();
+  /* Ano no rodapé */
+  const ano = document.getElementById("ano");
+  if (ano) ano.textContent = String(new Date().getFullYear());
 })();

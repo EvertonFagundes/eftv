@@ -3693,6 +3693,17 @@
         history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
       } catch (_) {}
     }
+
+    // Atalho da landing: ?auth=login ou ?auth=register abre o acesso já na aba certa.
+    const abaAuth = params.get("auth");
+    if (abaAuth === "login" || abaAuth === "register") {
+      abrirAuth(abaAuth);
+      params.delete("auth");
+      const qs = params.toString();
+      try {
+        history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+      } catch (_) {}
+    }
   }
 
   init();

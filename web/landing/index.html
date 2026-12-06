@@ -3,22 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#04070f">
+  <meta name="theme-color" content="#090B12">
   <meta name="description" content="EFTV — canais ao vivo, filmes e séries em um app web que instala como nativo. Teste grátis de 7 dias, 2 dispositivos e 1 tela por vez.">
-  <meta property="og:title" content="EFTV — Todo o entretenimento em uma única tela">
+  <meta property="og:title" content="EFTV — Seu entretenimento completo em um só lugar">
   <meta property="og:description" content="Canais ao vivo, filmes e séries por assinatura. Teste grátis de 7 dias, sem fidelidade, no navegador ou instalado como app.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://eftv.com.br">
-  <meta property="og:image" content="assets/img/og.png?v=2">
+  <meta property="og:url" content="https://evertonfagundes.github.io/eftv/web/landing/">
+  <meta property="og:image" content="https://evertonfagundes.github.io/eftv/web/landing/assets/img/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="assets/img/og.png?v=2">
-  <title>EFTV — Todo o entretenimento em uma única tela</title>
+  <meta name="twitter:image" content="https://evertonfagundes.github.io/eftv/web/landing/assets/img/og.jpg">
+  <link rel="canonical" href="https://evertonfagundes.github.io/eftv/web/landing/">
+  <title>EFTV — Seu entretenimento completo em um só lugar</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/style.css?v=4">
+  <link rel="stylesheet" href="assets/css/style.css?v=6">
   <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../app/assets/img/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
@@ -26,6 +27,22 @@
   <meta name="apple-mobile-web-app-title" content="EFTV">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <script>document.documentElement.classList.add("js");</script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    "name": "EFTV",
+    "description": "Streaming por assinatura com canais ao vivo, filmes e séries.",
+    "brand": { "@type": "Brand", "name": "EFTV" },
+    "offers": {
+      "@type": "Offer",
+      "price": "19.90",
+      "priceCurrency": "BRL",
+      "availability": "https://schema.org/InStock",
+      "url": "https://evertonfagundes.github.io/eftv/web/landing/#planos"
+    }
+  }
+  </script>
 </head>
 <body>
 
@@ -33,25 +50,28 @@
 
   <!-- Header -->
   <header class="site-header" id="topo">
-    <div class="wrap header-inner">
-      <a class="brand" href="#topo" aria-label="EFTV — início">
+    <div class="container header-inner">
+      <a class="brand" href="#inicio" aria-label="EFTV — início">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M8 5.4v13.2L19 12z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none"><path d="M8.5 5.2v13.6L19 12z" fill="currentColor"/></svg>
         </span>
         <span class="brand-name">EF<span>TV</span></span>
       </a>
 
-      <nav class="main-nav" id="main-nav" aria-label="Navegação principal">
-        <a href="#experiencia">Experiência</a>
-        <a href="#conteudo">Conteúdo</a>
-        <a href="#canais">Catálogo</a>
+      <nav class="nav" id="nav" aria-label="Navegação principal">
+        <a href="#inicio">Início</a>
+        <a href="#canais">Canais</a>
+        <a href="#conteudo">Filmes e séries</a>
+        <a href="#dispositivos">Dispositivos</a>
         <a href="#planos">Planos</a>
+        <a href="#faq">Dúvidas</a>
+        <a class="nav-account" href="../app/index.html?auth=login">Entrar na minha conta</a>
       </nav>
 
       <div class="header-actions">
-        <a href="../app/index.html" class="btn btn-ghost header-app">Abrir app</a>
-        <a href="#planos" class="btn btn-primary header-cta">Assinar agora</a>
-        <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="main-nav">
+        <a class="btn btn-ghost header-login" href="../app/index.html?auth=login">Entrar</a>
+        <a class="btn btn-primary header-signup" href="../app/index.html?auth=register">Assinar agora</a>
+        <button class="menu-btn" id="menu-btn" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav">
           <span></span><span></span><span></span>
         </button>
       </div>
@@ -61,413 +81,461 @@
   <main id="main">
 
     <!-- Hero -->
-    <section class="hero" id="hero">
-      <div class="hero-glow hero-glow-a" aria-hidden="true"></div>
-      <div class="hero-glow hero-glow-b" aria-hidden="true"></div>
+    <section class="hero" id="inicio">
+      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="hero-shade" aria-hidden="true"></div>
 
-      <div class="wrap hero-grid">
-        <div class="hero-content">
-          <span class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Streaming premium · ao vivo + on demand</span>
-          <h1>Todo o entretenimento.<br><span class="text-gradient">Em uma única tela.</span></h1>
-          <p class="hero-subtitle">
-            Canais ao vivo, filmes e séries em um app web que instala como nativo.
-            Sem fidelidade, sem APK de fonte desconhecida e sem complicação.
+      <div class="container hero-inner">
+        <div class="hero-copy reveal">
+          <span class="eyebrow"><i class="dot" aria-hidden="true"></i> Ao vivo + filmes + séries</span>
+          <h1>Seu entretenimento completo <span class="grad">em um só lugar.</span></h1>
+          <p class="lead">
+            Canais ao vivo, filmes e séries em um app web que instala como nativo —
+            no celular, no computador e na TV. Sem fidelidade e sem complicação.
           </p>
           <div class="hero-actions">
-            <a href="../app/index.html#conta" class="btn btn-primary btn-lg">Começar teste grátis <span aria-hidden="true">→</span></a>
-            <a href="../app/index.html" class="btn btn-outline btn-lg">Explorar o app</a>
+            <a class="btn btn-primary btn-lg" href="../app/index.html?auth=register">
+              Começar teste grátis
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+            <a class="btn btn-outline btn-lg" href="#planos">Conhecer os planos</a>
           </div>
-          <div class="hero-trust">
-            <span class="trust-chip"><strong>7 dias</strong> grátis</span>
-            <span class="trust-chip"><strong>2</strong> dispositivos</span>
-            <span class="trust-chip"><strong>1</strong> tela por vez</span>
-            <span class="trust-chip">Cancele quando quiser</span>
-          </div>
-        </div>
-
-        <div class="hero-stage" aria-label="Prévia do app EFTV">
-          <div class="stage-glow" aria-hidden="true"></div>
-
-          <div class="screen-frame screen-landscape">
-            <div class="screen-bar" aria-hidden="true">
-              <span></span><span></span><span></span>
-              <em>EFTV Player</em>
-            </div>
-            <img
-              src="assets/img/player-hero.png"
-              alt="Player do EFTV com controles de reprodução e qualidade"
-              width="915" height="360" loading="eager" fetchpriority="high">
-          </div>
-
-          <div class="screen-frame screen-phone">
-            <img
-              src="../app/assets/img/screens/app-categorias.png"
-              alt="Tela de categorias do EFTV com capas de filmes e séries"
-              width="824" height="1830" loading="eager">
-          </div>
-
-          <div class="float-card float-live">
-            <span class="live-dot" aria-hidden="true"></span>
-            <span>AO VIVO</span>
-            <strong>Esportes</strong>
-          </div>
-          <div class="float-card float-progress">
-            <span>Continuar assistindo</span>
-            <strong>De onde você parou</strong>
-            <i aria-hidden="true"></i>
-          </div>
-          <div class="float-card float-quality">
-            <strong>HD</strong>
-            <span>qualidade adaptativa</span>
-          </div>
+          <ul class="trust" aria-label="Vantagens do plano">
+            <li><strong>7 dias</strong> grátis</li>
+            <li><strong>2</strong> dispositivos</li>
+            <li><strong>1</strong> tela por vez</li>
+            <li>Cancele quando quiser</li>
+          </ul>
         </div>
       </div>
 
-      <div class="wrap hero-strip" aria-label="Categorias disponíveis">
-        <span>AO VIVO</span>
-        <span>FILMES</span>
-        <span>SÉRIES</span>
-        <span>ESPORTES</span>
-        <span>INFANTIL</span>
-        <span>NOTÍCIAS</span>
+      <div class="hero-fade" aria-hidden="true"></div>
+    </section>
+
+    <!-- Números -->
+    <section class="stats" aria-label="Números do catálogo">
+      <div class="container">
+        <div class="stats-grid reveal">
+          <div class="stat">
+            <strong>2.000<span>+</span></strong>
+            <span>canais ao vivo</span>
+          </div>
+          <div class="stat">
+            <strong>45.000<span>+</span></strong>
+            <span>filmes</span>
+          </div>
+          <div class="stat">
+            <strong>280.000<span>+</span></strong>
+            <span>episódios de séries</span>
+          </div>
+          <div class="stat">
+            <strong>7<span> dias</span></strong>
+            <span>grátis para testar</span>
+          </div>
+        </div>
+        <p class="stats-note">Números aproximados do catálogo atual, sujeitos a alteração conforme a disponibilidade dos conteúdos.</p>
       </div>
     </section>
 
-    <!-- Experiência -->
-    <section class="experience" id="experiencia">
-      <div class="wrap">
-        <div class="section-head" data-reveal>
-          <span class="section-kicker">A experiência</span>
-          <h2>Feito para assistir.<br>Não para configurar.</h2>
-          <p>Uma interface limpa, um player completo e o catálogo certo na hora certa. O EFTV foi desenhado para começar rápido e continuar sem atrito.</p>
+    <!-- Categorias -->
+    <section class="section categories" id="canais">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">O catálogo</span>
+          <h2>Tudo o que você quer assistir,<br>organizado do seu jeito.</h2>
+          <p>Ao vivo, filmes e séries convivem na mesma assinatura — com busca, favoritos e categorias para encontrar rápido.</p>
         </div>
 
-        <div class="bento">
-          <article class="bento-card bento-large" data-reveal>
-            <div class="bento-copy">
-              <span class="bento-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.2v5.6L15 12z"/></svg>
-              </span>
-              <span class="card-kicker">Player</span>
-              <h3>Um player que acompanha o seu ritmo.</h3>
-              <p>Qualidade adaptativa, troca de áudio e legenda, Picture-in-Picture e retomada de onde parou. Tudo sem sair da tela.</p>
-              <ul class="mini-list">
-                <li>HLS, MP4 e transmissões ao vivo</li>
-                <li>Controles na tela de bloqueio</li>
-                <li>Reconexão automática</li>
-              </ul>
-            </div>
-            <div class="bento-visual">
-              <div class="phone-mini">
-                <img src="../app/assets/img/screens/app-player.png" alt="Player do EFTV em um celular" width="824" height="1830" loading="lazy">
-              </div>
-            </div>
-          </article>
-
-          <article class="bento-card bento-live" data-reveal data-reveal-delay="1">
-            <span class="bento-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
+        <div class="category-grid">
+          <article class="category-card cat-live reveal">
+            <div class="category-glow" aria-hidden="true"></div>
+            <span class="category-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
             </span>
-            <span class="card-kicker">Ao vivo</span>
+            <span class="category-kicker"><i class="dot" aria-hidden="true"></i> Ao vivo</span>
             <h3>O agora, sem atraso.</h3>
-            <p>Esportes, notícias e entretenimento em tempo real, com zapping rápido e favoritos sempre à mão.</p>
-            <div class="live-line" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+            <p>Esportes, notícias, TV aberta e canais 24 horas para acompanhar o que está acontecendo em tempo real.</p>
+            <div class="chips" aria-hidden="true">
+              <span>Esportes</span><span>Notícias</span><span>TV aberta</span><span>Infantil</span>
+            </div>
+            <a class="link-arrow" href="../app/index.html">Explorar ao vivo <span aria-hidden="true">→</span></a>
           </article>
 
-          <article class="bento-card bento-catalog" data-reveal data-reveal-delay="2">
-            <span class="bento-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v16H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M8 4v16"/></svg>
+          <article class="category-card cat-movies reveal" data-delay="1">
+            <div class="category-glow" aria-hidden="true"></div>
+            <span class="category-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M3 9h18M8 5l-2 4M14 5l-2 4M20 5l-2 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
             </span>
-            <span class="card-kicker">Catálogo</span>
-            <h3>Filmes e séries para a próxima sessão.</h3>
-            <p>Lançamentos, clássicos e temporadas completas organizados por categoria, com busca sem acento e retomada de progresso.</p>
+            <span class="category-kicker">Filmes</span>
+            <h3>A sessão da sua escolha.</h3>
+            <p>Lançamentos, clássicos e todos os gêneros — de ação e comédia a terror e romance.</p>
+            <div class="chips" aria-hidden="true">
+              <span>Ação</span><span>Comédia</span><span>Terror</span><span>Romance</span>
+            </div>
+            <a class="link-arrow" href="../app/index.html">Ver filmes <span aria-hidden="true">→</span></a>
           </article>
 
-          <article class="bento-card bento-pwa" data-reveal>
-            <div class="bento-copy">
-              <span class="bento-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M12 7v6M9.5 10.5 12 13l2.5-2.5"/></svg>
-              </span>
-              <span class="card-kicker">PWA</span>
-              <h3>Instala em segundos.</h3>
-              <p>Abra no navegador e adicione à tela inicial. Sem loja de aplicativos, sem download pesado e sem APK de origem desconhecida.</p>
-            </div>
-            <div class="mock-browser" aria-hidden="true">
-              <div class="mock-browser-bar"><span></span><span></span><span></span><em>eftv.com.br/app</em></div>
-              <div class="mock-install-pill"><strong>Instalar EFTV</strong><span>Adicionar à tela inicial</span></div>
-            </div>
-          </article>
-
-          <article class="bento-card bento-devices" data-reveal data-reveal-delay="1">
-            <span class="bento-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="13" height="10" rx="2"/><path d="M6 18h6M9 14v4"/><rect x="16" y="8" width="5.5" height="12" rx="1.8"/></svg>
+          <article class="category-card cat-series reveal" data-delay="2">
+            <div class="category-glow" aria-hidden="true"></div>
+            <span class="category-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="18" height="13" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M8 3.5 12 6l4-2.5M9.5 10.5v4.4l3.8-2.2z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </span>
-            <span class="card-kicker">Multi-dispositivo</span>
-            <h3>Do celular para a TV.</h3>
-            <p>Até 2 dispositivos conectados e 1 tela por vez. Assista no navegador, no celular, no tablet ou no computador.</p>
-            <div class="device-visual" aria-hidden="true">
-              <span class="device-chip">
-                <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10.5 18.5h3"/></svg>
-              </span>
-              <span class="device-chip">
-                <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M11 18h2"/></svg>
-              </span>
-              <span class="device-chip">
-                <svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/></svg>
-              </span>
-              <span class="device-status"><i></i> até 2 conectados</span>
+            <span class="category-kicker">Séries</span>
+            <h3>Um episódio puxa o outro.</h3>
+            <p>Temporadas completas, novelas, doramas e animes — com retomada automática de onde você parou.</p>
+            <div class="chips" aria-hidden="true">
+              <span>Drama</span><span>Suspense</span><span>Novelas</span><span>Animes</span>
             </div>
-          </article>
-
-          <article class="bento-card bento-secure" data-reveal data-reveal-delay="2">
-            <span class="bento-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.2 2.8 7.4 7 10 4.2-2.6 7-5.8 7-10V6z"/><path d="m9.2 12 1.9 1.9 3.8-3.8"/></svg>
-            </span>
-            <span class="card-kicker">Pagamento</span>
-            <h3>Checkout seguro.</h3>
-            <p>Assinatura processada pelo Mercado Pago, com cartão de crédito ou Pix. No cartão a renovação é mensal; no Pix o acesso é liberado por 30 dias, sem renovação automática. Cancele quando quiser, sem multa.</p>
-            <div class="secure-visual" aria-hidden="true">
-              <span class="secure-chip">
-                <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M6 15h4"/></svg>
-              </span>
-              <span class="secure-label"><strong>Mercado Pago</strong><span>Checkout protegido</span></span>
-            </div>
+            <a class="link-arrow" href="../app/index.html">Ver séries <span aria-hidden="true">→</span></a>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- Conteúdo -->
-    <section class="pillars" id="conteudo">
-      <div class="wrap">
-        <div class="section-head" data-reveal>
-          <span class="section-kicker">Conteúdo</span>
-          <h2>Três jeitos de nunca ficar<br>sem o que assistir.</h2>
-          <p>Do ao vivo ao on demand: escolha o clima, abra o app e deixe a próxima sessão começar.</p>
+    <!-- Aplicativo -->
+    <section class="section app-showcase" id="conteudo">
+      <div class="container showcase-grid">
+        <div class="showcase-visual reveal">
+          <div class="browser-frame">
+            <div class="browser-bar" aria-hidden="true">
+              <span></span><span></span><span></span>
+              <em>EFTV</em>
+            </div>
+            <img src="../app/assets/img/screens/app-desktop.png"
+                 alt="Catálogo do EFTV aberto no computador, com canais ao vivo e menu lateral"
+                 width="1280" height="800" loading="lazy">
+          </div>
+          <div class="phone-frame phone-float">
+            <img src="../app/assets/img/screens/app-ao-vivo.png"
+                 alt="Tela Ao Vivo do EFTV em um celular"
+                 width="824" height="1830" loading="lazy">
+          </div>
+          <div class="showcase-glow" aria-hidden="true"></div>
         </div>
 
-        <div class="pillars-grid">
-          <article class="pillar pillar-live" data-reveal>
-            <div class="pillar-copy">
-              <span class="pillar-tag">Ao vivo</span>
-              <h3>O agora,<br>sem atraso.</h3>
-              <p>Esportes, notícias e entretenimento em tempo real para acompanhar o que está acontecendo.</p>
-              <a href="../app/index.html" class="link-arrow">Abrir ao vivo <span aria-hidden="true">→</span></a>
-            </div>
-            <div class="pillar-visual">
-              <div class="phone-mini">
-                <img src="../app/assets/img/screens/app-ao-vivo.png" alt="Tela Ao Vivo do EFTV com canais e busca" width="824" height="1830" loading="lazy">
-              </div>
-            </div>
-          </article>
+        <div class="showcase-copy reveal" data-delay="1">
+          <span class="kicker">O aplicativo</span>
+          <h2>Bonito de ver.<br>Fácil de usar.</h2>
+          <p>Uma interface pensada para encontrar o que você quer em poucos toques — e continuar de onde parou, em qualquer tela.</p>
 
-          <article class="pillar pillar-movies" data-reveal data-reveal-delay="1">
-            <div class="pillar-copy">
-              <span class="pillar-tag">Filmes</span>
-              <h3>Sessão da<br>sua escolha.</h3>
-              <p>Lançamentos, clássicos e gêneros para todos os gostos, organizados para você encontrar rápido.</p>
-              <a href="../app/index.html" class="link-arrow">Ver filmes <span aria-hidden="true">→</span></a>
-            </div>
-            <div class="pillar-visual">
-              <div class="browser-mini">
-                <div class="browser-mini-bar"><span></span><span></span><span></span></div>
-                <img src="../app/assets/img/screens/app-desktop.png" alt="Catálogo do EFTV aberto no computador" width="1280" height="800" loading="lazy">
-              </div>
-            </div>
-          </article>
+          <ul class="feature-list">
+            <li>
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </span>
+              <div><strong>Busca inteligente</strong><span>Encontre canais, filmes e séries sem se preocupar com acentos.</span></div>
+            </li>
+            <li>
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="m12 4.5 2.4 5 5.4.7-4 3.9 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.9 5.4-.7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+              </span>
+              <div><strong>Favoritos e recentes</strong><span>Seus canais e títulos preferidos sempre à mão.</span></div>
+            </li>
+            <li>
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M4 12a8 8 0 1 1 2.3 5.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4 17v-5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8v4.4l3 1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </span>
+              <div><strong>Continuar assistindo</strong><span>Retome o episódio ou o filme exatamente de onde parou.</span></div>
+            </li>
+            <li>
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="12" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M9 20h6M12 17v3M10 9.2v4.6l4-2.3z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <div><strong>Player completo</strong><span>Qualidade adaptativa, legendas, áudio e picture-in-picture.</span></div>
+            </li>
+            <li>
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><rect x="6.5" y="2.5" width="11" height="19" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v6m-2.4-2.4L12 13.5l2.4-2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <div><strong>Instalável</strong><span>Adicione à tela inicial e use como um app nativo, sem APK.</span></div>
+            </li>
+          </ul>
 
-          <article class="pillar pillar-series" data-reveal data-reveal-delay="2">
-            <div class="pillar-copy">
-              <span class="pillar-tag">Séries</span>
-              <h3>Um episódio<br>puxa o outro.</h3>
-              <p>Temporadas completas, continuidade de progresso e aquele “só mais um” que nunca falha.</p>
-              <a href="../app/index.html" class="link-arrow">Ver séries <span aria-hidden="true">→</span></a>
-            </div>
-            <div class="pillar-visual">
-              <div class="phone-mini">
-                <img src="../app/assets/img/screens/app-player.png" alt="Player do EFTV reproduzindo uma série" width="824" height="1830" loading="lazy">
-              </div>
-            </div>
-          </article>
+          <a class="btn btn-outline btn-lg" href="../app/index.html">Abrir o app web</a>
         </div>
       </div>
     </section>
 
-    <!-- Catálogo -->
-    <section class="channels" id="canais">
-      <div class="wrap">
-        <div class="section-head" data-reveal>
-          <span class="section-kicker">Catálogo</span>
-          <h2>Um universo de conteúdo.</h2>
-          <p>Uma prévia das categorias que você encontra no app. O catálogo completo é atualizado direto no EFTV.</p>
+    <!-- Dispositivos -->
+    <section class="section devices" id="dispositivos">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">Dispositivos</span>
+          <h2>Onde você estiver,<br>do jeito que preferir.</h2>
+          <p>Um único acesso para o celular, o computador e a TV. Sem instalar nada além do app.</p>
         </div>
 
-        <div class="chips" role="group" aria-label="Filtrar catálogo por categoria">
-          <button class="chip active" type="button" data-cat="todos" aria-pressed="true">Todos</button>
-          <button class="chip" type="button" data-cat="tv" aria-pressed="false">TV aberta</button>
-          <button class="chip" type="button" data-cat="esportes" aria-pressed="false">Esportes</button>
-          <button class="chip" type="button" data-cat="noticias" aria-pressed="false">Notícias</button>
-          <button class="chip" type="button" data-cat="filmes" aria-pressed="false">Filmes</button>
-          <button class="chip" type="button" data-cat="docs" aria-pressed="false">Documentários</button>
-          <button class="chip" type="button" data-cat="infantil" aria-pressed="false">Infantil</button>
+        <div class="device-grid">
+          <article class="device-card reveal">
+            <span class="device-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><rect x="7" y="2.5" width="10" height="19" rx="2.6" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </span>
+            <h3>Celular e tablet</h3>
+            <p>Pelo navegador ou instalado como app na tela inicial.</p>
+          </article>
+
+          <article class="device-card reveal" data-delay="1">
+            <span class="device-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><rect x="2.5" y="4" width="19" height="13" rx="2.6" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </span>
+            <h3>Computador</h3>
+            <p>Acesse pelo navegador, sem baixar nem instalar nada.</p>
+          </article>
+
+          <article class="device-card reveal" data-delay="2">
+            <span class="device-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><rect x="2.5" y="4.5" width="19" height="12" rx="2.6" stroke="currentColor" stroke-width="1.8"/><path d="M8 20.5h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9 9.5v3.2l3.2-1.6z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            </span>
+            <h3>Android TV e Google TV</h3>
+            <p>Pelo app Android, navegando com o controle remoto.</p>
+          </article>
+
+          <article class="device-card reveal" data-delay="3">
+            <span class="device-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="4" width="17" height="11" rx="2.4" stroke="currentColor" stroke-width="1.8"/><path d="M9 19.5h6M12 15v4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M7.5 8h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </span>
+            <h3>Fire TV</h3>
+            <p>Compatível com Fire TV Stick e Fire TV Cube.</p>
+          </article>
+
+          <article class="device-card reveal" data-delay="4">
+            <span class="device-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="10" rx="2.4" stroke="currentColor" stroke-width="1.8"/><path d="M7 19h10M12 15v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="10" r="1.4" fill="currentColor"/></svg>
+            </span>
+            <h3>TV Box Android</h3>
+            <p>Funciona nos principais modelos do mercado.</p>
+          </article>
         </div>
 
-        <div class="channels-grid" id="channels-grid" aria-live="polite">
-          <!-- preenchido por JS -->
-        </div>
-
-        <p class="channels-note">Prévia ilustrativa. Canais e títulos variam conforme o catálogo licenciado.</p>
-
-        <div class="channels-cta">
-          <a href="../app/index.html" class="btn btn-primary btn-lg">Abrir catálogo completo</a>
+        <div class="devices-note reveal">
+          <div>
+            <strong>Vai assistir na TV?</strong>
+            <span>Baixe o app para Android TV, Google TV e Fire TV.</span>
+          </div>
+          <a class="btn btn-outline" href="https://github.com/EvertonFagundes/eftv/releases/latest" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar app para TV
+          </a>
         </div>
       </div>
     </section>
 
     <!-- Planos -->
-    <section class="plans" id="planos">
-      <div class="wrap">
-        <div class="section-head" data-reveal>
-          <span class="section-kicker">Planos</span>
+    <section class="section plans" id="planos">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">Planos</span>
           <h2>Um plano. Tudo incluído.</h2>
           <p>Sem fidelidade, sem surpresa no checkout e com 7 dias grátis para testar. Cancele quando quiser.</p>
         </div>
 
-        <div class="plan-showcase">
-          <article class="plan-card" data-reveal>
+        <div class="plan-grid">
+          <article class="plan-card reveal">
             <div class="plan-badge">Plano único</div>
-            <div class="plan-top">
+            <div class="plan-head">
               <div>
                 <span class="plan-kicker">EFTV Mensal</span>
                 <h3>Acesso completo</h3>
               </div>
-              <span class="plan-live-pill"><span class="live-dot" aria-hidden="true"></span> Ao vivo + VOD</span>
+              <span class="plan-pill"><i class="dot" aria-hidden="true"></i> Ao vivo + VOD</span>
             </div>
-            <div class="price"><span class="big">R$ 19,90</span><span class="small">/mês</span></div>
+
+            <div class="price"><span class="currency">R$</span><span class="amount">19,90</span><span class="period">/mês</span></div>
             <p class="plan-note">7 dias grátis para novos assinantes. Cancele quando quiser.</p>
+
             <ul class="plan-list">
               <li>Canais ao vivo</li>
               <li>Filmes e séries</li>
               <li>2 dispositivos conectados</li>
               <li>1 tela simultânea</li>
-              <li>PWA instalável no celular e no desktop</li>
               <li>Player com retomada de progresso</li>
+              <li>PWA instalável no celular e no desktop</li>
               <li>Pagamento no cartão ou Pix</li>
             </ul>
-            <a href="../app/index.html#conta" class="btn btn-primary btn-lg btn-block">Começar teste grátis <span aria-hidden="true">→</span></a>
-            <p class="plan-payment">Pagamento processado pelo Mercado Pago, no cartão de crédito ou Pix.</p>
+
+            <a class="btn btn-primary btn-lg btn-block" href="../app/index.html?auth=register">Começar teste grátis</a>
+            <p class="plan-payment">Checkout seguro pelo Mercado Pago. No cartão a renovação é mensal; no Pix o acesso vale por 30 dias, sem renovação automática.</p>
           </article>
 
-          <aside class="plan-side" data-reveal data-reveal-delay="1">
+          <aside class="plan-side reveal" data-delay="1">
             <span class="plan-side-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.2 2.8 7.4 7 10 4.2-2.6 7-5.8 7-10V6z"/><path d="m9.2 12 1.9 1.9 3.8-3.8"/></svg>
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v5c0 4.2 2.8 7.4 7 10 4.2-2.6 7-5.8 7-10V6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9.2 12 1.9 1.9 3.8-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </span>
             <h3>Simples por dentro.<br>Completo por fora.</h3>
-            <p>Você não precisa escolher entre canais, filmes e séries. O EFTV já entrega tudo em uma única assinatura.</p>
+            <p>Você não precisa escolher entre canais, filmes e séries. O EFTV entrega tudo em uma única assinatura.</p>
             <ul class="plan-side-list">
               <li><strong>Sem fidelidade</strong><span>Saia quando quiser, sem multa.</span></li>
               <li><strong>Sem APK desconhecido</strong><span>Use no navegador ou instale como PWA.</span></li>
-              <li><strong>Um app, várias telas</strong><span>Celular, tablet, computador e TV box.</span></li>
-              <li><strong>Suporte ao assinante</strong><span>Ajuda para começar e para continuar assistindo.</span></li>
+              <li><strong>Um app, várias telas</strong><span>Celular, tablet, computador e TV.</span></li>
+              <li><strong>Suporte por e-mail</strong><span>Ajuda para começar e para continuar assistindo.</span></li>
             </ul>
-            <a href="../app/index.html" class="link-arrow">Conhecer o app <span aria-hidden="true">→</span></a>
+            <a class="link-arrow" href="../app/index.html">Conhecer o app <span aria-hidden="true">→</span></a>
           </aside>
         </div>
       </div>
     </section>
 
-    <!-- Instalação PWA -->
-    <section class="install" id="instalar">
-      <div class="wrap">
-        <div class="install-card" data-reveal>
-          <div class="install-text">
-            <span class="section-kicker">PWA</span>
-            <h2>Não precisa baixar APK.</h2>
-            <p>Abra o EFTV no navegador do celular e toque em <strong>“Instalar app”</strong>. Em poucos segundos ele vira um atalho na sua tela inicial, com a mesma experiência de um app nativo.</p>
-            <div class="install-steps">
-              <div class="step"><span>1</span>Abra <code>eftv.com.br/app</code></div>
-              <div class="step"><span>2</span>Toque em <strong>Instalar app</strong></div>
-              <div class="step"><span>3</span>Use direto da tela inicial</div>
-            </div>
-            <a href="../app/index.html" class="btn btn-outline btn-lg">Abrir app web</a>
+    <!-- Como funciona -->
+    <section class="section steps" id="como-funciona">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">Como funciona</span>
+          <h2>Do primeiro acesso<br>ao play em minutos.</h2>
+        </div>
+
+        <ol class="step-grid">
+          <li class="step-card reveal">
+            <span class="step-number">1</span>
+            <h3>Escolha o plano</h3>
+            <p>Um único plano com tudo incluído e 7 dias grátis para novos assinantes.</p>
+          </li>
+          <li class="step-card reveal" data-delay="1">
+            <span class="step-number">2</span>
+            <h3>Pague com cartão ou Pix</h3>
+            <p>Checkout seguro pelo Mercado Pago. No Pix, o acesso é liberado por 30 dias.</p>
+          </li>
+          <li class="step-card reveal" data-delay="2">
+            <span class="step-number">3</span>
+            <h3>Instale e assista</h3>
+            <p>Abra no navegador ou adicione à tela inicial. No celular, na TV e no computador.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section faq" id="faq">
+      <div class="container faq-grid">
+        <div class="section-head faq-head reveal">
+          <span class="kicker">Dúvidas frequentes</span>
+          <h2>Tudo o que você<br>precisa saber.</h2>
+          <p>Não encontrou a resposta? Fale com o suporte por e-mail.</p>
+          <a class="btn btn-outline" href="mailto:suporte@eftv.com.br">Falar com o suporte</a>
+        </div>
+
+        <div class="faq-list reveal" data-delay="1">
+          <details class="faq-item">
+            <summary>Como faço para assinar?<span class="faq-plus" aria-hidden="true"></span></summary>
+            <p>Crie sua conta no app, escolha o plano mensal e finalize o pagamento pelo Mercado Pago, com cartão de crédito ou Pix.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Como recebo meu acesso?<span class="faq-plus" aria-hidden="true"></span></summary>
+            <p>Assim que o pagamento é confirmado, o acesso é liberado na sua conta. No cartão, a renovação é mensal; no Pix, o acesso vale por 30 dias.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Quais dispositivos são compatíveis?<span class="faq-plus" aria-hidden="true"></span></summary>
+            <p>Celular, tablet e computador pelo navegador; Android TV, Google TV, Fire TV e TV Box Android pelo app.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Posso assistir em mais de uma tela ao mesmo tempo?<span class="faq-plus" aria-hidden="true"></span></summary>
+            <p>O plano permite 2 dispositivos conectados e 1 tela simultânea.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Como funciona a renovação?<span class="faq-plus" aria-hidden="true"></span></summary>
+            <p>No cartão, a cobrança é mensal e automática. No Pix, você paga 30 dias por vez, sem renovação automática.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Como faço para cancelar?<span class="faq-plus" aria-hidden="true"></span></summary>
+            <p>Cancele quando quiser pelo app, em <strong>Minha assinatura</strong>. O acesso continua até o fim do período pago.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Preciso baixar algum APK?<span class="faq-plus" aria-hidden="true"></span></summary>
+            <p>No celular e no computador, não: o EFTV funciona no navegador e pode ser instalado como app (PWA) direto da tela inicial. Na TV Android, Google TV e Fire TV, use o app disponível na página de download.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Suporte -->
+    <section class="section support">
+      <div class="container">
+        <div class="support-card reveal">
+          <span class="support-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H9l-5 4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 8.5h8M8 11.5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </span>
+          <div>
+            <h2>Precisa de ajuda?</h2>
+            <p>Atendimento por e-mail para dúvidas sobre assinatura, pagamento e instalação.</p>
           </div>
-          <div class="install-visual" aria-hidden="true">
-            <div class="install-phone">
-              <div class="install-screen">
-                <div class="install-app-icon">EF<span>TV</span></div>
-                <div class="install-prompt">
-                  <strong>Instalar EFTV</strong>
-                  <span>Adicionar à tela inicial</span>
-                  <div class="install-prompt-actions">
-                    <em>Instalar</em>
-                    <em>Agora não</em>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="install-glow"></div>
-          </div>
+          <a class="btn btn-primary btn-lg" href="mailto:suporte@eftv.com.br">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="m4 7 8 6 8-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            suporte@eftv.com.br
+          </a>
         </div>
       </div>
     </section>
 
     <!-- CTA final -->
     <section class="cta">
-      <div class="wrap">
-        <div class="cta-panel" data-reveal>
-          <span class="section-kicker">Pronto para começar?</span>
+      <div class="container">
+        <div class="cta-panel reveal">
+          <span class="kicker">Pronto para começar?</span>
           <h2>Sua próxima sessão<br>começa agora.</h2>
           <p>Crie sua conta, aproveite 7 dias grátis e assista onde quiser. Sem fidelidade e sem complicação.</p>
-          <a href="../app/index.html#conta" class="btn btn-primary btn-lg">Começar teste grátis <span aria-hidden="true">→</span></a>
+          <a class="btn btn-primary btn-lg" href="../app/index.html?auth=register">
+            Começar teste grátis
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <div class="wrap">
+    <div class="container">
       <div class="footer-grid">
         <div class="footer-brand">
-          <a class="brand" href="#topo" aria-label="EFTV — início">
+          <a class="brand" href="#inicio" aria-label="EFTV — início">
             <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M8 5.4v13.2L19 12z"/></svg>
+              <svg viewBox="0 0 24 24" fill="none"><path d="M8.5 5.2v13.6L19 12z" fill="currentColor"/></svg>
             </span>
             <span class="brand-name">EF<span>TV</span></span>
           </a>
-          <p>Streaming por assinatura para quem quer assistir sem complicação.</p>
+          <p>Streaming por assinatura com canais ao vivo, filmes e séries. Simples de assinar, fácil de assistir.</p>
         </div>
+
         <nav class="footer-nav" aria-label="Produto">
           <h4>Produto</h4>
           <ul>
-            <li><a href="#experiencia">Experiência</a></li>
-            <li><a href="#conteudo">Conteúdo</a></li>
-            <li><a href="#canais">Catálogo</a></li>
+            <li><a href="#canais">Canais</a></li>
+            <li><a href="#conteudo">Filmes e séries</a></li>
+            <li><a href="#dispositivos">Dispositivos</a></li>
             <li><a href="#planos">Planos</a></li>
           </ul>
         </nav>
+
         <nav class="footer-nav" aria-label="App">
           <h4>App</h4>
           <ul>
             <li><a href="../app/index.html">Abrir app web</a></li>
-            <li><a href="#instalar">Instalar PWA</a></li>
-            <li><a href="../app/index.html#conta">Minha conta</a></li>
+            <li><a href="../app/index.html?auth=login">Minha conta</a></li>
+            <li><a href="#faq">Dúvidas frequentes</a></li>
           </ul>
         </nav>
+
         <nav class="footer-nav" aria-label="Legal">
           <h4>Legal</h4>
           <ul>
             <li><a href="../../termos.html" target="_blank" rel="noopener">Termos de Uso</a></li>
             <li><a href="../../privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></li>
+            <li><a href="mailto:suporte@eftv.com.br">Suporte</a></li>
           </ul>
         </nav>
       </div>
+
       <div class="footer-bottom">
-        <p>&copy; 2024–2026 EFTV. Todos os direitos reservados.</p>
+        <p>&copy; <span id="ano">2026</span> EFTV. Todos os direitos reservados.</p>
         <p>Conteúdo licenciado. Catálogo sujeito a disponibilidade.</p>
       </div>
     </div>
   </footer>
 
-  <script src="assets/js/main.js?v=4"></script>
+  <!-- CTA fixo no celular -->
+  <div class="mobile-bar" aria-hidden="false">
+    <a class="btn btn-outline" href="../app/index.html">Abrir app</a>
+    <a class="btn btn-primary" href="../app/index.html?auth=register">Assinar agora</a>
+  </div>
+
+  <script src="assets/js/main.js?v=6"></script>
 </body>
 </html>
