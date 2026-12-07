@@ -459,8 +459,12 @@ class MainActivity : AppCompatActivity() {
     private fun setupToolbar() {
         binding.toolbar.inflateMenu(R.menu.menu_main)
         binding.toolbar.menu.findItem(R.id.action_open_web)?.isVisible = localMode
-        binding.toolbar.menu.findItem(R.id.action_subscription)?.isVisible = !localMode
-        binding.toolbar.menu.findItem(R.id.action_device)?.isVisible = !localMode
+        // Um unico "Minha conta" substitui os itens separados de assinatura e
+        // aparelho; os antigos continuam no XML apenas por compatibilidade.
+        binding.toolbar.menu.findItem(R.id.action_account)?.isVisible =
+            !localMode && session.hasSession()
+        binding.toolbar.menu.findItem(R.id.action_subscription)?.isVisible = false
+        binding.toolbar.menu.findItem(R.id.action_device)?.isVisible = false
         binding.toolbar.menu.findItem(R.id.action_authorize_tv)?.isVisible = !localMode
         binding.toolbar.menu.findItem(R.id.action_install_tv)?.isVisible = !localMode
         binding.toolbar.menu.findItem(R.id.action_logout)?.isVisible = !localMode
@@ -493,18 +497,23 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
 
+                R.id.action_account -> {
+                    openAccount(AccountActivity.TAB_SUBSCRIPTION)
+                    true
+                }
+
                 R.id.action_profiles -> {
                     openProfilePicker()
                     true
                 }
 
                 R.id.action_subscription -> {
-                    openSubscription()
+                    openAccount(AccountActivity.TAB_SUBSCRIPTION)
                     true
                 }
 
                 R.id.action_device -> {
-                    showDeviceDialog()
+                    openAccount(AccountActivity.TAB_DEVICES)
                     true
                 }
 
@@ -1934,7 +1943,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openSubscription() {
-        startActivity(Intent(this@MainActivity, SubscriptionActivity::class.java))
+        openAccount(AccountActivity.TAB_SUBSCRIPTION)
+    }
+
+    private fun openAccount(tab: Int) {
+        startActivity(
+            Intent(this@MainActivity, AccountActivity::class.java)
+                .putExtra(AccountActivity.EXTRA_TAB, tab),
+        )
     }
 
     private fun showDeviceDialog() {

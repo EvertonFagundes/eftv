@@ -16,6 +16,8 @@ from app.models.user import User
 from app.schemas.payment import (
     CheckoutRequest,
     CheckoutResponse,
+    PaymentHistoryItem,
+    PaymentHistoryResponse,
     SubscriptionOverview,
     SubscriptionResponse,
 )
@@ -168,6 +170,39 @@ async def current_subscription(
         has_access=subscription.has_access if subscription is not None else False,
         payment_method=payment_method,
         payment_last_four=payment_last_four,
+    )
+
+
+@router.get("/me/payments", response_model=PaymentHistoryResponse)
+async def list_my_payments(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Historico de cobrancas do proprio usuario (aba Pagamentos do app).
+
+    Somente as linhas ligadas a conta autenticada. O metadata bruto fica de
+    fora da resposta para nao expor detalhes internos do Mercado Pago.
+    """
+    result = await db.execute(
+        select(Payment)
+        .where(Payment.user_id == user.id)
+        .order_by(Payment.created_at.desc())
+        .limit(100)
+    )
+    payments = result.scalars().all()
+    return PaymentHistoryResponse(
+        payments=[
+            PaymentHistoryItem(
+                id=payment.id,
+                amount_cents=payment.amount_cents,
+                currency=payment.currency,
+                status=payment.status,
+                payment_method=payment.payment_method,
+                paid_at=payment.paid_at,
+                created_at=payment.created_at,
+            )
+            for payment in payments
+        ]
     )
 
 

@@ -38,6 +38,12 @@
         app:iconSpaceReserved="false">
 
         <Preference
+            android:key="pref_account"
+            android:summary="@string/settings_my_account_summary"
+            android:title="@string/settings_my_account"
+            app:iconSpaceReserved="false" />
+
+        <Preference
             android:key="pref_profiles"
             android:summary="@string/settings_profiles_summary"
             android:title="@string/settings_profiles_title"

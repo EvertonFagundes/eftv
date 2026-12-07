@@ -158,6 +158,97 @@
     return "filme";
   }
 
+  /**
+   * Agrupa os episódios do catálogo local em cards de série, como o
+   * montarCatalogo da playlist e o SeriesActivity do Android: deduplica
+   * (temporada, episódio), ordena e mantém o slug de cada episódio para o
+   * player resolver a fonte em /api/canal.
+   */
+  function agruparSeriesLocais(canais) {
+    const series = new Map();
+    const resultado = [];
+
+    canais.forEach((canal) => {
+      if (canal.tipo !== "serie") {
+        resultado.push(canal);
+        return;
+      }
+
+      const info = playlist.parseSeries(canal.nome);
+      if (!info) {
+        // Grupo de série sem marcador de episódio: fica solto, como antes.
+        resultado.push({ ...canal, episodios: [] });
+        return;
+      }
+
+      let serie = series.get(info.key);
+      if (!serie) {
+        serie = {
+          id: "s" + playlist.hash(info.key),
+          nome: info.title,
+          slug: playlist.slugify(info.title) || "serie",
+          grupo: canal.grupo,
+          categoria: "series",
+          aoVivo: false,
+          tipo: "serie",
+          adulto: canal.adulto,
+          logo: canal.logo || null,
+          url: null,
+          local: true,
+          episodios: [],
+          _vistos: new Set(),
+        };
+        series.set(info.key, serie);
+        resultado.push(serie);
+      }
+
+      // Mesma temporada/episódio repetido pelo provedor: fica o primeiro.
+      const chaveEpisodio = `${info.season}:${info.episode}`;
+      if (serie._vistos.has(chaveEpisodio)) return;
+      serie._vistos.add(chaveEpisodio);
+
+      const rotulo = info.episodeTitle ? ` · ${info.episodeTitle}` : "";
+      serie.episodios.push({
+        id: canal.id,
+        nome: `${info.title} — T${info.season} E${info.episode}${rotulo}`,
+        slug: canal.slug,
+        episodioTitulo: info.episodeTitle,
+        temporada: info.season,
+        episodio: info.episode,
+        grupo: canal.grupo,
+        categoria: "series",
+        tipo: "serie",
+        aoVivo: false,
+        streamType: null,
+        adulto: canal.adulto,
+        logo: canal.logo || serie.logo,
+        url: null,
+        local: true,
+      });
+      if (!serie.logo && canal.logo) serie.logo = canal.logo;
+    });
+
+    series.forEach((serie) => {
+      serie.episodios.sort(
+        (a, b) => a.temporada - b.temporada || a.episodio - b.episodio
+      );
+      serie.temporadas = new Set(serie.episodios.map((ep) => ep.temporada)).size;
+      serie.totalEpisodios = serie.episodios.length;
+      delete serie._vistos;
+    });
+
+    // Slugs únicos e estáveis para deep links (?canal=slug).
+    const slugs = new Set();
+    resultado.forEach((card) => {
+      let slug = card.slug || playlist.slugify(card.nome) || "item";
+      if (slugs.has(slug)) slug = `${slug}-${String(card.id).slice(-4)}`;
+      slugs.add(slug);
+      card.slug = slug;
+    });
+
+    return resultado;
+  }
+
   function normalizarCanaisLocal(dados) {
     const categorias = [{ id: "todos", nome: "Todos", icone: "📺" }];
     const vistos = new Set(["todos"]);
@@ -183,7 +274,9 @@
         slug,
         grupo: canal.grupo || canal.group || "",
         categoria,
-        aoVivo: tipo === "canal" || !!canal.aoVivo,
+        // O servidor marca todo stream HLS como "ao vivo"; série continua
+        // série (com temporadas) mesmo que o provedor entregue em HLS.
+        aoVivo: tipo === "canal",
         tipo,
         streamType: null,
         adulto: categoria === "adultos" || ehAdulto({ nome, grupo: canal.grupo, categoria }),
@@ -193,7 +286,7 @@
       };
     });
 
-    return { canais, categorias };
+    return { canais: agruparSeriesLocais(canais), categorias };
   }
 
   /**
@@ -225,7 +318,7 @@
         slug,
         grupo: canal.grupo || canal.group || "",
         categoria,
-        aoVivo: tipo === "canal" || !!canal.aoVivo,
+        aoVivo: tipo === "canal",
         tipo,
         streamType: canal.streamType || null,
         adulto: categoria === "adultos" || ehAdulto({ nome, grupo: canal.grupo, categoria }),
@@ -381,6 +474,7 @@
             cache.version === 3 &&
             cache.sanitizado &&
             cache.fonte === "local" &&
+            cache.seriesAgrupadas === true &&
             !cache.demo &&
             Array.isArray(cache.canais) &&
             cache.canais.length &&
@@ -415,6 +509,7 @@
           demo: false,
           local: true,
           sanitizado: true,
+          seriesAgrupadas: true,
           fonteAtualizadaEm: source.status().atualizadoEm || "",
         });
         return true;

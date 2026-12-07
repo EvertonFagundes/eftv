@@ -211,6 +211,70 @@
     <string name="device_revoke_all_done">Aparelhos liberados. Entrando de novo...</string>
     <string name="close">Fechar</string>
 
+    <!-- Minha conta -->
+    <string name="account_title">Minha conta</string>
+    <string name="account_tab_subscription">Assinatura</string>
+    <string name="account_tab_profile">Perfil</string>
+    <string name="account_tab_payments">Pagamentos</string>
+    <string name="account_tab_devices">Dispositivos</string>
+    <string name="account_profile_title">Dados pessoais</string>
+    <string name="account_name">Nome completo</string>
+    <string name="account_email">E-mail</string>
+    <string name="account_phone">WhatsApp</string>
+    <string name="account_email_verified">E-mail confirmado.</string>
+    <string name="account_email_unverified">E-mail ainda não confirmado. Verifique sua caixa de entrada.</string>
+    <string name="account_save_profile">Salvar dados</string>
+    <string name="account_name_required">Informe seu nome.</string>
+    <string name="account_profile_saved">Dados atualizados.</string>
+    <string name="account_profile_error">Não foi possível salvar seus dados agora.</string>
+    <string name="account_security_title">Segurança</string>
+    <string name="account_current_password">Senha atual</string>
+    <string name="account_new_password">Nova senha</string>
+    <string name="account_confirm_password">Confirmar nova senha</string>
+    <string name="account_change_password">Alterar senha</string>
+    <string name="account_current_password_required">Informe a senha atual.</string>
+    <string name="account_password_short">A nova senha precisa ter pelo menos 8 caracteres.</string>
+    <string name="account_password_mismatch">As senhas não coincidem.</string>
+    <string name="account_password_done">Senha alterada. Entre novamente com a nova senha.</string>
+    <string name="account_password_error">Não foi possível alterar a senha agora.</string>
+    <string name="account_logout">Sair da conta</string>
+    <string name="account_logout_title">Sair da conta?</string>
+    <string name="account_logout_message">Você precisará entrar de novo para assistir.</string>
+    <string name="account_delete">Excluir minha conta</string>
+    <string name="account_payments_title">Histórico de pagamentos</string>
+    <string name="account_payments_subtitle">Compras e renovações da sua conta.</string>
+    <string name="account_payments_empty">Nenhum pagamento registrado ainda.</string>
+    <string name="account_payments_error">Não foi possível carregar os pagamentos agora.</string>
+    <string name="account_payments_retry">Tentar novamente</string>
+    <string name="account_payment_status_approved">Aprovado</string>
+    <string name="account_payment_status_pending">Pendente</string>
+    <string name="account_payment_status_rejected">Recusado</string>
+    <string name="account_payment_status_refunded">Reembolsado</string>
+    <string name="account_payment_status_cancelled">Cancelado</string>
+    <string name="account_payment_method_pix">Pix</string>
+    <string name="account_payment_method_card">Cartão de crédito</string>
+    <string name="account_payment_method_boleto">Boleto</string>
+    <string name="account_payment_method_balance">Saldo Mercado Pago</string>
+    <string name="account_payment_method_other">Pagamento</string>
+    <string name="account_devices_title">Dispositivos conectados</string>
+    <string name="account_devices_subtitle">Aparelhos com acesso à sua conta.</string>
+    <string name="account_devices_limit">Aparelhos vinculados: %1$d de %2$d.</string>
+    <string name="account_devices_empty">Nenhum aparelho vinculado no momento.</string>
+    <string name="account_devices_error">Não foi possível carregar os dispositivos agora.</string>
+    <string name="account_devices_retry">Tentar novamente</string>
+    <string name="account_devices_current">Este aparelho</string>
+    <string name="account_devices_bound">Vinculado em %1$s</string>
+    <string name="account_devices_last_seen">Último acesso em %1$s</string>
+    <string name="account_devices_revoke_current">Desvincular este aparelho</string>
+    <string name="account_devices_revoke_all">Liberar todos os aparelhos</string>
+    <string name="account_devices_revoke_current_title">Desvincular este aparelho?</string>
+    <string name="account_devices_revoke_current_message">A vaga será liberada para outro aparelho. Este será vinculado de novo no próximo acesso.</string>
+    <string name="account_devices_revoke_all_title">Liberar todos os aparelhos?</string>
+    <string name="account_devices_revoke_all_message">Todos os aparelhos serão desvinculados. O próximo acesso vincula este de novo.</string>
+    <string name="account_devices_revoked">Aparelho desvinculado.</string>
+    <string name="account_devices_revoked_all">Aparelhos liberados.</string>
+    <string name="account_error_session">Sua sessão expirou. Entre novamente.</string>
+
     <!-- Minha assinatura -->
     <string name="subscription_title">Minha assinatura</string>
     <string name="subscription_price_caption">por mês · cobrança recorrente</string>
@@ -293,6 +357,8 @@
 
     <!-- Conta (exigencia da Play Store / LGPD) -->
     <string name="settings_category_account">Conta</string>
+    <string name="settings_my_account">Minha conta</string>
+    <string name="settings_my_account_summary">Assinatura, dados pessoais, pagamentos e dispositivos</string>
     <string name="settings_delete_account">Excluir minha conta</string>
     <string name="settings_delete_account_summary">Apaga seus dados, encerra a assinatura e desconecta todos os aparelhos.</string>
     <string name="settings_delete_account_title">Excluir conta?</string>

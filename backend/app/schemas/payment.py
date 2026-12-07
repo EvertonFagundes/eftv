@@ -47,6 +47,26 @@ class PaymentResponse(PaymentBase):
         return f"{self.amount_cents / 100:.2f} {self.currency}"
 
 
+class PaymentHistoryItem(BaseModel):
+    """Cobranca exibida no historico da conta do proprio assinante.
+
+    Nao inclui o metadata bruto do webhook: ele pode conter dados do meio de
+    pagamento que o app nao precisa conhecer.
+    """
+
+    id: UUID
+    amount_cents: int
+    currency: str
+    status: str
+    payment_method: str | None
+    paid_at: datetime | None
+    created_at: datetime
+
+
+class PaymentHistoryResponse(BaseModel):
+    payments: list[PaymentHistoryItem]
+
+
 class PaymentWebhook(BaseModel):
     """Schema para webhook do Mercado Pago (dados brutos)."""
 

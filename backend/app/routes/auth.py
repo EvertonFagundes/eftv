@@ -699,6 +699,7 @@ async def get_me(user: User = Depends(get_current_user)):
 
 
 @router.patch("/me", response_model=UserResponse)
+@router.put("/me", response_model=UserResponse)
 async def update_me(
     data: UserUpdate,
     user: User = Depends(get_current_user),

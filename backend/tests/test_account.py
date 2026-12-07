@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 from app.routes import auth as auth_routes
+from app.routes import subscriptions as subscription_routes
 from app.services import devices, mercadopago, sessions
 
 
@@ -91,6 +92,21 @@ async def test_export_returns_the_account_data():
     serialized = str(data)
     assert "hash-antigo" not in serialized
     assert "password" not in serialized.lower()
+
+
+async def test_payment_history_returns_only_safe_fields():
+    user = make_user()
+    payment = make_payment()
+    db = FakeSession([payment])
+
+    response = await subscription_routes.list_my_payments(user=user, db=db)
+
+    assert len(response.payments) == 1
+    assert response.payments[0].amount_cents == 1990
+    assert response.payments[0].status == "approved"
+    assert response.payments[0].payment_method == "credit_card"
+    # O metadata bruto do webhook nao pode vazar para o app.
+    assert "metadata" not in response.payments[0].model_dump()
 
 
 async def test_delete_anonymizes_and_cancels_everything(monkeypatch):

@@ -1483,7 +1483,10 @@ class PlayerActivity : AppCompatActivity() {
             .setMessage(detail.ifBlank { getString(R.string.subscription_inactive_message) })
             .setCancelable(false)
             .setPositiveButton(R.string.subscription_subscribe_now) { _, _ ->
-                startActivity(Intent(this, SubscriptionActivity::class.java))
+                startActivity(
+                    Intent(this, AccountActivity::class.java)
+                        .putExtra(AccountActivity.EXTRA_TAB, AccountActivity.TAB_SUBSCRIPTION),
+                )
                 finish()
             }
             .setNegativeButton(R.string.close) { _, _ -> finish() }

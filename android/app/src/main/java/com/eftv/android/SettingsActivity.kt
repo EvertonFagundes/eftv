@@ -52,6 +52,12 @@ class SettingsActivity : AppCompatActivity() {
         supportFragmentManager.beginTransaction()
             .replace(R.id.settings_container, SettingsFragment())
             .commit()
+
+        // A aba Perfil do "Minha conta" reutiliza este fluxo de exclusao em
+        // vez de duplicar a confirmacao e a limpeza local.
+        if (intent.getBooleanExtra(EXTRA_CONFIRM_DELETE, false)) {
+            binding.root.post { confirmDeleteAccount() }
+        }
     }
 
     override fun onResume() {
@@ -136,6 +142,16 @@ class SettingsActivity : AppCompatActivity() {
             findPreference<Preference>("pref_delete_account")?.setOnPreferenceClickListener {
                 (activity as? SettingsActivity)?.confirmDeleteAccount()
                 true
+            }
+
+            // Minha conta: hub de assinatura, perfil, pagamentos e aparelhos.
+            findPreference<Preference>("pref_account")?.apply {
+                isVisible = !BuildConfig.LOCAL_MODE &&
+                    SessionStore(requireContext()).hasSession()
+                setOnPreferenceClickListener {
+                    startActivity(Intent(requireContext(), AccountActivity::class.java))
+                    true
+                }
             }
 
             // Perfis: só faz sentido com conta no backend.
@@ -283,6 +299,9 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** Abre a confirmacao de exclusao ao vir do hub "Minha conta". */
+        const val EXTRA_CONFIRM_DELETE = "confirm_delete"
+
         /** Chave da preferencia de conteudo adulto. */
         const val PREF_SHOW_ADULT = "pref_show_adult"
         const val PREFS_NAME = "eftv_settings"

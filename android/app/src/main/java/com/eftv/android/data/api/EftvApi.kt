@@ -53,12 +53,29 @@ class EftvApi(
         val email: String,
         val emailVerified: Boolean,
         val isAdmin: Boolean,
+        val fullName: String? = null,
+        val phone: String? = null,
+        val isActive: Boolean = true,
+        val createdAt: String? = null,
     )
 
     data class DeviceBinding(
         val deviceId: String,
         val deviceName: String?,
         val current: Boolean,
+        val boundAt: String? = null,
+        val lastSeenAt: String? = null,
+    )
+
+    /** Cobranca do historico da conta (aba Pagamentos). */
+    data class PaymentHistory(
+        val id: String,
+        val amountCents: Int,
+        val currency: String,
+        val status: String,
+        val paymentMethod: String?,
+        val paidAt: String?,
+        val createdAt: String?,
     )
 
     data class DeviceAccess(
@@ -182,13 +199,41 @@ class EftvApi(
     }
 
     suspend fun me(accessToken: String): Profile {
-        val json = request("GET", "/auth/me", accessToken = accessToken)
-        return Profile(
-            email = json.optString("email"),
-            emailVerified = json.optBoolean("email_verified", false),
-            isAdmin = json.optBoolean("is_admin", false),
+        return profileFromJson(request("GET", "/auth/me", accessToken = accessToken))
+    }
+
+    /**
+     * Atualiza os dados da propria conta.
+     *
+     * Usa PUT porque o HttpURLConnection do Android nao aceita PATCH em todas
+     * as versoes; o backend expoe as duas formas para o mesmo handler.
+     */
+    suspend fun updateMe(
+        accessToken: String,
+        fullName: String? = null,
+        phone: String? = null,
+        password: String? = null,
+        currentPassword: String? = null,
+    ): Profile {
+        val body = JSONObject()
+        fullName?.let { body.put("full_name", it) }
+        phone?.let { body.put("phone", it) }
+        password?.let { body.put("password", it) }
+        currentPassword?.let { body.put("current_password", it) }
+        return profileFromJson(
+            request("PUT", "/auth/me", accessToken = accessToken, body = body),
         )
     }
+
+    private fun profileFromJson(json: JSONObject) = Profile(
+        email = json.optString("email"),
+        emailVerified = json.optBoolean("email_verified", false),
+        isAdmin = json.optBoolean("is_admin", false),
+        fullName = json.optNullableString("full_name"),
+        phone = json.optNullableString("phone"),
+        isActive = json.optBoolean("is_active", true),
+        createdAt = json.optNullableString("created_at"),
+    )
 
     // ------------------------------------------------------------------
     // Perfis de exibição
@@ -345,6 +390,8 @@ class EftvApi(
                         deviceId = item.optString("device_id"),
                         deviceName = item.optString("device_name").takeIf { it.isNotBlank() },
                         current = item.optBoolean("current", false),
+                        boundAt = item.optNullableString("bound_at"),
+                        lastSeenAt = item.optNullableString("last_seen_at"),
                     )
                 )
             }
@@ -499,6 +546,29 @@ class EftvApi(
             paymentMethod = json.optNullableString("payment_method"),
             paymentLastFour = json.optNullableString("payment_last_four"),
         )
+    }
+
+    /** Historico de cobrancas da conta (somente leitura). */
+    suspend fun payments(accessToken: String): List<PaymentHistory> {
+        val json = request("GET", "/subscriptions/me/payments", accessToken = accessToken)
+        val array = json.optJSONArray("payments")
+        val payments = buildList {
+            for (index in 0 until (array?.length() ?: 0)) {
+                val item = array?.optJSONObject(index) ?: continue
+                add(
+                    PaymentHistory(
+                        id = item.optString("id"),
+                        amountCents = item.optInt("amount_cents", 0),
+                        currency = item.optString("currency", "BRL"),
+                        status = item.optString("status", "pending"),
+                        paymentMethod = item.optNullableString("payment_method"),
+                        paidAt = item.optNullableString("paid_at"),
+                        createdAt = item.optNullableString("created_at"),
+                    )
+                )
+            }
+        }
+        return payments
     }
 
     /** Cria o checkout no Mercado Pago e devolve a URL de pagamento.
