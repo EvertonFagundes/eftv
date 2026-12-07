@@ -1,11 +1,13 @@
 # EFTV Android — documentação técnica
 
 App do assinante para celular, tablet e **Android TV / TV box** (o mesmo APK).
-Versão atual: **1.5.37** (`versionCode 62`) · `minSdk 24` · `targetSdk 34` ·
+Versão atual: **1.5.38** (`versionCode 63`) · `minSdk 24` · `targetSdk 34` ·
 Media3/ExoPlayer 1.3.1 · Kotlin · Chaquopy 17.2 / Python 3.14.
 
-> Regra do projeto: o usuário **não** cadastra playlist no app. O catálogo vem
-> da playlist licenciada que o backend entrega. Trocar a URL do provedor não
+> Regra do projeto: o **catálogo nativo** não pede playlist ao usuário; ele vem
+> da playlist licenciada que o backend entrega. A página local em
+> `127.0.0.1:8124` tem importação própria (link, arquivo e remover). Trocar a
+> URL do provedor não
 > exige novo APK.
 
 ---
@@ -113,11 +115,16 @@ de TV pedir o código. Ver `docs/TV.md`.
   (espelhar o celular para uma TV que já tem o EFTV piora qualidade, atraso e
   bateria). Também saíram as permissões `RECORD_AUDIO`,
   `FOREGROUND_SERVICE_MEDIA_PROJECTION` e `CHANGE_WIFI_MULTICAST_STATE`.
+- **Página local importável (1.5.38)**: o `eftv_runner.py` deixou de definir
+  `EFTV_PLAYLIST_READONLY` e de semear a lista de demonstração. A página em
+  `127.0.0.1:8124` aceita link, upload e “Remover todas”; uma migração remove
+  playlists antigas com `sample_playlist.m3u`. A versão também agrupa as
+  temporadas como o `SeriesActivity` (dedupe, “Especiais”, abas ocultas com uma
+  temporada, resumo único e retomada no episódio assistido).
 - **Importação local sem demonstração (1.5.37)**: os assets do PWA 1.4.12
   (SW `eftv-web-v25`) entraram no APK. O modo demonstração, o vídeo de exemplo e
-  a sessão `demo-access` foram removidos. A página local mostra a tela
-  **Importar playlist** apenas quando o `server.py` está gravável na mesma
-  origem; dentro do APK `EFTV_PLAYLIST_READONLY=1`, então o menu fica oculto.
+  a sessão `demo-access` foram removidos. Na 1.5.37 o servidor do APK ainda era
+  somente leitura (`EFTV_PLAYLIST_READONLY=1`); a 1.5.38 liberou a importação.
 - **Página local com o estilo do PWA (1.5.36)**: o `syncEftvAssets` passou a
   copiar `web/app/**` e as páginas `termos.html`, `privacidade.html` e
   `checkout.html`, então o `index.html` local dentro do APK carrega o CSS/JS

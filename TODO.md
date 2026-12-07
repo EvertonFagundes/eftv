@@ -43,6 +43,11 @@
 - [x] **Teste no navegador**: playlist com temporadas 0, 1 e 2, episódio
   repetido, troca de abas, uma temporada (abas ocultas) e retomada na
   temporada 2.
+- [x] **Release `v1.5.38`**: workflow `47911967340` concluído com sucesso; APK
+  com 43.368.273 bytes, SHA-256
+  `99597899e92f25ef13b8064955b47be9fe0a20202638893acb265e2a6685334f`,
+  `versionCode 63`, `versionName 1.5.38`, ABIs `arm64-v8a`/`x86_64` e a mesma
+  assinatura `b23096e6…`. `GET /app/version` confirmado em `63/1.5.38`.
 - [ ] **Validar no aparelho do cliente** junto com o APK 1.5.38.
 
 ## Página local com o estilo do PWA (02/12/2026 — Android 1.5.36)
