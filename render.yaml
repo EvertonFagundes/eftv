@@ -62,13 +62,13 @@ services:
       - key: FREE_TRIAL_DAYS
         value: "7"
       - key: APP_LATEST_VERSION_CODE
-        value: "63"
+        value: "64"
       - key: APP_LATEST_VERSION_NAME
-        value: "1.5.38"
+        value: "1.5.39"
       - key: APP_APK_URL
-        value: https://github.com/EvertonFagundes/eftv/releases/download/v1.5.38/eftv-v1.5.38.apk
+        value: https://github.com/EvertonFagundes/eftv/releases/download/v1.5.39/eftv-v1.5.39.apk
       - key: APP_UPDATE_NOTES
-        value: "Importação da playlist na página local do APK e temporadas agrupadas como no app Android."
+        value: "Gerenciador Minha conta no app: assinatura, perfil, pagamentos e dispositivos."
       - key: CORS_ORIGINS
         value: https://evertonfagundes.github.io
       - key: FRONTEND_URL

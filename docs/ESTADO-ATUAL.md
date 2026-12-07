@@ -1,6 +1,6 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 07/12/2026, ~17:35 (America/Sao_Paulo).
+Última atualização: 07/12/2026, ~18:05 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
@@ -11,19 +11,20 @@ contexto. Leia junto com `TODO.md`.
 
 | Item | Valor |
 | --- | --- |
-| App Android | **1.5.38 (`versionCode 63`)** — release publicada pelo GitHub Actions |
-| Última tag/release | `v1.5.38` |
-| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.38/eftv-v1.5.38.apk |
-| SHA-256 do APK | `99597899e92f25ef13b8064955b47be9fe0a20202638893acb265e2a6685334f` · 43.368.273 bytes |
-| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.37) |
+| App Android | **1.5.39 (`versionCode 64`)** — release publicada pelo GitHub Actions |
+| Última tag/release | `v1.5.39` |
+| APK de release | https://github.com/EvertonFagundes/eftv/releases/download/v1.5.39/eftv-v1.5.39.apk |
+| SHA-256 do APK | `0b3d1d1c2ad56a5d638139f2af35b5e75a77f5d782c91a3cb92682fd1f46c3e6` · 43.419.526 bytes |
+| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.38) |
 | Backend | **1.2.10** em produção (feed da release direto do GitHub) — `https://eftv.onrender.com` |
-| Feed de versão | `version.json` anexado à release `v1.5.38`; lido pelo backend 1.2.10 |
+| Feed de versão | `version.json` anexado à release `v1.5.39`; lido pelo backend 1.2.10 |
 | PWA web | **1.4.12** — SW `eftv-web-v25` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
 Commits recentes:
 
 ```
+81a530d feat: adiciona Minha conta no APK e historico de pagamentos
 eea64bd feat: agrupa temporadas na web e libera importacao na pagina local do APK
 22c5f71 feat(web): remove demonstracao e adiciona importacao de playlist local
 1b106e9 docs: registra release 1.5.35 (60) e o SHA-256 do APK
@@ -97,6 +98,32 @@ eea64bd feat: agrupa temporadas na web e libera importacao na pagina local do AP
   `8e618ab9cea450a9842b645a563f0cf24e1792eaf6e6dd407df044aecc076fa6`;
   `aapt2` confirma `versionCode 60`, `versionName 1.5.35` e ABIs
   `arm64-v8a`/`x86_64`. O feed `GET /app/version` responde `60/1.5.35`.
+
+### Minha conta no aparelho (Android 1.5.39)
+
+- **Hub único**: o menu principal ganhou **Minha conta**, com abas
+  **Assinatura**, **Perfil**, **Pagamentos** e **Dispositivos**. Os itens
+  separados de assinatura e aparelho saíram do menu; **Trocar de perfil**
+  continua separado porque é o perfil de exibição, não a conta.
+- **Somente a conta logada**: todas as chamadas usam o token do assinante
+  (`/auth/me`, `/subscriptions/current`, `/subscriptions/me/payments`,
+  `/player/device`). Nenhum endpoint administrativo é chamado. O hub fica
+  oculto no modo local/sem sessão.
+- **Perfil e segurança**: nome e WhatsApp editáveis, e-mail somente leitura,
+  status de confirmação, troca de senha com a senha atual e logout automático
+  depois da alteração (o backend revoga as sessões).
+- **Pagamentos**: novo endpoint `GET /subscriptions/me/payments`, limitado às
+  cobranças do próprio usuário e sem o metadata bruto do Mercado Pago.
+- **Dispositivos**: lista com vínculo/último acesso, desvincular o aparelho
+  atual e liberar todos. A exclusão de conta reutiliza o fluxo das
+  Configurações.
+- **Testes**: `pytest` com 379 testes, `assembleDebug`, `assembleRelease` (R8)
+  e `aapt2` confirmando `versionCode 64`/`1.5.39`.
+- **Release**: workflow `47917311299` concluído em 2m42s. APK com 43.419.526
+  bytes, SHA-256
+  `0b3d1d1c2ad56a5d638139f2af35b5e75a77f5d782c91a3cb92682fd1f46c3e6`,
+  ABIs `arm64-v8a`/`x86_64` e a mesma assinatura. `GET /app/version` já
+  responde `64/1.5.39`.
 
 ### Página local importável e temporadas agrupadas (Android 1.5.38)
 
@@ -174,7 +201,7 @@ eea64bd feat: agrupa temporadas na web e libera importacao na pagina local do AP
   passa pela API com limite. O cache em memória continua: 10 min para sucesso e
   5 min para falha; as env vars `APP_LATEST_*` seguem como fallback/override.
 - **Pendência manual**: as env vars do serviço no Render ainda estão em
-  `53/1.5.28` (o `render.yaml` já está em `63/1.5.38`). Atualizar no painel é
+  `53/1.5.28` (o `render.yaml` já está em `64/1.5.39`). Atualizar no painel é
   opcional enquanto o feed do GitHub estiver funcionando, mas serve de reserva.
 
 ### Catálogo local (não reimporta a cada abertura)
@@ -714,10 +741,10 @@ valendo como reserva (GitHub fora do ar) e como override manual. Se for
 atualizar o painel, use os valores atuais:
 
 ```
-APP_LATEST_VERSION_CODE=63
-APP_LATEST_VERSION_NAME=1.5.38
-APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.38/eftv-v1.5.38.apk
-APP_UPDATE_NOTES=Importação da playlist na página local do APK e temporadas agrupadas como no app Android.
+APP_LATEST_VERSION_CODE=64
+APP_LATEST_VERSION_NAME=1.5.39
+APP_APK_URL=https://github.com/EvertonFagundes/eftv/releases/download/v1.5.39/eftv-v1.5.39.apk
+APP_UPDATE_NOTES=Gerenciador Minha conta no app: assinatura, perfil, pagamentos e dispositivos.
 APP_UPDATE_MANDATORY=false
 ```
 
@@ -764,12 +791,14 @@ repositório. Não commitar credenciais.
    `pix|credit_card|boleto`. O backend 1.2.10 lê o `version.json` da release.
    Conferido em 30/11: `GET /app/version` respondeu `59/1.5.34` para a release
    `v1.5.34`; as env vars `APP_LATEST_*` do `render.yaml` foram atualizadas
-   para 63/1.5.38 como reserva da nova release. Em 02/12 o feed confirmou
+   para 64/1.5.39 como reserva da nova release. Em 02/12 o feed confirmou
    `62/1.5.37` após a `v1.5.37` e o cache de 10 min. Em 07/12 o feed confirmou
-   `63/1.5.38` após a `v1.5.38`. As env vars do serviço no Render ainda estão em
-   53/1.5.28; o feed do GitHub é o caminho principal. As `notes` ainda vêm do
-   `APP_UPDATE_NOTES` antigo do Render; trocar no painel é opcional.
-3. [ ] Instalar a 1.5.38 no aparelho e testar a importação completa e o ciclo
+   `63/1.5.38` e depois `64/1.5.39`. As env vars do serviço no Render ainda
+   estão em 53/1.5.28; o feed do GitHub é o caminho principal. As `notes` ainda
+   vêm do `APP_UPDATE_NOTES` antigo do Render; trocar no painel é opcional.
+3. [ ] Instalar a 1.5.39 no aparelho e abrir **menu → Minha conta**: conferir
+   as quatro abas, editar nome/WhatsApp, trocar a senha, listar pagamentos e
+   desvincular/liberar aparelhos. Depois testar a importação completa e o ciclo
    de atualização pelo próprio app (abrir o app e ver o aviso na hora; depois
    download → autorizar → instalar por cima). Login, assinatura e dispositivos
    devem permanecer. Conferir também que a página local do app abre em

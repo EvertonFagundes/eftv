@@ -3,7 +3,37 @@
 > **Retomada em outra máquina:** leia `docs/ESTADO-ATUAL.md`. Ele tem versões,
 > comandos de teste em 4G, hipóteses e o que falta para concluir.
 
-## Importar playlist e remover demonstração (02/12/2026 — PWA 1.4.12 / Android 1.5.37)
+## Minha conta no APK (07/12/2026 - Android 1.5.39)
+
+- [x] **Hub único no menu**: **Minha conta** reúne as abas Assinatura, Perfil,
+  Pagamentos e Dispositivos. Os itens separados de assinatura/aparelho saíram
+  do menu; **Trocar de perfil** continua separado (perfil de exibição).
+- [x] **Somente a própria conta**: todas as chamadas usam o token do assinante
+  (`/auth/me`, `/subscriptions/current`, `/subscriptions/me/payments`,
+  `/player/device`); nenhum endpoint administrativo. O hub fica oculto no modo
+  local/sem sessão.
+- [x] **Perfil e segurança**: nome/WhatsApp editáveis, e-mail somente leitura,
+  status de confirmação, troca de senha com a senha atual e logout automático
+  depois da alteração. Exclusão de conta reutiliza o fluxo das Configurações.
+- [x] **Pagamentos**: endpoint novo `GET /subscriptions/me/payments`, limitado
+  às cobranças do usuário e sem o metadata bruto do Mercado Pago; lista com
+  data, valor, forma de pagamento e status.
+- [x] **Dispositivos**: lista com vínculo/último acesso, desvincular o aparelho
+  atual e liberar todos.
+- [x] **Integração**: menu principal, aba Assinatura do player bloqueado,
+  preferência **Minha conta** nas Configurações e deep link de pagamento.
+- [x] **Testes**: `pytest` 379 passando, `assembleDebug`, `assembleRelease`
+  (R8) e `aapt2` confirmando `versionCode 64`/`1.5.39`.
+- [x] **Release `v1.5.39`**: workflow `47917311299` concluído em 2m42s; APK
+  com 43.419.526 bytes, SHA-256
+  `0b3d1d1c2ad56a5d638139f2af35b5e75a77f5d782c91a3cb92682fd1f46c3e6`,
+  ABIs `arm64-v8a`/`x86_64` e assinatura `b23096e6…`. `GET /app/version`
+  confirmado em `64/1.5.39`.
+- [ ] **Validar no aparelho do cliente**: instalar a 1.5.39, abrir
+  **menu → Minha conta**, conferir as quatro abas, salvar nome/WhatsApp, trocar
+  a senha, ver os pagamentos e desvincular/liberar aparelhos.
+
+## Importar playlist e remover demonstração (02/12/2026 - PWA 1.4.12 / Android 1.5.37)
 
 - [x] **Remover demonstração**: saíram `DEMO_CANAIS`, `DEMO_CATEGORIAS`,
   `usarDemo()`, `DEMO_MODE`/`DEMO_FALLBACK`, `sessaoLocal`/`demo-access`, o

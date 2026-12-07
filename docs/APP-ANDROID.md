@@ -1,7 +1,7 @@
 # EFTV Android — documentação técnica
 
 App do assinante para celular, tablet e **Android TV / TV box** (o mesmo APK).
-Versão atual: **1.5.38** (`versionCode 63`) · `minSdk 24` · `targetSdk 34` ·
+Versão atual: **1.5.39** (`versionCode 64`) · `minSdk 24` · `targetSdk 34` ·
 Media3/ExoPlayer 1.3.1 · Kotlin · Chaquopy 17.2 / Python 3.14.
 
 > Regra do projeto: o **catálogo nativo** não pede playlist ao usuário; ele vem
@@ -26,7 +26,8 @@ android/app/src/main/java/com/eftv/android/
 ├── SeriesActivity.kt       # temporadas/episódios + detalhes/favorito da série
 ├── PlayerActivity.kt       # player, sessão de stream, áudio/qualidade/legenda
 ├── ProfilesActivity.kt     # "Quem está assistindo?": criar, editar e trocar perfil
-├── SubscriptionActivity.kt # plano, status, assinar, cancelar
+├── AccountActivity.kt      # Minha conta: assinatura, perfil, pagamentos e aparelhos
+├── SubscriptionActivity.kt # tela antiga de plano/checkout (sem entrada no menu)
 ├── SettingsActivity.kt     # configurações (opção adulta escondida por gesto)
 ├── data/
 │   ├── api/EftvApi.kt      # cliente HTTP do backend (sem libs externas)
@@ -69,6 +70,24 @@ Bibliotecas: `core-ktx`, `appcompat`, Material 3, `recyclerview`, `swiperefresh`
 **TV:** o backend já expõe login por código (`/auth/device-code`,
 `/auth/device-code/poll`, `/auth/device-code/approve`) para o dia em que a tela
 de TV pedir o código. Ver `docs/TV.md`.
+
+### Minha conta (1.5.39)
+
+O menu principal ganhou **Minha conta**, um hub com quatro abas:
+
+| Aba | Conteúdo |
+| --- | --- |
+| **Assinatura** | status, renovação, preço, forma de pagamento, Pix/cartão, cancelamento e atalho para aparelhos |
+| **Perfil** | nome, WhatsApp, e-mail (somente leitura), confirmação de e-mail e troca de senha |
+| **Pagamentos** | histórico do próprio usuário (`GET /subscriptions/me/payments`) |
+| **Dispositivos** | aparelhos vinculados, vínculo/último acesso, desvincular este e liberar todos |
+
+Todas as chamadas usam o token do assinante; não há endpoint administrativo. O
+hub fica oculto no modo local/sem sessão. A troca de senha exige a senha atual
+e, como o backend revoga as sessões, o app volta para o login. A exclusão de
+conta reutiliza o fluxo de `SettingsActivity`. `SubscriptionActivity` continua
+no código por compatibilidade, mas o menu e o deep link de pagamento abrem
+`AccountActivity`.
 
 ---
 

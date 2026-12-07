@@ -9,13 +9,19 @@ EFTV.
 
 | Item | Valor |
 | --- | --- |
-| Versão | `1.5.38` (`versionCode 63`) |
-| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.38> |
-| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.38/eftv-v1.5.38.apk> |
-| Metadados | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.38/version.json> |
-| SHA-256 | `99597899e92f25ef13b8064955b47be9fe0a20202638893acb265e2a6685334f` |
-| Tamanho | 43.368.273 bytes |
-| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.37) |
+| Versão | `1.5.39` (`versionCode 64`) |
+| Release | <https://github.com/EvertonFagundes/eftv/releases/tag/v1.5.39> |
+| APK | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.39/eftv-v1.5.39.apk> |
+| Metadados | <https://github.com/EvertonFagundes/eftv/releases/download/v1.5.39/version.json> |
+| SHA-256 | `0b3d1d1c2ad56a5d638139f2af35b5e75a77f5d782c91a3cb92682fd1f46c3e6` |
+| Tamanho | 43.419.526 bytes |
+| Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30-1.5.38) |
+
+A 1.5.39 adiciona o hub **Minha conta** no APK, com abas de assinatura,
+perfil/segurança, pagamentos e dispositivos, restrito à conta logada. Inclui o
+endpoint `GET /subscriptions/me/payments` no backend e o botão **Minha conta**
+nas Configurações. A página local/PWA continua sem anúncio de versão nesta
+rodada.
 
 A 1.5.38 libera a importação de playlist na página local do próprio APK
 (`127.0.0.1:8124`): o servidor embutido deixa de ser somente leitura, não semeia
@@ -102,9 +108,9 @@ concedida, o download continua sozinho.
 
    ```json
    {
-     "version_code": 63,
-     "version_name": "1.5.38",
-     "apk_url": "https://github.com/.../eftv-v1.5.38.apk",
+     "version_code": 64,
+     "version_name": "1.5.39",
+     "apk_url": "https://github.com/.../eftv-v1.5.39.apk",
      "notes": "novidades desta versao",
      "mandatory": false,
      "update_available_from": true
@@ -173,18 +179,18 @@ APP_RELEASE_REPO=EvertonFagundes/eftv
 Para anexar o `version.json` a uma release antiga manualmente:
 
 ```powershell
-gh release upload v1.5.33 version.json --clobber
+gh release upload v1.5.39 version.json --clobber
 ```
 
 O arquivo precisa ter este formato:
 
 ```json
 {
-  "version_code": 58,
-  "version_name": "1.5.33",
-  "apk_url": "https://github.com/EvertonFagundes/eftv/releases/download/v1.5.33/eftv-v1.5.33.apk",
-  "sha256": "8530ecc9706f20cfa94fb21d772c05ac5eac855142bd6a095da2c6f22c1a162b",
-  "notes": "EFTV 1.5.33",
+  "version_code": 64,
+  "version_name": "1.5.39",
+  "apk_url": "https://github.com/EvertonFagundes/eftv/releases/download/v1.5.39/eftv-v1.5.39.apk",
+  "sha256": "0b3d1d1c2ad56a5d638139f2af35b5e75a77f5d782c91a3cb92682fd1f46c3e6",
+  "notes": "EFTV 1.5.39",
   "mandatory": false
 }
 ```
@@ -197,12 +203,12 @@ O arquivo precisa ter este formato:
 >
 > ```powershell
 > git push origin main
-> git tag -a v1.5.38 -m "EFTV 1.5.38 (versionCode 63)"
-> git push origin v1.5.38
+> git tag -a v1.5.39 -m "EFTV 1.5.39 (versionCode 64)"
+> git push origin v1.5.39
 > ```
 >
 > O asset fica em
-> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.38/eftv-v1.5.38.apk`.
+> `https://github.com/EvertonFagundes/eftv/releases/download/v1.5.39/eftv-v1.5.39.apk`.
 > Acompanhe em **Actions → Android Release**. O build local abaixo é apenas
 > para validar antes de publicar.
 
