@@ -299,6 +299,11 @@ O endpoint do backend está implementado e deployado:
   Cache `eftv:metadata:v2`: sucesso 30 dias, “não encontrado” 1 hora; falha de
   rede/429 nunca é cacheada. Testes: `node web/tools/testar-metadados.js`
   (14/14) e `node web/tools/testar-app.js` (smoke completo).
+- **Temporadas agrupadas (página local/web)**: os episódios de cada série viram
+  um card, com dedupe por `(temporada, episódio)`, “Especiais” para a temporada
+  0, abas ocultas com uma só temporada, resumo com contagem única e retomada na
+  temporada/episódio assistido (progresso acima de 30 s). No catálogo local,
+  cada episódio guarda o `slug` do `/api/canal` para o player.
 - **Validação real no navegador (28/11/2026)**: na versão publicada
   (`eftv-web-v14`), “Matrix” trouxe sinopse PT, 1999, elenco, direção,
   roteiro, gêneros, 136 min, país, idioma, pôster e fonte em 2,5 s; “Breaking

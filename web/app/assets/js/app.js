@@ -1142,6 +1142,70 @@
     btn.setAttribute("aria-pressed", favorita ? "true" : "false");
   }
 
+  /**
+   * Agrupa os episódios em temporadas como o SeriesActivity do Android:
+   * remove episódios repetidos do provedor, ordena as temporadas, usa
+   * "Especiais" para a temporada 0 e esconde as abas quando só há uma.
+   */
+  function agruparTemporadas(episodios) {
+    const vistos = new Set();
+    const unicos = [];
+    (episodios || []).forEach((ep) => {
+      const temporada = Number(ep.temporada) || 0;
+      const numero = Number(ep.episodio) || 0;
+      const chave = `${temporada}:${numero}`;
+      // Mesma temporada/episódio repetido pelo provedor: fica o primeiro.
+      if (vistos.has(chave)) return;
+      vistos.add(chave);
+      unicos.push({ ...ep, temporada, episodio: numero });
+    });
+
+    const porTemporada = new Map();
+    unicos.forEach((ep) => {
+      if (!porTemporada.has(ep.temporada)) porTemporada.set(ep.temporada, []);
+      porTemporada.get(ep.temporada).push(ep);
+    });
+    porTemporada.forEach((lista) => lista.sort((a, b) => a.episodio - b.episodio));
+
+    return {
+      episodios: unicos,
+      porTemporada,
+      temporadas: [...porTemporada.keys()].sort((a, b) => a - b),
+    };
+  }
+
+  function rotuloTemporada(temporada) {
+    return temporada === 0 ? "Especiais" : `Temporada ${temporada}`;
+  }
+
+  /** Abre na temporada/episódio em que o usuário parou (como no Android). */
+  function retomarSerie(episodios, temporadas, ativarTemporada) {
+    const progresso = store.getProgress();
+    let assistido = null;
+    episodios.forEach((ep) => {
+      const salvo = progresso[String(ep.id)];
+      const atual = salvo ? Number(salvo.atual) || 0 : 0;
+      if (atual > 30 && (!assistido || atual > assistido.atual)) {
+        assistido = { ep, atual };
+      }
+    });
+    if (!assistido) return;
+
+    const indice = temporadas.indexOf(assistido.ep.temporada);
+    if (indice < 0) return;
+    ativarTemporada(indice);
+
+    const painel = $$("#serie-temporadas .serie-panel")[indice];
+    const botao = painel
+      ? [...painel.querySelectorAll(".serie-episodio")].find(
+          (b) => b.dataset.epId === String(assistido.ep.id)
+        )
+      : null;
+    if (botao && typeof botao.scrollIntoView === "function") {
+      botao.scrollIntoView({ block: "nearest" });
+    }
+  }
+
   function abrirSerie(serie) {
     const modal = $("#serie-modal");
     if (!modal) return;
@@ -1149,68 +1213,73 @@
     state.serieItem = serie;
     $("#serie-titulo").textContent = serie.nome;
     atualizarFavoritoSerie(serie);
-    const totalTemporadas = serie.temporadas || new Set(serie.episodios.map((e) => e.temporada)).size;
+
+    const grupo = agruparTemporadas(serie.episodios);
+    const totalTemporadas = grupo.temporadas.length;
+    const totalEpisodios = grupo.episodios.length;
     $("#serie-meta").textContent =
       `${totalTemporadas} ${totalTemporadas === 1 ? "temporada" : "temporadas"} · ` +
-      `${serie.episodios.length} ${serie.episodios.length === 1 ? "episódio disponível" : "episódios disponíveis"}`;
+      `${totalEpisodios} ${totalEpisodios === 1 ? "episódio disponível" : "episódios disponíveis"}`;
 
     desenharPosterSerie($("#serie-poster"), serie, null);
 
     const container = $("#serie-temporadas");
     container.innerHTML = "";
 
-    const porTemporada = new Map();
-    serie.episodios.forEach((ep) => {
-      const t = Number(ep.temporada) || 1;
-      if (!porTemporada.has(t)) porTemporada.set(t, []);
-      porTemporada.get(t).push(ep);
-    });
-
     const tabs = document.createElement("div");
     tabs.className = "serie-season-tabs";
     const paineis = document.createElement("div");
     paineis.className = "serie-paineis";
 
-    const temporadas = [...porTemporada.keys()].sort((a, b) => a - b);
-    temporadas.forEach((temporada, indice) => {
+    const ativarTemporada = (indice) => {
+      $$(".serie-season-tab", container).forEach((t, i) =>
+        t.classList.toggle("active", i === indice)
+      );
+      $$(".serie-panel", container).forEach((p, i) =>
+        p.classList.toggle("active", i === indice)
+      );
+    };
+
+    grupo.temporadas.forEach((temporada, indice) => {
       const tab = document.createElement("button");
       tab.type = "button";
       tab.className = "serie-season-tab" + (indice === 0 ? " active" : "");
-      tab.textContent = `Temporada ${temporada}`;
-      tab.addEventListener("click", () => {
-        $$(".serie-season-tab", container).forEach((t) => t.classList.toggle("active", t === tab));
-        $$(".serie-panel", container).forEach((p, i) => p.classList.toggle("active", i === indice));
-      });
+      tab.textContent = rotuloTemporada(temporada);
+      tab.addEventListener("click", () => ativarTemporada(indice));
       tabs.appendChild(tab);
 
       const painel = document.createElement("div");
       painel.className = "serie-panel" + (indice === 0 ? " active" : "");
-      porTemporada.get(temporada)
-        .sort((a, b) => a.episodio - b.episodio)
-        .forEach((ep) => {
-          const botao = document.createElement("button");
-          botao.type = "button";
-          botao.className = "serie-episodio";
-          const titulo = ep.episodioTitulo || `Episódio ${ep.episodio}`;
-          botao.innerHTML = `
-            <span class="ep-num">T${ep.temporada} E${ep.episodio}</span>
-            <span class="ep-nome">${escapeHtml(titulo)}</span>
-            <span class="ep-play">${icone("play")}</span>
-          `;
-          botao.addEventListener("click", () => {
-            fecharSerie();
-            abrirPlayer(ep);
-          });
-          painel.appendChild(botao);
+      grupo.porTemporada.get(temporada).forEach((ep) => {
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.className = "serie-episodio";
+        botao.dataset.epId = String(ep.id);
+        const titulo = ep.episodioTitulo || `Episódio ${ep.episodio}`;
+        botao.innerHTML = `
+          <span class="ep-num">T${ep.temporada} E${ep.episodio}</span>
+          <span class="ep-nome">${escapeHtml(titulo)}</span>
+          <span class="ep-play">${icone("play")}</span>
+        `;
+        botao.addEventListener("click", () => {
+          fecharSerie();
+          abrirPlayer(ep);
         });
+        painel.appendChild(botao);
+      });
       paineis.appendChild(painel);
     });
+
+    // Com uma única temporada as abas não ajudam (igual ao Android).
+    if (grupo.temporadas.length <= 1) tabs.classList.add("hidden");
 
     container.appendChild(tabs);
     container.appendChild(paineis);
 
     if (typeof modal.showModal === "function") modal.showModal();
     else modal.hidden = false;
+
+    retomarSerie(grupo.episodios, grupo.temporadas, ativarTemporada);
 
     carregarDetalhesSerie(serie);
   }

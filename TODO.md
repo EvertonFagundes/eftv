@@ -15,7 +15,8 @@
   botão “Importar playlist”.
 - [x] **Disponibilidade**: `/api/status` devolve `readonly`; o menu só aparece
   com `disponivel=true`, `mesmoServidor=true` e `readonly=false`. No PWA
-  público e no APK (somente leitura) fica oculto.
+  público fica oculto; na página local do APK agora aparece, porque o
+  `eftv_runner.py` não define mais `EFTV_PLAYLIST_READONLY`.
 - [x] **Teste no navegador**: com `server.py` em `127.0.0.1:8124`, importou M3U
   de teste por arquivo e por link, exibiu “2 canais importados” / “1 playlist ·
   2 canais” e “Remover todas” limpou tudo sem erros de console.
@@ -26,9 +27,23 @@
   `311e388086f450a54719566d7cc2385be8b1ced3283a0b0934545c0506bc6f75`,
   `versionCode 62`, `versionName 1.5.37`, ABIs `arm64-v8a`/`x86_64` e a mesma
   assinatura `b23096e6…`. `GET /app/version` confirmado em `62/1.5.37`.
-- [ ] **Validar no aparelho do cliente**: instalar a 1.5.37 e conferir que a
-  página local abre sem demonstração. A importação manual só aparece no
-  `server.py` do PC, não dentro do APK.
+- [ ] **Validar no aparelho do cliente**: instalar a 1.5.38 e conferir que a
+  página local abre sem demonstração e aceita importar/trocar/remover playlist.
+
+## Temporadas agrupadas na página local/web (07/12/2026)
+
+- [x] **Agrupamento igual ao Android**: dedupe por `(temporada, episódio)`,
+  temporadas ordenadas, “Especiais” para a temporada 0, abas ocultas quando há
+  uma só temporada e resumo com contagem única.
+- [x] **Catálogo local**: episódios de série deixam de virar canais avulsos e
+  passam a formar um card de série; cada episódio guarda o `slug` do
+  `/api/canal` para o player resolver a fonte.
+- [x] **Retomada**: o modal abre na temporada/episódio assistido (progresso
+  acima de 30 s), como no Android.
+- [x] **Teste no navegador**: playlist com temporadas 0, 1 e 2, episódio
+  repetido, troca de abas, uma temporada (abas ocultas) e retomada na
+  temporada 2.
+- [ ] **Validar no aparelho do cliente** junto com o APK 1.5.38.
 
 ## Página local com o estilo do PWA (02/12/2026 — Android 1.5.36)
 

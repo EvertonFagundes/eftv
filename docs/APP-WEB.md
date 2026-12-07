@@ -153,6 +153,13 @@ independente em [`web/`](../web/), com paridade com o app Android:
 - **Favoritos de filmes e séries**: estrela nos cards, no modal de detalhes do
   filme e no modal da série; a aba Favoritos mostra o card da série e reabre as
   temporadas ao tocar;
+- **Temporadas agrupadas (página local e web)**: os episódios de cada série
+  viram um único card, deduplicados por `(temporada, episódio)` como no
+  `SeriesActivity`. As abas mostram “Especiais” para a temporada 0, ficam
+  ocultas quando existe uma só temporada, o resumo conta temporadas e episódios
+  únicos e o modal abre na temporada/episódio em que o usuário parou. No
+  catálogo local, cada episódio mantém o `slug` do `/api/canal` para o player
+  resolver a fonte;
 - **Continuar assistindo compacto (1.3.1)**: o carrossel usa miniaturas 16:9 de
   168 px com título sobreposto, barra de progresso e minutos restantes, como no
   Android, em vez da capa 2:3 antiga;

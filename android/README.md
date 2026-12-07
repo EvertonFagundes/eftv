@@ -1,7 +1,9 @@
 # EFTV Android
 
 App nativo de IPTV: lista de canais, categorias, busca e player (ExoPlayer).
-Não há WebView como interface principal e o usuário **não escolhe** a playlist.
+Não há WebView como interface principal. O catálogo nativo vem do backend; a
+página local em `127.0.0.1:8124` permite importar, trocar e remover a playlist
+usada por ela.
 
 ## Fonte da playlist (única)
 
@@ -17,7 +19,8 @@ EFTV_PLAYLIST_USER_AGENT=VLC/3.0.20 LibVLC/3.0.20
 
 - O arquivo `PlaylistConfig.kt` é **gerado em `app/build/`** a cada build e
   está no `.gitignore`; não precisa (nem deve) ser editado à mão.
-- O app sempre usa essa constante; não existe tela de configuração.
+- O catálogo nativo usa essa constante (ou o backend); a página local em
+  `127.0.0.1:8124` tem importação própria.
 - Formato aceito: **M3U / M3U8** (`#EXTM3U` + `#EXTINF`), inclusive o padrão
   Xtream Codes (`get.php?...&type=m3u_plus`).
 - Se `EFTV_PLAYLIST_URL` ficar vazio, o app carrega
@@ -33,6 +36,15 @@ EFTV_PLAYLIST_USER_AGENT=VLC/3.0.20 LibVLC/3.0.20
 Observação: a URL fica compilada dentro do APK. Qualquer pessoa com o APK
 consegue extraí-la — use credenciais que você possa revogar/trocar. No modo
 comercial, a URL vem do backend (`GET /player/playlist`), não do APK.
+
+## Página local (127.0.0.1:8124)
+
+O servidor Python embutido sobe com o app e serve a página local. No menu
+**Mais opções → Abrir página local**, ela abre em `http://127.0.0.1:8124/`.
+A página aceita link ou arquivo M3U/M3U8, mostra o resumo de playlists/canais e
+permite remover todas. Não há playlist de demonstração: sem playlist, a página
+abre direto em **Importar playlist**. Os dados ficam no diretório de dados do
+app; o catálogo nativo autenticado continua vindo do backend.
 
 ## O que o app faz
 

@@ -24,9 +24,9 @@ def start_server(root: str, data_dir: str, host: str = "0.0.0.0", port: int = 81
     os.environ["EFTV_DATA_DIR"] = dados
     os.environ["HOST"] = escuta
     os.environ["PORT"] = str(porta)
-    # Dentro do APK a playlist vem fixa: as rotas de escrita respondem 403.
-    # A versao web (server.py no PC) deixa o usuario trocar/remover playlists.
-    os.environ["EFTV_PLAYLIST_READONLY"] = "1"
+    # A pagina local do APK (127.0.0.1:8124) permite importar, trocar e
+    # remover playlists, igual ao server.py do PC. Nada de playlist fixa.
+    os.environ.pop("EFTV_PLAYLIST_READONLY", None)
 
     srv.configure_paths(www, dados)
 
@@ -37,24 +37,15 @@ def start_server(root: str, data_dir: str, host: str = "0.0.0.0", port: int = 81
         os.makedirs(dados, exist_ok=True)
         os.chdir(www)
         store = srv.load_store()
-        if not store.get("playlists"):
-            # Playlist fixa que vem junto com o APK: o usu�rio n�o pode
-            # adicionar nem remover, s� assiste ao j� configurado.
-            amostra = os.path.join(www, "sample_playlist.m3u")
-            if os.path.exists(amostra):
-                try:
-                    with open(amostra, "r", encoding="utf-8") as fh:
-                        texto = fh.read()
-                    nome, canais, _ = srv.parse_playlist_text(
-                        texto, amostra, "Canal EFTV"
-                    )
-                    if canais:
-                        playlist = srv.make_playlist(nome or "Canal EFTV", amostra, canais)
-                        store["playlists"].append(playlist)
-                        srv.save_store(store)
-                        print(f"EFTV: playlist fixa carregada com {len(canais)} canal(is).")
-                except OSError:
-                    pass
+        # Versoes antigas semeavam uma playlist de demonstracao. Remove a
+        # amostra para a pagina local abrir em "Importar playlist".
+        playlists = store.get("playlists", [])
+        limpas = [
+            p for p in playlists
+            if "sample_playlist.m3u" not in str(p.get("url", ""))
+        ]
+        if len(limpas) != len(playlists):
+            store["playlists"] = limpas
             srv.save_store(store)
 
         try:
