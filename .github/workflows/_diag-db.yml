@@ -28,5 +28,13 @@ jobs:
           ENVIRONMENT: staging
         run: |
           echo "driver: ${DATABASE_URL%%:*}"
+          python - <<'PY'
+          import os, urllib.parse
+          raw = os.environ["DATABASE_URL"]
+          host = urllib.parse.urlsplit(raw.replace("postgres://", "postgresql://", 1)).hostname or "?"
+          # Mostra apenas o sufixo do host, sem usuario, senha ou nome do banco.
+          print("host_suffix:", ".".join(host.split(".")[-3:]))
+          print("host_e_render:", host.endswith(".render.com"))
+          PY
           alembic current
           alembic heads
