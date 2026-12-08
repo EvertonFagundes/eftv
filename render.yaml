@@ -18,7 +18,10 @@ services:
     dockerContext: ./backend
     healthCheckPath: /health
     preDeployCommand: alembic upgrade head
-    autoDeployTrigger: checksPass
+    # "commit": publica a cada push. Com "checksPass" o Render exigia um check
+    # do GitHub no commit; commits que nao disparam a CI (docs, landing, web)
+    # ficavam sem check e o deploy era recusado.
+    autoDeployTrigger: commit
     envVars:
       - key: ENVIRONMENT
         value: production
