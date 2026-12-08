@@ -1,8 +1,12 @@
-# render.yaml - Deploy da API no Render (Blueprint)
+# render.yaml - Referencia de Blueprint para a API no Render
 #
-# Passos:
+# ATENCAO: o servico `eftv` em producao foi criado a mao (05/11/2026) e NAO e
+# gerenciado por este Blueprint. Quem vale hoje e o dashboard. Este arquivo
+# documenta a configuracao desejada para uma migracao futura.
+#
+# Passos (quando for migrar):
 #   1. Conecte o repositorio no Render (New > Blueprint).
-#   2. O Render cria o Postgres e pede os valores marcados com sync: false.
+#   2. O Render pede os valores marcados com sync: false.
 #   3. Preencha IPTV_PLAYLIST_URL (e o referer, se o provedor exigir).
 #
 # O app Android deve apontar para https://eftv.onrender.com

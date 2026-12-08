@@ -17,6 +17,7 @@ contexto. Leia junto com `TODO.md`.
 | SHA-256 do APK | `0b3d1d1c2ad56a5d638139f2af35b5e75a77f5d782c91a3cb92682fd1f46c3e6` · 43.419.526 bytes |
 | Assinatura | SHA-256 `b23096e6e33c21231d3006bcbee45f468b481dfc697606c2d75547f02be4ee8d` (mesma das versões 1.5.30–1.5.38) |
 | Backend | **1.2.10** em produção (feed da release direto do GitHub) — `https://eftv.onrender.com` |
+| Banco de produção | **Supabase** (pooler, porta 6543) — 17 usuários e 21 assinaturas em 08/12/2026. O Postgres free do Render (`eftv-db`) expirou e será apagado em 20/12/2026; está órfão |
 | Feed de versão | `version.json` anexado à release `v1.5.39`; lido pelo backend 1.2.10 |
 | PWA web | **1.4.12** — SW `eftv-web-v25` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
@@ -200,9 +201,9 @@ eea64bd feat: agrupa temporadas na web e libera importacao na pagina local do AP
   que é o atalho público do GitHub para o asset da release mais recente e não
   passa pela API com limite. O cache em memória continua: 10 min para sucesso e
   5 min para falha; as env vars `APP_LATEST_*` seguem como fallback/override.
-- **Pendência manual**: as env vars do serviço no Render ainda estão em
-  `53/1.5.28` (o `render.yaml` já está em `64/1.5.39`). Atualizar no painel é
-  opcional enquanto o feed do GitHub estiver funcionando, mas serve de reserva.
+- **Resolvido em 08/12/2026**: as env vars do serviço no Render foram
+  atualizadas pela API para `64/1.5.39` e o APK `v1.5.39` (antes `53/1.5.28`).
+  O feed do GitHub continua sendo a fonte principal; as env vars são a reserva.
 
 ### Catálogo local (não reimporta a cada abertura)
 

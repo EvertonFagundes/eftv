@@ -11,8 +11,10 @@ Ao retomar o trabalho, leia este arquivo, veja a proxima etapa desmarcada e
 siga a ordem. As decisoes registradas aqui so mudam com justificativa escrita.
 
 > **Prazo:** o Postgres free do Render (`eftv-db`, criado em 06/11/2026)
-> expira em **06/12/2026**. Depois disso fica inacessivel e e apagado em 14
-> dias. A etapa 1 precisa terminar antes dessa data.
+> expirou em **06/12/2026** e sera apagado em **20/12/2026**. A producao ja
+> roda no Supabase desde 08/11/2026; o banco do Render ficou orfao (nada
+> aponta para ele). Em 08/12/2026 ele foi retirado do `render.yaml` para nao
+> voltar em uma migracao futura de Blueprint.
 
 ## 1. Stack alvo
 
@@ -117,7 +119,7 @@ usuarios. O que continua valendo:
 
 ### Etapa 1 - migrar o banco para o Supabase
 
-- [ ] Concluir **antes de 06/12/2026** (expiracao do banco atual).
+- [x] Concluir **antes de 06/12/2026** (expiracao do banco atual).
 - [ ] Criar projeto no Supabase, regiao **West US (North California)**: o
       Render esta em Oregon (confirmado na API), entao e a regiao mais proxima
       disponivel.
@@ -143,9 +145,21 @@ usuarios. O que continua valendo:
 - [x] Trocar `DATABASE_URL` no Render e validar login/catalogo. Validado em
       08/11/2026: login da conta migrada, `/subscriptions`, `/player/playlist`
       e vinculo de aparelho funcionando direto no Supabase.
-- [ ] Manter o Postgres do Render como copia de seguranca ate o backup
+- [x] Manter o Postgres do Render como copia de seguranca ate o backup
       cifrado + restore da etapa 3 estarem testados. So depois apagar
       (ele expira em 06/12/2026 de qualquer forma).
+- [x] Em 08/12/2026: limpar o `render.yaml` (remover `eftv-db` e o
+      `fromDatabase`; `DATABASE_URL` virou `sync: false`). O servico `eftv`
+      **nao e gerenciado por Blueprint** (foi criado a mao em 05/11/2026, plano
+      free, `rootDir=backend`), entao o arquivo e apenas a referencia para uma
+      migracao futura. O banco do Render expirou e ficou orfao; nada em
+      producao aponta para ele.
+      Estado do Supabase no dia: 17 usuarios, 21 assinaturas, 20,12 MB,
+      `alembic 008`, cache da playlist com 7,94 MB.
+- [x] Em 08/12/2026: deploy manual do commit `0a992d3` concluido as 23:28 UTC.
+      Os deploys automaticos so disparam quando muda algo em `backend/`
+      (efeito do `rootDir`); commits de `web/`, `docs/` e `render.yaml` sao
+      ignorados de proposito, nao sao falha.
 
 ### Etapa 2 - e-mail pela Brevo (concluida em 08/11/2026)
 
@@ -368,6 +382,37 @@ plano mensal (nome, preco e limites) entra junto com o Mercado Pago.
 - O campo `DATABASE_URL` e o unico ponto de configuracao: nenhuma rota precisa
   mudar.
 
+### Configuracao real do servico no Render (08/12/2026)
+
+O servico de producao foi criado **a mao** em 05/11/2026 e **nao e gerenciado
+por Blueprint**. O `render.yaml` do repositorio e referencia para uma migracao
+futura; quem manda hoje e o dashboard.
+
+| Item | Valor |
+| --- | --- |
+| Servico | `eftv` (`srv-dbm5o23m8hqs73eqi370`), Web Service Docker, Oregon |
+| Plano | `free` (1 instancia) |
+| Repositorio | `EvertonFagundes/eftv`, branch `main`, `rootDir=backend` |
+| Docker | `dockerfilePath=Dockerfile`, `dockerContext=.` (relativo a `backend/`) |
+| Auto-deploy | `commit` (ligado) |
+| Health check | vazio (a porta aberta ja valida o start) |
+| Banco | `DATABASE_URL` = pooler do Supabase, porta 6543 |
+
+Consequencia do `rootDir=backend`: **so mudancas dentro de `backend/` disparam
+deploy automatico**. Commits que so mexem em `web/`, `docs/`, `render.yaml` ou
+`.github/` aparecem como pulados (nao como falha). Para publicar mesmo assim,
+use deploy manual.
+
+Deploy manual pela CLI do Render:
+
+```powershell
+render deploys create srv-dbm5o23m8hqs73eqi370 --confirm
+```
+
+Variaveis de versao do app no dashboard (fallback quando o feed do GitHub
+falha): `APP_LATEST_VERSION_CODE=64`, `APP_LATEST_VERSION_NAME=1.5.39`,
+`APP_APK_URL=.../v1.5.39/eftv-v1.5.39.apk`.
+
 ### Arquivos que mudam em cada etapa
 
 | Etapa | Arquivos |
@@ -517,3 +562,8 @@ abrir. O valor correto nao tem barra final:
 | 2026-11-08 | Etapa 3 concluida: secrets configurados e primeira execucao real do backup gerou o artefato cifrado |
 | 2026-11-09 | Preco definido em R$ 19,90/mes; plano unico "Mensal" com 1 aparelho e 1 stream, criado por `app/services/plans.py` e migration `004` |
 | 2026-11-09 | Webhook do Mercado Pago valida `x-signature`, trata eventos reais de preapproval/cobranca e retorna para `checkout.html` |
+| 2026-12-08 | Postgres free do Render expirou (apagamento em 20/12); producao confirmada no Supabase (17 usuarios, 21 assinaturas, 20,12 MB, alembic 008) |
+| 2026-12-08 | `render.yaml` deixa de declarar `eftv-db` e o `fromDatabase`; `DATABASE_URL` vira `sync: false` (servico nao e gerenciado por Blueprint; arquivo e referencia futura) |
+| 2026-12-08 | Diagnostico pela API do Render: `rootDir=backend` explica os deploys "pulados" em commits de `web/`, `docs/` e `render.yaml`; deploy manual do `0a992d3` concluido as 23:28 UTC |
+| 2026-12-08 | Variaveis de versao do app no Render atualizadas para 1.5.39 (64) e APK `v1.5.39` (antes 1.5.28/53) |
+| 2026-12-08 | Backup cifrado gerado e baixado para o PC (`eftv-20261208-083818.dump.gpg`, 8,16 MB) |
