@@ -23,6 +23,7 @@ from collections import Counter
 from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 from jose import jwt
@@ -573,7 +574,7 @@ def montar_catalogo(
     itens: Iterable[dict[str, str]],
 ) -> tuple[
     list[dict[str, object]],
-    dict[str, dict[str, object]],
+    dict[str, dict[str, Any]],
     list[dict[str, object]],
     dict[str, str],
 ]:
@@ -585,7 +586,7 @@ def montar_catalogo(
     da playlist, como a tela de categorias do Android.
     """
     canais: list[dict[str, object]] = []
-    series: dict[str, dict[str, object]] = {}
+    series: dict[str, dict[str, Any]] = {}
     refs: dict[str, str] = {}
     total = 0
 
@@ -648,7 +649,7 @@ def montar_catalogo(
         )
 
     for chave, serie in series.items():
-        episodios = sorted(serie["eps"].values())  # type: ignore[union-attr]
+        episodios = sorted(serie["eps"].values())
         canais.append(
             {
                 "slug": "s" + hashlib.sha256(chave.encode("utf-8")).hexdigest()[:10],

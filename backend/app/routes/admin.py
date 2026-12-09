@@ -1,4 +1,4 @@
-﻿# routes/admin.py - Rotas administrativas
+# routes/admin.py - Rotas administrativas
 import logging
 from datetime import UTC, datetime, timedelta
 from uuid import UUID

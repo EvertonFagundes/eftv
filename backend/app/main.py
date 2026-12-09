@@ -101,10 +101,12 @@ async def _warm_catalog() -> None:
 
         async with get_db_context() as db:
             dados = await catalog_service.get_catalogo(db, None)
+        canais = dados.get("canais")
+        categorias = dados.get("categorias")
         logger.info(
             "Catalogo aquecido: %s cards, %s grupos",
-            len(dados.get("canais") or []),
-            len(dados.get("categorias") or []) - 1,
+            len(canais) if isinstance(canais, list) else 0,
+            (len(categorias) - 1) if isinstance(categorias, list) else 0,
         )
     except Exception as exc:  # noqa: BLE001
         logger.warning("Falha ao aquecer o catalogo (%s)", exc.__class__.__name__)

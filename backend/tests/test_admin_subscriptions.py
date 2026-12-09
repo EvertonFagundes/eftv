@@ -77,7 +77,7 @@ def make_subscription(user, plan, *, days=10, status="active", **kwargs) -> Subs
         plan_id=plan.id,
         status=status,
         current_period_start=agora - timedelta(days=30),
-        current_period_end=agora + timedelta(days=days),
+        current_period_end=agora + timedelta(days=days) - timedelta(minutes=1),
         **kwargs,
     )
 
@@ -130,7 +130,10 @@ async def test_extend_expired_subscription_reactivates_access():
     session = FakeSession((sub, user, plan))
 
     payload = await admin.extend_subscription(
-        sub.id, admin.ExtendRequest(days=30), admin=SimpleNamespace(email="dono@eftv.com"), db=session
+        sub.id,
+        admin.ExtendRequest(days=30),
+        admin=SimpleNamespace(email="dono@eftv.com"),
+        db=session,
     )
 
     assert session.commits == 1

@@ -653,7 +653,9 @@ async def get_series_render(
     serie = catalog_service.get_serie(key)
     if not serie:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Serie nao encontrada.")
-    episodios = serie.get("eps") or []
+    episodios = serie.get("eps")
+    if not isinstance(episodios, list):
+        episodios = []
     return SerieResponse(
         serieKey=key,
         nome=str(serie.get("title") or ""),
