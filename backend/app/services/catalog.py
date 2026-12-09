@@ -22,6 +22,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from urllib.parse import urljoin, urlsplit
 
 from jose import jwt
@@ -258,9 +259,24 @@ def _classificar_grupo(grupo: str) -> str | None:
     return None
 
 
+_TIPO_GRUPO_CACHE: dict[str, str | None] = {}
+
+
+def _tipo_do_grupo(grupo: str) -> str | None:
+    """Cache do tipo por group-title.
+
+    A maioria dos 334k itens pertence a poucos grupos com sinal forte
+    ("Canais | ...", "Filmes | ...", "Series | ..."). Evita refazer a
+    classificacao e o strip de acento item a item no Render free.
+    """
+    if grupo not in _TIPO_GRUPO_CACHE:
+        _TIPO_GRUPO_CACHE[grupo] = _classificar_grupo(grupo)
+    return _TIPO_GRUPO_CACHE[grupo]
+
+
 def classificar_tipo(grupo: str, nome: str, url: str) -> str:
     """Classifica em canal, filme ou serie (mesma regra do Android)."""
-    tipo = _classificar_grupo(grupo)
+    tipo = _tipo_do_grupo(grupo)
     if tipo is not None:
         return tipo
 
@@ -340,6 +356,8 @@ def limpar_cache() -> None:
     _REFS.clear()
     _REFS_TEMP.clear()
     _CACHE_CATEGORIA.clear()
+    _TIPO_GRUPO_CACHE.clear()
+    normalizar_grupo.cache_clear()
 
 
 def create_stream_token(user_id: str, ttl_seconds: int | None = None) -> tuple[str, int]:
@@ -388,6 +406,7 @@ def _registrar_ref_temporaria(url: str) -> str:
     return ref
 
 
+@lru_cache(maxsize=8192)
 def normalizar_grupo(valor: str) -> str:
     texto = unicodedata.normalize("NFD", valor or "")
     texto = "".join(ch for ch in texto if unicodedata.category(ch) != "Mn")
