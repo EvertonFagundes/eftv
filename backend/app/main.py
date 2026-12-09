@@ -11,7 +11,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import settings
-from app.database import close_db, init_db
+from app.database import close_db, get_db_context, init_db
 from app.routes import (
     admin_router,
     app_router,
@@ -87,6 +87,29 @@ async def _run_playlist_probe(app: FastAPI) -> None:
     await _probe_playlist_once(app)
 
 
+async def _warm_catalog() -> None:
+    """Monta o catalogo agrupado em segundo plano apos o boot.
+
+    A playlist completa tem ~334k itens e o Render free tem 0.1 CPU: montar
+    isso dentro do primeiro request estouraria o tempo do navegador. Aqui a
+    montagem roda uma vez, numa thread, e os requests seguintes reaproveitam
+    o catalogo em memoria.
+    """
+    await asyncio.sleep(3)
+    try:
+        from app.services import catalog as catalog_service
+
+        async with get_db_context() as db:
+            dados = await catalog_service.get_catalogo(db, None)
+        logger.info(
+            "Catalogo aquecido: %s cards, %s grupos",
+            len(dados.get("canais") or []),
+            len(dados.get("categorias") or []) - 1,
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Falha ao aquecer o catalogo (%s)", exc.__class__.__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
@@ -101,6 +124,11 @@ async def lifespan(app: FastAPI):
         probe_task = asyncio.create_task(_run_playlist_probe(app))
     else:
         app.state.playlist_probe = {"state": "not_configured"}
+
+    # Aquece o catalogo agrupado assim que a instancia sobe (fora do request).
+    warm_task = None
+    if (settings.IPTV_PLAYLIST_URL or "").strip():
+        warm_task = asyncio.create_task(_warm_catalog())
 
     # Agenda tasks periódicas
     scheduler.add_job(check_expired_subscriptions, "interval", minutes=30, id="check_expired")
@@ -131,6 +159,10 @@ async def lifespan(app: FastAPI):
         probe_task.cancel()
         with suppress(asyncio.CancelledError):
             await probe_task
+    if warm_task is not None:
+        warm_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await warm_task
     scheduler.shutdown()
     await close_db()
 
@@ -145,7 +177,7 @@ app = FastAPI(
 )
 
 # GZip compression
-app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
 
 # Corpo maximo antes de qualquer parsing (webhook/JSON). Fica dentro do CORS
 # para a resposta 413 tambem sair com os cabecalhos de origem.

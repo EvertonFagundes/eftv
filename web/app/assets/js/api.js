@@ -279,6 +279,14 @@
       return request("/player/catalogo", { auth: true, timeout: 130000 });
     },
 
+    // Episódios de uma série agrupada (o catálogo traz só um card por série).
+    async seriesRender(serieKey) {
+      return request("/player/series?key=" + encodeURIComponent(serieKey), {
+        auth: true,
+        timeout: 60000,
+      });
+    },
+
     // Renova só o token curto do proxy, sem baixar o catálogo de novo.
     async tokenCatalogo() {
       return request("/player/catalogo/token", { auth: true, timeout: 20000 });

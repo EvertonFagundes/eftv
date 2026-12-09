@@ -3,12 +3,11 @@ import hashlib
 import logging
 import uuid
 from datetime import UTC, datetime
-from typing import cast
 from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -531,11 +530,26 @@ async def stop_playback(
 
 class CatalogoResponse(BaseModel):
     canais: list[dict[str, object]]
-    categorias: list[dict[str, str]]
+    categorias: list[dict[str, object]]
     atualizadoEm: str  # noqa: N815 - contrato JSON com o PWA
     streamToken: str  # noqa: N815
     streamTokenExp: int  # noqa: N815
     proxy: str
+
+
+class SerieEpisodio(BaseModel):
+    temporada: int
+    episodio: int
+    ref: str
+    streamType: str  # noqa: N815
+
+
+class SerieResponse(BaseModel):
+    serieKey: str  # noqa: N815
+    nome: str
+    grupo: str
+    logo: str
+    episodios: list[SerieEpisodio]
 
 
 class CatalogoTokenResponse(BaseModel):
@@ -592,13 +606,17 @@ async def get_catalogo_render(
         )
     token, expira = catalog_service.create_stream_token(str(subscription.user_id))
     base = _base_publica(request)
-    return CatalogoResponse(
-        canais=cast(list[dict[str, object]], dados.get("canais") or []),
-        categorias=cast(list[dict[str, str]], dados.get("categorias") or []),
-        atualizadoEm=str(dados.get("atualizadoEm") or ""),
-        streamToken=token,
-        streamTokenExp=expira,
-        proxy=base + "/player/proxy",
+    # JSONResponse evita a validacao Pydantic de ~57 mil cards a cada abertura;
+    # o contrato continua documentado por CatalogoResponse.
+    return JSONResponse(
+        content={
+            "canais": dados.get("canais") or [],
+            "categorias": dados.get("categorias") or [],
+            "atualizadoEm": str(dados.get("atualizadoEm") or ""),
+            "streamToken": token,
+            "streamTokenExp": expira,
+            "proxy": base + "/player/proxy",
+        }
     )
 
 
@@ -611,6 +629,47 @@ async def get_catalogo_token(
     del device_id
     token, expira = catalog_service.create_stream_token(str(subscription.user_id))
     return CatalogoTokenResponse(streamToken=token, streamTokenExp=expira)
+
+
+@router.get("/series", response_model=SerieResponse)
+async def get_series_render(
+    key: str = Query(..., min_length=1, max_length=200),
+    subscription: Subscription = Depends(get_current_active_subscription),
+    device_id: str = Depends(get_device_id),
+    db: AsyncSession = Depends(get_db),
+):
+    """Episodios de uma serie agrupada (entregues sob demanda, como no Android).
+
+    O catalogo leva so um card por serie. Ao abrir a serie, o PWA busca os
+    episodios aqui para nao carregar centenas de milhares de itens de uma vez.
+    """
+    del device_id
+    dados = await catalog_service.get_catalogo(db, subscription)
+    if not dados.get("canais"):
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Catalogo indisponivel no momento. Tente novamente em instantes.",
+        )
+    serie = catalog_service.get_serie(key)
+    if not serie:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Serie nao encontrada.")
+    episodios = serie.get("eps") or []
+    return SerieResponse(
+        serieKey=key,
+        nome=str(serie.get("title") or ""),
+        grupo=str(serie.get("group") or ""),
+        logo=str(serie.get("logo") or ""),
+        episodios=[
+            SerieEpisodio(
+                temporada=int(ep[0]),
+                episodio=int(ep[1]),
+                ref=str(ep[2]),
+                streamType=str(ep[3]),
+            )
+            for ep in episodios
+            if isinstance(ep, list | tuple) and len(ep) >= 4
+        ],
+    )
 
 
 @router.get("/proxy")

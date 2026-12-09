@@ -477,7 +477,9 @@
     const progresso = Math.max(0, Math.min(100, Number(opcoes.progresso) || 0));
     const hue = hueDoNome(item.nome || "EFTV");
     const qualidade = qualidadeDoItem(item);
-    const episodios = Array.isArray(item.episodios) ? item.episodios.length : 0;
+    const episodios = Array.isArray(item.episodios) && item.episodios.length
+      ? item.episodios.length
+      : Number(item.totalEpisodios) || 0;
     const inicial = (item.nome || "?").charAt(0).toUpperCase();
     const capaSerie = ehSerie(item) && window.EFTV_SERIES_COVER
       ? window.EFTV_SERIES_COVER.titleOf(item)
@@ -729,9 +731,7 @@
   function renderChips(container, kind) {
     if (!container) return;
     container.innerHTML = "";
-    const cats = kind === "ao-vivo"
-      ? (catalog.categorias || []).filter((c) => c.id !== "todos" && (c.id !== "adultos" || state.settings.adulto))
-      : categoriasComItens(kind);
+    const cats = categoriasComItens(kind);
 
     const todos = document.createElement("button");
     todos.type = "button";
@@ -945,10 +945,42 @@
   };
 
   function iconeCategoria(id) {
-    return ICONES_CATEGORIA[id] || "category";
+    const chave = String(id || "");
+    if (ICONES_CATEGORIA[chave]) return ICONES_CATEGORIA[chave];
+    // Categorias do Render são os grupos reais ("g:series | netflix").
+    const texto = normalizar(chave.replace(/^g:/, ""));
+    if (/(^|\|)\s*(serie|series|novela|anime|dorama)/.test(texto) || texto.includes("series")) return "series";
+    if (texto.includes("filme") || texto.includes("cinema") || texto.includes("legendad")) return "film";
+    if (texto.includes("esport")) return "sports";
+    if (texto.includes("noticia") || texto.includes("jornal")) return "news";
+    if (texto.includes("infantil") || texto.includes("desenho") || texto.includes("crian")) return "kids";
+    if (texto.includes("document")) return "doc";
+    if (texto.includes("music")) return "music";
+    if (texto.includes("religio")) return "religion";
+    if (texto.includes("adult") || texto.includes("xxx")) return "lock";
+    if (texto.includes("aberto")) return "tv";
+    if (texto.includes("24h") || texto.includes("24 horas")) return "clock";
+    return "category";
   }
   function estiloCategoria(id) {
-    const cor = CORES_CATEGORIA[id] || "#2f9bff";
+    const chave = String(id || "");
+    const cor = CORES_CATEGORIA[chave] || (() => {
+      const icone = iconeCategoria(chave);
+      const porIcone = {
+        film: "#e74c3c",
+        series: "#9b59b6",
+        sports: "#27ae60",
+        news: "#3498db",
+        kids: "#f39c12",
+        doc: "#90a4ae",
+        music: "#00c853",
+        religion: "#b8860b",
+        lock: "#8ba7c7",
+        tv: "#1abc9c",
+        clock: "#e67e22",
+      };
+      return porIcone[icone] || "#2f9bff";
+    })();
     return `--cat-color:${cor};--cat-bg:${cor}22`;
   }
 
@@ -1658,9 +1690,25 @@
     }
   }
 
-  function abrirPlayer(item) {
+  async function abrirPlayer(item) {
     if (item.tipo === "serie" && Array.isArray(item.episodios) && item.episodios.length) {
       abrirSerie(item);
+      return;
+    }
+    // Catálogo do Render: série vem como um card só. Busca os episódios agora.
+    if (item.tipo === "serie" && item.serieKey && !item.aoVivo) {
+      mostrarToast("Carregando episódios…");
+      try {
+        const episodios = await catalog.fonteSerie(item.serieKey);
+        if (!episodios.length) {
+          mostrarToast("Esta série não tem episódios disponíveis.");
+          return;
+        }
+        item.episodios = episodios;
+        abrirSerie(item);
+      } catch (erro) {
+        mostrarToast(erro.message || "Não foi possível carregar os episódios.");
+      }
       return;
     }
     if (ehFilme(item) && !item.aoVivo) {
@@ -1758,7 +1806,7 @@
 
     // Sem URL no item (catálogo local ou Render): resolve pelo slug/ref.
     // A URL real do provedor nunca vai ao navegador.
-    if (!streamUrl && item.slug) {
+    if (!streamUrl && (item.slug || item.ref)) {
       try {
         const fonte = await catalog.fonteItem(item);
         if (fonte && fonte.url) {

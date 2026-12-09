@@ -67,16 +67,54 @@ def test_catalogo_nao_expoe_url_e_usa_ref_estavel():
 
     assert len(canais) == 3
     assert all("url" not in canal for canal in canais)
-    assert all(canal["ref"] for canal in canais)
-    assert canais[0]["categoria"] == "abertos"
+    # Series viram um card unico, sem ref: o episodio e buscado sob demanda.
+    com_ref = [canal for canal in canais if canal.get("ref")]
+    series = [canal for canal in canais if canal.get("serieKey")]
+    assert len(com_ref) == 2
+    assert len(series) == 1
+
+    assert canais[0]["categoria"] == "g:canais | abertos"
     assert canais[0]["aoVivo"] is True
-    assert canais[1]["categoria"] == "filmes"
+    assert canais[1]["categoria"] == "g:filmes | acao"
     assert canais[1]["streamType"] == "mp4"
-    assert canais[2]["categoria"] == "series"
+    assert canais[2]["categoria"] == "g:series | drama"
+    assert canais[2]["tipo"] == "serie"
+    assert canais[2]["totalEpisodios"] == 1
+    assert canais[2]["temporadas"] == 1
 
     # A ref e estavel e resolve de volta no servidor.
     assert catalog.url_ref("https://provider.example/live/globo.m3u8") == canais[0]["ref"]
     assert catalog._REFS[canais[0]["ref"]] == "https://provider.example/live/globo.m3u8"
+
+
+def test_catalogo_agrupa_series_e_categorias_por_grupo():
+    playlist = """#EXTM3U
+#EXTINF:-1 group-title="Series | Drama",The Walking Dead S01E01 Pilot
+https://provider.example/serie/1.mkv
+#EXTINF:-1 group-title="Series | Drama",The Walking Dead S01E02
+https://provider.example/serie/2.mkv
+#EXTINF:-1 group-title="Series | Drama",The Walking Dead S02E01
+https://provider.example/serie/3.mkv
+#EXTINF:-1 group-title="Canais | Abertos",Globo
+https://provider.example/live/globo.m3u8
+"""
+    canais, series, categorias, refs = catalog.montar_catalogo(catalog.parse_m3u(playlist))
+
+    # Tres episodios + 1 canal = 2 cards de topo.
+    assert len(canais) == 2
+    serie = next(c for c in canais if c.get("serieKey"))
+    assert serie["totalEpisodios"] == 3
+    assert serie["temporadas"] == 2
+    assert len(series[serie["serieKey"]]["eps"]) == 3
+
+    ids = [cat["id"] for cat in categorias]
+    assert "todos" in ids
+    assert "g:series | drama" in ids
+    assert "g:canais | abertos" in ids
+    # Cada grupo real vira uma categoria, com contagem de cards.
+    do_grupo = next(cat for cat in categorias if cat["id"] == "g:series | drama")
+    assert do_grupo["total"] == 1
+    assert len(refs) == 4
 
 
 def test_categorizar_grupo():
@@ -143,6 +181,27 @@ def test_catalogo_render_devolve_canais_sem_url(monkeypatch):
     assert all("url" not in canal for canal in body["canais"])
 
 
+def test_catalogo_render_monta_grupos_e_series(monkeypatch):
+    async def bruto(db, subscription):
+        return PLAYLIST.encode("utf-8"), "2026-11-29T02:44:59+00:00"
+
+    monkeypatch.setattr(catalog, "_carregar_bruto", bruto)
+
+    response = build_client().get("/player/catalogo", headers=DEVICE_HEADERS)
+
+    assert response.status_code == status.HTTP_200_OK
+    body = response.json()
+    assert len(body["canais"]) == 3
+    categorias = {categoria["id"]: categoria for categoria in body["categorias"]}
+    assert "g:canais | abertos" in categorias
+    assert "g:filmes | acao" in categorias
+    assert "g:series | drama" in categorias
+    serie = next(canal for canal in body["canais"] if canal.get("serieKey"))
+    assert serie["tipo"] == "serie"
+    assert serie["totalEpisodios"] == 1
+    assert "ref" not in serie
+
+
 def test_catalogo_vazio_responde_503(monkeypatch):
     async def sem_canais(db, subscription):
         return {"canais": [], "categorias": [], "atualizadoEm": "", "erro": "sem_playlist"}
@@ -152,6 +211,46 @@ def test_catalogo_vazio_responde_503(monkeypatch):
     response = build_client().get("/player/catalogo", headers=DEVICE_HEADERS)
 
     assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+
+
+def test_series_entrega_episodios_agrupados(monkeypatch):
+    # Monta o indice interno de series e finge que o catalogo esta pronto.
+    catalog.montar_canais(catalog.parse_m3u(PLAYLIST))
+
+    async def pronto(db, subscription):
+        return {"canais": [{"slug": "s"}], "categorias": [], "atualizadoEm": ""}
+
+    monkeypatch.setattr(catalog, "get_catalogo", pronto)
+
+    response = build_client().get(
+        "/player/series",
+        params={"key": "the walking dead"},
+        headers=DEVICE_HEADERS,
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    body = response.json()
+    assert body["nome"] == "The Walking Dead"
+    assert len(body["episodios"]) == 1
+    episodio = body["episodios"][0]
+    assert episodio["temporada"] == 1
+    assert episodio["episodio"] == 1
+    assert episodio["ref"]
+
+
+def test_series_desconhecida_responde_404(monkeypatch):
+    async def pronto(db, subscription):
+        return {"canais": [{"slug": "s"}], "categorias": [], "atualizadoEm": ""}
+
+    monkeypatch.setattr(catalog, "get_catalogo", pronto)
+
+    response = build_client().get(
+        "/player/series",
+        params={"key": "nao existe"},
+        headers=DEVICE_HEADERS,
+    )
+
+    assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 def test_catalogo_exige_assinatura_ativa():

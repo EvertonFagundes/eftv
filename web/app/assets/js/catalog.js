@@ -303,32 +303,47 @@
       categorias.push({
         id,
         nome: cat.nome || cat.name || id,
+        grupo: cat.grupo || cat.group || "",
+        total: Number(cat.total) || 0,
         icone: cat.icone || cat.icon || ICONES_CATEGORIA[id] || "📺",
       });
     });
 
     const canais = (dados.canais || []).map((canal, indice) => {
-      const categoria = String(canal.categoria || "outros");
-      const tipo = tipoDoCanalLocal(canal);
+      const grupo = canal.grupo || canal.group || "";
+      const categoria = String(canal.categoria || "");
+      // O backend já classifica e agrupa as séries (um card por série). Usa o
+      // tipo/aoVivo entregues; o fallback antigo vale para catálogos legados.
+      const tipo = canal.tipo || tipoDoCanalLocal(canal);
       const nome = canal.nome || canal.name || "Canal " + (indice + 1);
       const slug = canal.slug || "render-" + indice;
       return {
         id: "r" + slug,
         nome,
         slug,
-        grupo: canal.grupo || canal.group || "",
+        grupo,
         categoria,
-        aoVivo: tipo === "canal",
+        aoVivo: canal.aoVivo != null ? !!canal.aoVivo : tipo === "canal",
         tipo,
         streamType: canal.streamType || null,
-        adulto: categoria === "adultos" || ehAdulto({ nome, grupo: canal.grupo, categoria }),
+        adulto: ehAdulto({ nome, grupo, categoria }),
         logo: canal.logo || null,
         url: null,
         local: false,
         remoto: true,
         ref: canal.ref || null,
+        serieKey: canal.serieKey || null,
+        totalEpisodios: Number(canal.totalEpisodios) || 0,
+        temporadas: Number(canal.temporadas) || 0,
       };
     });
+
+    // Categoria virtual de emissoras abertas (mesma regra do app Android).
+    // Se a playlist já tem um grupo "Abertos", não duplica a entrada.
+    const jaTemAbertos = categorias.some((cat) => normalizar(cat.nome) === "abertos");
+    if (!jaTemAbertos && !vistos.has("abertos") && canais.some((c) => ehAberto(c))) {
+      categorias.splice(1, 0, { id: "abertos", nome: "Abertos", icone: "📡" });
+    }
 
     return { canais, categorias };
   }
@@ -345,6 +360,7 @@
     erroRender: null,
     fonte: null,
     _mapa: new Map(),
+    _porCat: new Map(),
 
     async carregar(forcar = false) {
       // Usa cache local por 6h (igual ao app Android). O catálogo real fica
@@ -370,7 +386,7 @@
       if (
         !forcar &&
         cache &&
-        cache.version === 3 &&
+        cache.version === 4 &&
         cache.salvoEm &&
         !cache.demo &&
         (mesmaVersao || dentroDaJanela) &&
@@ -414,7 +430,7 @@
           versaoFonte = dados.atualizadoEm || "";
         }
         await store.setCatalogCacheAsync({
-          version: 3,
+          version: 4,
           fonte: dados.fonte,
           canais: semCredenciais(this.canais),
           categorias: this.categorias,
@@ -471,7 +487,7 @@
           );
           if (
             cache &&
-            cache.version === 3 &&
+            cache.version === 4 &&
             cache.sanitizado &&
             cache.fonte === "local" &&
             cache.seriesAgrupadas === true &&
@@ -502,7 +518,7 @@
           true
         );
         await store.setCatalogCacheAsync({
-          version: 3,
+          version: 4,
           fonte: "local",
           canais: semCredenciais(this.canais),
           categorias: this.categorias,
@@ -720,9 +736,17 @@
 
     _indexar() {
       this._mapa = new Map();
+      this._porCat = new Map();
       this.canais.forEach((item) => {
         this._mapa.set(String(item.id), item);
         (item.episodios || []).forEach((ep) => this._mapa.set(String(ep.id), ep));
+        const chaveCategoria = item.categoria || "";
+        let lista = this._porCat.get(chaveCategoria);
+        if (!lista) {
+          lista = [];
+          this._porCat.set(chaveCategoria, lista);
+        }
+        lista.push(item);
       });
     },
 
@@ -764,6 +788,37 @@
       return this.fonteLocal(item && item.slug);
     },
 
+    /**
+     * Busca os episódios de uma série agrupada no Render. O catálogo leva só
+     * um card por série; os episódios chegam ao abrir a série.
+     */
+    async fonteSerie(serieKey) {
+      if (!serieKey || !window.EFTV_API || !window.EFTV_API.seriesRender) {
+        throw new Error("Série indisponível no catálogo do servidor.");
+      }
+      const dados = await window.EFTV_API.seriesRender(serieKey);
+      const lista = Array.isArray(dados && dados.episodios) ? dados.episodios : [];
+      return lista.map((ep) => ({
+        id: `${serieKey}:${ep.temporada}:${ep.episodio}`,
+        nome: `${(dados && dados.nome) || "Série"} — T${ep.temporada} E${ep.episodio}`,
+        slug: `ep-${ep.temporada}x${ep.episodio}-${String(ep.ref || "").slice(0, 8)}`,
+        grupo: (dados && dados.grupo) || "",
+        categoria: null,
+        tipo: "serie",
+        aoVivo: false,
+        streamType: ep.streamType || "hls",
+        episodioTitulo: "",
+        temporada: Number(ep.temporada) || 1,
+        episodio: Number(ep.episodio) || 0,
+        logo: (dados && dados.logo) || null,
+        url: null,
+        local: false,
+        remoto: true,
+        ref: ep.ref || null,
+        adulto: false,
+      }));
+    },
+
     // ---------- Consultas ----------
     todos() {
       return this.canais.slice();
@@ -788,7 +843,10 @@
     porCategoria(id) {
       if (!id || id === "todos") return this.todos();
       if (id === "abertos") return this.abertos();
-      return this.canais.filter((c) => c.categoria === id);
+      // Índice por categoria: as categorias reais são os grupos da playlist
+      // (até 105) e filtrar 57 mil cards 105 vezes travaria no celular.
+      const lista = this._porCat.get(id);
+      return lista || [];
     },
 
     buscar(termo) {

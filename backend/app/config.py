@@ -170,8 +170,9 @@ class Settings(BaseSettings):
     PLAYLIST_EXPIRY_CACHE_SECONDS: int = 6 * 60 * 60
     PLAYLIST_EXPIRY_TIMEOUT_SECONDS: float = 20.0
     # Catalogo sem URLs servido ao PWA (lista vem do Render, sem o PC ligado).
-    # O limite evita montar dezenas de MB de JSON numa instancia pequena.
-    CATALOG_MAX_CHANNELS: int = 50000
+    # O teto cobre a playlist inteira (~334k itens). Series sao agrupadas, o
+    # que reduz o JSON final para ~16 MB (com GZip, ~3 MB).
+    CATALOG_MAX_CHANNELS: int = 400000
     # Token curto usado so no proxy de streams do catalogo (nao abre a API).
     CATALOG_STREAM_TOKEN_TTL_SECONDS: int = 6 * 60 * 60
     # Tempo de leitura do stream no proxy (filmes longos podem demorar).
