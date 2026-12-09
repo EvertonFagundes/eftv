@@ -209,8 +209,8 @@ def parse_series(nome: str) -> tuple[str, str, int, int, str] | None:
     # Um nome como "4X4 Sob Medida S02E10" tem dois marcadores: "4X4" (que
     # parece 4x4) e "S02E10". O primeiro nao deixa titulo e por isso e
     # descartado; o proximo marcador valido agrupa o episodio corretamente.
-    for match in _SERIES_MARK.finditer(texto):
-        grupos = match.groupdict()
+    for achado in _SERIES_MARK.finditer(texto):
+        grupos = achado.groupdict()
         if grupos.get("s1"):
             temporada, episodio = int(grupos["s1"]), int(grupos["e1"])
         elif grupos.get("s2"):
@@ -219,7 +219,7 @@ def parse_series(nome: str) -> tuple[str, str, int, int, str] | None:
             temporada, episodio = int(grupos["s3"]), int(grupos["e3"])
         else:
             temporada, episodio = 1, int(grupos["e4"])
-        titulo = _limpar_titulo(texto[: match.start()])
+        titulo = _limpar_titulo(texto[: achado.start()])
         if not titulo:
             continue
         return (
@@ -227,7 +227,7 @@ def parse_series(nome: str) -> tuple[str, str, int, int, str] | None:
             chave_serie(titulo),
             temporada,
             episodio,
-            _limpar_titulo_episodio(texto[match.end() :]),
+            _limpar_titulo_episodio(texto[achado.end() :]),
         )
 
     # "Serie X - Temporada 2" (temporada completa, sem episodio).
