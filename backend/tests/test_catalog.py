@@ -117,6 +117,18 @@ https://provider.example/live/globo.m3u8
     assert len(refs) == 4
 
 
+def test_serie_com_prefixo_numerico_usa_o_marcador_correto():
+    # "4X4" parece o formato 4x4, mas nao deixa titulo; o S02E10 vale.
+    assert catalog.parse_series("4X4 Sob Medida S02E10") == (
+        "4X4 Sob Medida",
+        "4x4 sob medida",
+        2,
+        10,
+        "",
+    )
+    assert catalog.parse_series("4x4 S01E02") == ("4x4", "4x4", 1, 2, "")
+
+
 def test_categorizar_grupo():
     assert catalog.categorizar_grupo("Canais | Esportes") == "esportes"
     assert catalog.categorizar_grupo("Filmes | Infantil") == "infantil"
