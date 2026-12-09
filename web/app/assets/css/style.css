@@ -43,6 +43,8 @@
   --radius-xl: 28px;
 
   --appbar-height: 56px;
+  /* Largura máxima do conteúdo; cresce em telas grandes (ver media queries). */
+  --content-max: 1180px;
   --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --shadow-1: 0 4px 16px rgba(0, 0, 0, 0.28);
   --shadow-2: 0 14px 38px rgba(0, 0, 0, 0.42);
@@ -92,7 +94,7 @@ ul { padding: 0; }
    ============================================================ */
 .app-shell {
   width: 100%;
-  max-width: 1180px;
+  max-width: var(--content-max);
   min-height: 100vh;
   margin: 0 auto;
   padding-bottom: calc(24px + env(safe-area-inset-bottom));
@@ -220,7 +222,7 @@ ul { padding: 0; }
    ============================================================ */
 .search-field {
   width: calc(100% - 32px);
-  max-width: 960px;
+  max-width: var(--content-max);
   height: 50px;
   margin: 10px auto 0;
   padding: 0 8px 0 14px;
@@ -257,7 +259,7 @@ ul { padding: 0; }
    ============================================================ */
 .kind-tabs {
   width: calc(100% - 24px);
-  max-width: 960px;
+  max-width: var(--content-max);
   margin: 8px auto 0;
   display: flex;
   align-items: center;
@@ -288,7 +290,7 @@ ul { padding: 0; }
    ============================================================ */
 .catalog-chrome {
   width: calc(100% - 32px);
-  max-width: 960px;
+  max-width: var(--content-max);
   margin: 10px auto 0;
   display: flex;
   align-items: center;
@@ -334,6 +336,8 @@ ul { padding: 0; }
   display: flex;
   gap: 8px;
   overflow-x: auto;
+  max-width: var(--content-max);
+  margin-inline: auto;
   padding: 9px 16px 2px;
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -364,7 +368,7 @@ ul { padding: 0; }
    Cabeçalho de telas secundárias
    ============================================================ */
 .view-heading {
-  max-width: 960px;
+  max-width: var(--content-max);
   margin: 0 auto;
   padding: 16px 16px 4px;
 }
@@ -378,7 +382,7 @@ ul { padding: 0; }
 .grid { width: 100%; }
 
 .grid-live {
-  max-width: 960px;
+  max-width: var(--content-max);
   margin: 0 auto;
   padding: 4px 8px 20px;
   display: flex;
@@ -388,7 +392,7 @@ ul { padding: 0; }
 
 .grid-posters,
 .grid-auto {
-  max-width: 1180px;
+  max-width: var(--content-max);
   margin: 0 auto;
   padding: 4px 12px 24px;
   display: grid;
@@ -680,7 +684,7 @@ ul { padding: 0; }
    ============================================================ */
 .continue-section {
   width: calc(100% - 32px);
-  max-width: 960px;
+  max-width: var(--content-max);
   margin: 10px auto 0;
 }
 .section-head {
@@ -792,7 +796,7 @@ ul { padding: 0; }
    Categorias
    ============================================================ */
 .grid-categorias {
-  max-width: 960px;
+  max-width: var(--content-max);
   margin: 0 auto;
   padding: 8px 16px 24px;
   display: grid;
@@ -884,7 +888,7 @@ ul { padding: 0; }
    Alertas / carregamento
    ============================================================ */
 .catalog-alert {
-  max-width: 960px;
+  max-width: var(--content-max);
   margin: 10px auto 0;
   padding: 12px 14px;
   display: flex;
@@ -906,7 +910,7 @@ ul { padding: 0; }
 .catalog-alert.erro strong { color: var(--error); }
 
 .catalog-loading {
-  max-width: 960px;
+  max-width: var(--content-max);
   margin: 10px auto 0;
   padding: 12px 14px;
   display: flex;
@@ -2043,7 +2047,7 @@ dialog.auth-modal::backdrop { background: var(--bg); }
 .overflow-menu {
   position: fixed;
   top: calc(var(--appbar-height) + env(safe-area-inset-top) - 4px);
-  right: max(8px, calc((100vw - 1180px) / 2 + 8px));
+  right: max(8px, calc((100vw - var(--content-max)) / 2 + 8px));
   z-index: 90;
   width: min(330px, calc(100vw - 16px));
   padding: 8px;
@@ -2204,6 +2208,77 @@ body.modo-tv .item-card--list { min-height: 84px; }
   .item-card--list { min-height: 80px; }
 }
 
+/* ============================================================
+   Telas grandes: o layout ocupa a largura disponível em vez de
+   ficar preso numa coluna de 1180px. As grades ganham colunas
+   conforme o espaço e os cards crescem junto.
+   ============================================================ */
+@media (min-width: 1280px) {
+  :root { --content-max: 1420px; }
+
+  /* Lista de canais: número de colunas segue a largura disponível. */
+  .grid-live {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    align-items: stretch;
+    max-width: var(--content-max);
+    gap: 12px;
+    /* Espaço extra à direita para a barra A-Z fixa. */
+    padding: 4px 34px 20px 14px;
+  }
+  .grid-live .item-card--list { min-height: 82px; }
+  .item-card--list .item-thumb { width: 116px; height: 66px; flex-basis: 116px; }
+  .item-card--list .item-nome { font-size: 1rem; }
+
+  /* Abas com largura própria: não esticam a linha inteira no desktop. */
+  .kind-tabs { justify-content: flex-start; }
+  .kind-tab { flex: 0 1 220px; }
+
+  .grid-posters,
+  .grid-auto { grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 16px; }
+
+  .serie-card { width: min(860px, 100%); }
+  .details-card { width: min(900px, 100%); }
+  .details-poster { width: 168px; flex-basis: 168px; }
+
+  .auth-screen { padding-top: 72px; }
+}
+
+@media (min-width: 1680px) {
+  :root { --content-max: 1680px; }
+
+  body { font-size: 16px; }
+  .search-field { height: 54px; }
+  .kind-tab { height: 44px; font-size: 0.9rem; }
+  .brand-name { font-size: 1.28rem; }
+  .brand-sub { font-size: 0.74rem; }
+  .brand-mark { width: 42px; height: 42px; flex-basis: 42px; }
+  .brand-mark .icon { width: 26px; height: 26px; }
+
+  .grid-live { gap: 14px; }
+  .grid-live .item-card--list { min-height: 88px; }
+  .item-card--list .item-thumb { width: 132px; height: 74px; flex-basis: 132px; }
+  .item-card--list .item-nome { font-size: 1.04rem; }
+
+  .grid-posters,
+  .grid-auto { grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 18px; }
+
+  .serie-card { width: min(940px, 100%); }
+  .details-card { width: min(980px, 100%); }
+  .details-poster { width: 190px; flex-basis: 190px; }
+}
+
+@media (min-width: 2100px) {
+  :root { --content-max: 1960px; }
+
+  .grid-posters,
+  .grid-auto { grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); }
+}
+
+@media (min-width: 2560px) {
+  :root { --content-max: 2360px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -2214,7 +2289,7 @@ body.modo-tv .item-card--list { min-height: 84px; }
 }
 
 /* ============================================================
-   Perfis (quem est� assistindo?) e estilo de legendas
+   Perfis (quem está assistindo?) e estilo de legendas
    ============================================================ */
 .profiles-card { width: min(760px, 100%); }
 .profiles-grid {
