@@ -1306,7 +1306,20 @@ class Handler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def end_headers(self) -> None:
-        """Cabecalhos de seguranca em toda resposta do servidor local."""
+        """Cabecalhos de seguranca e cache em toda resposta do servidor local."""
+        # HTML/JS/CSS do app local mudam quando o Termux e atualizado. Sem isso,
+        # o navegador pode reaproveitar a copia antiga por dias e o celular fica
+        # preso na versao anterior mesmo com os arquivos novos no disco.
+        try:
+            rota_cache = urlsplit(getattr(self, "path", "") or "").path
+        except ValueError:
+            rota_cache = getattr(self, "path", "") or ""
+        extensao_cache = os.path.splitext(rota_cache)[1].lower()
+        if not rota_cache.startswith(("/api/", "/player/")) and (
+            rota_cache in ("", "/")
+            or extensao_cache in (".html", ".js", ".css", ".webmanifest")
+        ):
+            self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
