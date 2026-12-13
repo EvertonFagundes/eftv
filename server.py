@@ -620,7 +620,9 @@ def filename_from_url(url: str) -> str:
     return name or "Playlist"
 
 
-def fetch_text(url: str, user_agent: str = "") -> tuple[str, str]:
+def fetch_text(
+    url: str, user_agent: str = "", timeout: int = FETCH_TIMEOUT
+) -> tuple[str, str]:
     headers = {
         "User-Agent": user_agent or USER_AGENT,
         "Accept": "application/x-mpegURL, application/vnd.apple.mpegurl, audio/x-mpegurl, text/plain, */*",
@@ -628,7 +630,7 @@ def fetch_text(url: str, user_agent: str = "") -> tuple[str, str]:
     }
     try:
         req = Request(url, headers=headers)
-        with novo_opener().open(req, timeout=FETCH_TIMEOUT) as resp:
+        with novo_opener().open(req, timeout=timeout) as resp:
             data = resp.read(MAX_PLAYLIST_BYTES + 1)
             if len(data) > MAX_PLAYLIST_BYTES:
                 raise FetchError(f"A playlist é maior que o limite de {MAX_PLAYLIST_MB} MB.")
@@ -1912,7 +1914,11 @@ class Handler(SimpleHTTPRequestHandler):
         if not is_http_url(url):
             raise ValueError("O link precisa começar com http:// ou https://.")
 
-        text, final_url = fetch_text(url, str(payload.get("user_agent", "")).strip())
+        text, final_url = fetch_text(
+            url,
+            str(payload.get("user_agent", "")).strip(),
+            timeout=PLAYLIST_TIMEOUT,
+        )
         nome_playlist, channels, truncada = parse_playlist_text(text, final_url, nome)
         if not channels:
             raise ValueError(
@@ -2047,7 +2053,11 @@ class Handler(SimpleHTTPRequestHandler):
             if not is_http_url(url):
                 raise ValueError("Esta playlist foi enviada por arquivo e não tem URL para atualizar.")
 
-            text, final_url = fetch_text(url, str(playlist.get("user_agent", "")).strip())
+            text, final_url = fetch_text(
+                url,
+                str(playlist.get("user_agent", "")).strip(),
+                timeout=PLAYLIST_TIMEOUT,
+            )
             _, channels, truncada = parse_playlist_text(text, final_url, playlist.get("name", ""))
             if not channels:
                 raise ValueError("A playlist não tem mais canais válidos.")
