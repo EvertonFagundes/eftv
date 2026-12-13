@@ -145,32 +145,46 @@
       // Sem rede ou sw.js indisponível: segue com o que já está instalado.
     }
 
-    if (registro.waiting) {
-      mostrarAtualizacao(registro.waiting);
+    // update() resolve antes de o download do novo sw.js começar. Espera ele
+    // aparecer como installing/waiting, senão a checagem manual diria "já está
+    // na última versão" enquanto a nova ainda está baixando.
+    const worker = await esperarNovaVersao(registro);
+    if (worker) {
+      // Guarda mesmo sem o banner na tela: o botão de Ajustes usa este worker.
+      atualizacaoDisponivel = worker;
+      mostrarAtualizacao(worker);
       return { atualizacao: true, suportado: true };
     }
 
-    if (registro.installing) {
-      const worker = registro.installing;
-      const instalado = await new Promise((resolve) => {
-        if (worker.state === "installed") return resolve(true);
-        if (worker.state === "redundant") return resolve(false);
-        const aoMudar = () => {
-          if (worker.state === "installed" || worker.state === "redundant") {
-            worker.removeEventListener("statechange", aoMudar);
-            resolve(worker.state === "installed");
-          }
-        };
-        worker.addEventListener("statechange", aoMudar);
-        setTimeout(() => resolve(worker.state === "installed"), 8000);
-      });
-      if (instalado && navigator.serviceWorker.controller) {
-        mostrarAtualizacao(worker);
-        return { atualizacao: true, suportado: true };
-      }
-    }
+    return { atualizacao: false, suportado: true };
+  }
 
-    return { atualizacao: !!registro.waiting, suportado: true };
+  async function esperarNovaVersao(registro, tempoMax = 6000) {
+    const inicio = Date.now();
+    while (Date.now() - inicio < tempoMax) {
+      if (registro.waiting) return registro.waiting;
+
+      const instalando = registro.installing;
+      if (instalando) {
+        if (instalando.state === "installed") return instalando;
+        if (instalando.state === "redundant") return null;
+        const pronto = await new Promise((resolve) => {
+          const aoMudar = () => {
+            if (instalando.state === "installed" || instalando.state === "redundant") {
+              instalando.removeEventListener("statechange", aoMudar);
+              resolve(instalando.state === "installed");
+            }
+          };
+          instalando.addEventListener("statechange", aoMudar);
+          setTimeout(() => resolve(instalando.state === "installed"), tempoMax);
+        });
+        if (pronto) return instalando;
+        return null;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    return registro.waiting || null;
   }
 
   window.EFTV_PWA = {
