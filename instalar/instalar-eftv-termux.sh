@@ -240,12 +240,20 @@ mkdir -p "$BIN"
 cat > "$BIN/eftv" <<EOF
 #!/data/data/com.termux/files/usr/bin/bash
 # Sobe a EFTV escutando na rede Wi-Fi e abre o navegador do Android.
+# Usa o script do repositorio (quando existe) para nunca deixar um servidor
+# velho rodando depois de uma atualizacao.
+if [ -f "$DEST/instalar/eftv-abrir.sh" ]; then
+  exec bash "$DEST/instalar/eftv-abrir.sh" "\$@"
+fi
 exec "$PYTHON" "$DEST/server.py" --lan --abrir "\$@"
 EOF
 
 cat > "$BIN/eftv-parar" <<EOF
 #!/data/data/com.termux/files/usr/bin/bash
 # Encerra a EFTV que estiver rodando neste aparelho.
+if [ -f "$DEST/instalar/eftv-parar.sh" ]; then
+  exec bash "$DEST/instalar/eftv-parar.sh" "\$@"
+fi
 exec "$PYTHON" "$DEST/server.py" --parar "\$@"
 EOF
 
@@ -310,13 +318,19 @@ cat > "$BIN/eftv-atualizar" <<EOF
 #!/data/data/com.termux/files/usr/bin/bash
 # Atualiza a copia do codigo da EFTV. Com git usa o repositorio; sem git
 # (instalacao pelo .zip) baixa o pacote novo, sem tocar em data/.
+if [ -f "$DEST/instalar/eftv-atualizar.sh" ]; then
+  exec bash "$DEST/instalar/eftv-atualizar.sh" "\$@"
+fi
 if [ -d "$DEST/.git" ] && command -v git >/dev/null 2>&1; then
-  exec git -C "$DEST" pull --ff-only
+  git config --global --add safe.directory "$DEST" >/dev/null 2>&1 || true
+  git -C "$DEST" fetch --depth=1 origin main && git -C "$DEST" reset --hard FETCH_HEAD
+  exit \$?
 fi
 exec "$PYTHON" "$DEST/instalar/atualizar.py" "$DEST"
 EOF
 
 chmod +x "$BIN/eftv" "$BIN/eftv-parar" "$BIN/eftv-servidor" "$BIN/eftv-fundo" "$BIN/eftv-atualizar"
+chmod +x "$DEST/instalar/eftv-abrir.sh" "$DEST/instalar/eftv-parar.sh" "$DEST/instalar/eftv-atualizar.sh" 2>/dev/null || true
 
 # ------------------------------------------------- iniciar com o aparelho
 # O Termux:Boot roda este script quando o Android lanca o aparelho.

@@ -12,6 +12,7 @@ Uso:
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -69,21 +70,43 @@ def baixar(destino: str) -> bool:
     return False
 
 
+def versao_no_disco(destino: str) -> str:
+    """Le a versao do app web que ficou gravada na pasta."""
+    caminho = os.path.join(destino, "web", "app", "assets", "js", "config.js")
+    try:
+        with open(caminho, encoding="utf-8") as arquivo:
+            texto = arquivo.read()
+    except OSError:
+        return ""
+    achado = re.search(r'APP_VERSION:\s*"([^"]+)"', texto)
+    return achado.group(1) if achado else ""
+
+
 def instalar(pacote: str, destino: str) -> int:
     with tempfile.TemporaryDirectory() as temporario:
         with zipfile.ZipFile(pacote) as z:
             z.extractall(temporario)
 
-        pastas = [p for p in os.listdir(temporario) if os.path.isdir(os.path.join(temporario, p))]
-        if not pastas:
-            print("  Pacote inesperado: nenhuma pasta na raiz.")
+        pastas = [
+            p for p in os.listdir(temporario) if os.path.isdir(os.path.join(temporario, p))
+        ]
+        # O zip pode vir como "eftv/" (pacote proprio) ou "eftv-main/" (GitHub).
+        raiz = next(
+            (
+                os.path.join(temporario, p)
+                for p in pastas
+                if os.path.isfile(os.path.join(temporario, p, "server.py"))
+            ),
+            "",
+        )
+        if not raiz:
+            print("  Pacote inesperado: nenhuma pasta com server.py.")
             return 1
-        raiz = os.path.join(temporario, pastas[0])
 
         copiados = 0
         for base, _dirs, arquivos in os.walk(raiz):
             relativo = os.path.relpath(base, raiz)
-            if relativo.split(os.sep)[0] == "data":
+            if relativo.split(os.sep)[0] in ("data", ".git"):
                 continue  # nunca sobrescreve a pasta de playlists
             alvo = destino if relativo == "." else os.path.join(destino, relativo)
             os.makedirs(alvo, exist_ok=True)

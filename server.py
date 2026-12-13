@@ -315,6 +315,22 @@ mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 VERSAO = "1.1"
+
+
+def versao_web() -> str:
+    """Versao do app web (web/app/assets/js/config.js) que esta no disco.
+
+    Serve de diagnostico: mostra na hora se a copia do Termux realmente foi
+    atualizada, sem depender do cache do navegador.
+    """
+    caminho = os.path.join(ROOT, "web", "app", "assets", "js", "config.js")
+    try:
+        with open(caminho, encoding="utf-8") as arquivo:
+            texto = arquivo.read()
+    except OSError:
+        return ""
+    achado = re.search(r'APP_VERSION:\s*"([^"]+)"', texto)
+    return achado.group(1) if achado else ""
 PROTOCOLO = "eftv"
 
 # Extensões de mídia em streaming: o proxy não precisa espiar o começo
@@ -1499,7 +1515,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
 
         if route in ("/health", "/api/health"):
-            self._send_json({"ok": True, "versao": VERSAO}, cors="publico")
+            self._send_json(
+                {"ok": True, "versao": VERSAO, "web": versao_web()}, cors="publico"
+            )
             return
 
         if route == "/api/status":
@@ -1522,6 +1540,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "ok": True,
                     "modo": "local",
                     "versao": VERSAO,
+                    "web": versao_web(),
                     "host": escuta,
                     "porta": self.server.server_address[1],
                     "urls": urls,
