@@ -61,6 +61,17 @@
     if (bannerAtualizacao) bannerAtualizacao.classList.add("hidden");
   }
 
+  /**
+   * Ativa a versão que está esperando e recarrega quando ela assume o
+   * controle. Devolve false quando não há nada pendente para aplicar.
+   */
+  function aplicarAtualizacao() {
+    if (!atualizacaoDisponivel) return false;
+    recarregarAoAtivar = true;
+    atualizacaoDisponivel.postMessage("SKIP_WAITING");
+    return true;
+  }
+
   window.addEventListener("beforeinstallprompt", (evento) => {
     evento.preventDefault(); // não mostra o prompt nativo automaticamente
     promptDiferido = evento;
@@ -164,6 +175,7 @@
 
   window.EFTV_PWA = {
     verificarAtualizacao,
+    aplicarAtualizacao,
     estaInstalado,
     abrirDialogo,
   };

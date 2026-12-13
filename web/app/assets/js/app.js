@@ -2988,7 +2988,15 @@
         try {
           const resultado = await pwa.verificarAtualizacao();
           if (resultado && resultado.atualizacao) {
-            mostrarToast("Nova versão encontrada. Use o aviso no topo para atualizar.");
+            // Aplica na hora: "Atualizar app" ativa o novo service worker e
+            // recarrega. O aviso no topo continua valendo como alternativa.
+            if (typeof pwa.aplicarAtualizacao === "function" && pwa.aplicarAtualizacao()) {
+              mostrarToast("Aplicando atualização…");
+            } else {
+              mostrarToast("Nova versão encontrada. Use o aviso no topo para atualizar.");
+            }
+          } else if (resultado && resultado.suportado === false) {
+            mostrarToast("Reabra o app para carregar a versão mais recente.");
           } else {
             mostrarToast("Você já está na última versão do EFTV.");
           }
