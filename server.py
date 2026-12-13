@@ -1461,7 +1461,9 @@ class Handler(SimpleHTTPRequestHandler):
         return self._origem_permitida(origin)
 
     def _error(self, message: str, status: int = 400) -> None:
-        self._send_json({"ok": False, "error": message}, status)
+        # CORS também no erro: o PWA publicado precisa ler a mensagem em vez de
+        # ver apenas "Failed to fetch" ao resolver um canal.
+        self._send_json({"ok": False, "error": message}, status, cors="publico")
 
     def _read_json(self) -> dict:
         try:

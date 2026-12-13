@@ -383,8 +383,14 @@
         !!(cache && cache.fonte === "local" && cache.fonteAtualizadaEm && versaoLocal) &&
         cache.fonteAtualizadaEm === versaoLocal;
       const dentroDaJanela = !!(cache && cache.salvoEm && Date.now() - cache.salvoEm < seisHoras);
+      // Com um servidor local ativo, o catálogo do Render não deve ser
+      // reaproveitado: os streams dele passam pelo Render, que o provedor
+      // bloqueia. Recarrega o catálogo do servidor local.
+      const prefereLocal =
+        !!(estadoLocal && estadoLocal.disponivel) && !!cache && cache.fonte !== "local";
       if (
         !forcar &&
+        !prefereLocal &&
         cache &&
         cache.version === 5 &&
         cache.seriesAgrupadas === true &&
@@ -554,22 +560,30 @@
       // Caminho seguro: o servidor local busca a playlist no backend e devolve
       // um catálogo sem URLs. A M3U e as credenciais nunca chegam ao navegador.
       if (temSessao && source && source.importarBackend) {
+        let temLocal = false;
         try {
           const estado = await source.detectar();
-          if (estado.disponivel) {
-            // Só reimporta a M3U inteira quando o catálogo local está vazio,
-            // venceu ou o usuário pediu "Atualizar". Isso evita baixar dezenas
-            // de MB do backend a cada abertura.
-            if (forcar || !source.catalogoFresco()) {
-              await source.importarBackend();
-            }
-            const local = await this.carregarLocal(true);
+          temLocal = !!estado.disponivel;
+          // Só reimporta a M3U inteira quando o catálogo local está vazio,
+          // venceu ou o usuário pediu "Atualizar". Isso evita baixar dezenas
+          // de MB do backend a cada abertura.
+          if (temLocal && (forcar || !source.catalogoFresco())) {
+            await source.importarBackend();
+          }
+        } catch (e) {
+          // Falha na importação (token vencido, backend fora do ar) não
+          // impede usar o catálogo que o servidor local já tem.
+          this.erroLocal = e;
+        }
+        if (temLocal) {
+          try {
+            const local = await this.carregarLocal(forcar);
             if (local) {
               return { canais: this.canais, categorias: this.categorias, fonte: "local" };
             }
+          } catch (e) {
+            this.erroLocal = e;
           }
-        } catch (e) {
-          this.erroLocal = e;
         }
       }
 
