@@ -329,7 +329,20 @@ fi
 exec "$PYTHON" "$DEST/instalar/atualizar.py" "$DEST"
 EOF
 
-chmod +x "$BIN/eftv" "$BIN/eftv-parar" "$BIN/eftv-servidor" "$BIN/eftv-fundo" "$BIN/eftv-atualizar"
+cat > "$BIN/eftv-reparar" <<EOF
+#!/data/data/com.termux/files/usr/bin/bash
+# Conserta o catalogo que ficou preso em 50.000 canais. Baixa a lista de novo
+# direto do provedor usando a URL que ja esta salva, sem precisar de login.
+# Rode "eftv-atualizar" antes para ter este script na copia mais nova.
+if [ -f "$DEST/instalar/reparar-catalogo.py" ]; then
+  exec "$PYTHON" "$DEST/instalar/reparar-catalogo.py" "$DEST" "\$@"
+fi
+echo "Primeiro rode: eftv-atualizar"
+echo "Depois:        eftv-reparar"
+exit 1
+EOF
+
+chmod +x "$BIN/eftv" "$BIN/eftv-parar" "$BIN/eftv-servidor" "$BIN/eftv-fundo" "$BIN/eftv-atualizar" "$BIN/eftv-reparar"
 chmod +x "$DEST/instalar/eftv-abrir.sh" "$DEST/instalar/eftv-parar.sh" "$DEST/instalar/eftv-atualizar.sh" 2>/dev/null || true
 
 # ------------------------------------------------- iniciar com o aparelho

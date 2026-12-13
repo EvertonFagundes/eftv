@@ -149,6 +149,10 @@ eftv-parar      # encerra
 - Celular: `http://127.0.0.1:8124/`
 - TV: `http://IP-DO-CELULAR:8124/` (mesma rede Wi-Fi)
 - `eftv-fundo --porta=9000` usa outra porta.
+- Catálogo preso em 50.000 canais (instalações antigas)? Rode
+  `eftv-reparar`: ele baixa a lista de novo direto do provedor, sem precisar
+  de login, guarda a lista velha em `data/playlists.json.antes` e renomeia a
+  playlist para não duplicar com o catálogo do backend.
 - Não abra o app Android ao mesmo tempo: ele sobe um servidor próprio na
   porta `8124` e conflita com o do Termux.
 - O servidor ignora `HTTP_PROXY`/`HTTPS_PROXY` do ambiente; para usar um proxy
