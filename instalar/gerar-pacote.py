@@ -19,8 +19,34 @@ import zipfile
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NOME_PADRAO = "eftv-android.zip"
 
-# O que nao entra no pacote.
-IGNORAR_PASTAS = {".git", ".github", "data", "__pycache__", ".idea", ".vscode"}
+# O que nao entra no pacote: codigo de desenvolvimento, builds e dados.
+# O pacote roda no Termux; android/, backend/ e frontend/ so inchariam o zip.
+IGNORAR_PASTAS = {
+    ".git",
+    ".github",
+    ".pytest_cache",
+    ".ruff_cache",
+    "__pycache__",
+    ".idea",
+    ".vscode",
+    ".venv",
+    "venv",
+    "node_modules",
+    "android",
+    "backend",
+    "frontend",
+    "proxy",
+    "tests",
+    "tools",
+    "deploy",
+    "docs",
+    "data",
+}
+# Pastas que ficam dentro de algo util (marketing e capturas de tela).
+IGNORAR_CAMINHOS = (
+    "web/landing",
+    "web/app/assets/img/screens",
+)
 IGNORAR_ARQUIVOS = {".DS_Store", "playlists.json", NOME_PADRAO}
 
 
@@ -28,12 +54,21 @@ def collected() -> list[tuple[str, str]]:
     """Lista (caminho no zip, caminho no disco) dos arquivos do pacote."""
     arquivos = []
     for base, pastas, nomes in os.walk(RAIZ):
-        pastas[:] = [p for p in pastas if p not in IGNORAR_PASTAS]
+        def relativo_de(pasta: str) -> str:
+            return os.path.relpath(os.path.join(base, pasta), RAIZ).replace("\\", "/")
+
+        pastas[:] = [
+            p
+            for p in pastas
+            if p not in IGNORAR_PASTAS and relativo_de(p) not in IGNORAR_CAMINHOS
+        ]
         for nome in nomes:
             if nome in IGNORAR_ARQUIVOS or nome.endswith((".pyc", ".log", ".tmp")):
                 continue
             caminho = os.path.join(base, nome)
             relativo = os.path.relpath(caminho, RAIZ).replace("\\", "/")
+            if any(relativo.startswith(pasta + "/") for pasta in IGNORAR_CAMINHOS):
+                continue
             arquivos.append((relativo, caminho))
     return arquivos
 

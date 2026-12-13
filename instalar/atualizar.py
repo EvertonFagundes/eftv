@@ -18,8 +18,14 @@ import sys
 import tempfile
 import zipfile
 
-URL = "https://evertonfagundes.github.io/eftv/eftv-android.zip"
-URL_ALT = "https://raw.githubusercontent.com/EvertonFagundes/eftv/main/eftv-android.zip"
+# Pacote leve (Pages) e, se ele estiver velho ou fora do ar, o zip do proprio
+# repositorio (sempre atual). O conteudo de data/ nunca e sobrescrito.
+URLS = (
+    "https://evertonfagundes.github.io/eftv/eftv-android.zip",
+    "https://raw.githubusercontent.com/EvertonFagundes/eftv/main/eftv-android.zip",
+    "https://codeload.github.com/EvertonFagundes/eftv/zip/refs/heads/main",
+    "https://github.com/EvertonFagundes/eftv/archive/refs/heads/main.zip",
+)
 
 
 def _comando(url: str, destino: str) -> bool:
@@ -46,7 +52,7 @@ def _comando(url: str, destino: str) -> bool:
 
 
 def baixar(destino: str) -> bool:
-    for url in (URL, URL_ALT):
+    for url in URLS:
         print(f"  Baixando {url}")
         try:
             if _comando(url, destino):
