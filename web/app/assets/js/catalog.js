@@ -376,13 +376,22 @@
       }
       const seisHoras = 6 * 60 * 60 * 1000;
       const versaoLocal =
-        estadoLocal && estadoLocal.disponivel ? estadoLocal.atualizadoEm || "" : "";
-      // Catálogo local vale enquanto a versão do servidor não muda: evita
-      // baixar os ~12 MB de novo em toda abertura. Os demais usam a janela 6h.
+        estadoLocal && estadoLocal.disponivel
+          ? source && source.versaoLocal
+            ? source.versaoLocal()
+            : estadoLocal.atualizadoEm || ""
+          : "";
+      // Catálogo local vale enquanto a versão/processo do servidor não muda:
+      // as referências de stream expiram quando o server.py reinicia. Os
+      // demais catálogos usam a janela de 6h.
       const mesmaVersao =
         !!(cache && cache.fonte === "local" && cache.fonteAtualizadaEm && versaoLocal) &&
         cache.fonteAtualizadaEm === versaoLocal;
       const dentroDaJanela = !!(cache && cache.salvoEm && Date.now() - cache.salvoEm < seisHoras);
+      // Cache do servidor local só vale com a versão exata: reutilizar por 6h
+      // serviria referências de stream que já morreram no restart.
+      const cacheValido =
+        cache && cache.fonte === "local" ? mesmaVersao : mesmaVersao || dentroDaJanela;
       // Com um servidor local ativo, o catálogo do Render não deve ser
       // reaproveitado: os streams dele passam pelo Render, que o provedor
       // bloqueia. Recarrega o catálogo do servidor local.
@@ -396,7 +405,7 @@
         cache.seriesAgrupadas === true &&
         cache.salvoEm &&
         !cache.demo &&
-        (mesmaVersao || dentroDaJanela) &&
+        cacheValido &&
         Array.isArray(cache.canais) &&
         cache.canais.length &&
         // Cache sem URLs serve para local e Render; nos demais caminhos é
@@ -432,7 +441,10 @@
         );
         let versaoFonte = "";
         if (dados.fonte === "local" && source) {
-          versaoFonte = source.status().atualizadoEm || "";
+          versaoFonte =
+            source.versaoLocal && source.versaoLocal()
+              ? source.versaoLocal()
+              : source.status().atualizadoEm || "";
         } else if (dados.fonte === "render") {
           versaoFonte = dados.atualizadoEm || "";
         }
@@ -483,16 +495,14 @@
         // (~12 MB) mesmo com tudo igual.
         if (!forcar) {
           const cache = await store.getCatalogCacheAsync();
-          const versao = source.status().atualizadoEm || "";
+          const versao =
+            source.versaoLocal && source.versaoLocal()
+              ? source.versaoLocal()
+              : source.status().atualizadoEm || "";
+          // Exige a versão exata: referências de stream morrem no restart.
           const mesmaVersao =
             !!(cache && cache.fonte === "local" && cache.fonteAtualizadaEm && versao) &&
             cache.fonteAtualizadaEm === versao;
-          const seisHoras = 6 * 60 * 60 * 1000;
-          const dentroDaJanela = !!(
-            cache &&
-            cache.salvoEm &&
-            Date.now() - cache.salvoEm < seisHoras
-          );
           if (
             cache &&
             cache.version === 5 &&
@@ -502,7 +512,7 @@
             !cache.demo &&
             Array.isArray(cache.canais) &&
             cache.canais.length &&
-            (mesmaVersao || dentroDaJanela)
+            mesmaVersao
           ) {
             this.aplicar(cache.canais, cache.categorias, false, "local", true);
             return true;

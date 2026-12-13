@@ -19,6 +19,8 @@
     base: "",
     motivo: "não testado",
     versao: "",
+    web: "",
+    processo: "",
     canais: 0,
     playlists: 0,
     readonly: false,
@@ -116,6 +118,8 @@
       status.base = "";
       status.motivo = "sem servidor local";
       status.versao = "";
+      status.web = "";
+      status.processo = "";
       status.canais = 0;
       status.playlists = 0;
       status.readonly = false;
@@ -145,6 +149,8 @@
         status.mesmoServidor = !!mesmoServidor;
         status.base = base || "";
         status.versao = dados.versao || "";
+        status.web = String(dados.web || "");
+        status.processo = String(dados.processo || "");
         status.canais = Number(dados.canais) || 0;
         status.playlists = Number(dados.playlists) || 0;
         status.readonly = !!dados.readonly;
@@ -486,6 +492,14 @@
     return copia;
   }
 
+  /**
+   * Chave de versão do catálogo local. Inclui o processo do servidor porque
+   * as referências de stream expiram quando ele reinicia.
+   */
+  function versaoLocal() {
+    return [status.atualizadoEm || "", status.processo || ""].filter(Boolean).join("|");
+  }
+
   function statusTexto() {
     if (!status.testado) return "Verificando servidor local…";
     if (!status.disponivel) {
@@ -493,7 +507,8 @@
     }
     const onde = status.mesmoServidor ? "nesta origem" : status.base;
     const canais = status.canais ? ` · ${status.canais} canais` : "";
-    return `Proxy local ativo em ${onde}${canais}. Streams passam pelo servidor.`;
+    const app = status.web ? ` · servidor v${status.web}` : "";
+    return `Proxy local ativo em ${onde}${canais}${app}. Streams passam pelo servidor.`;
   }
 
   window.EFTV_SOURCE = {
@@ -516,6 +531,7 @@
     varianteHls,
     ehUrlProxy,
     catalogoFresco,
+    versaoLocal,
     status: () => ({ ...status }),
     statusTexto,
   };

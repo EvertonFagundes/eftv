@@ -315,6 +315,10 @@ mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 VERSAO = "1.1"
+# Identificador do processo atual. As referências de stream (ref=...) vivem
+# apenas na memória do servidor: depois de um restart elas deixam de existir.
+# O app usa isso para saber que o catálogo em cache precisa ser baixado de novo.
+INSTANCIA = uuid.uuid4().hex[:12]
 
 
 def versao_web() -> str:
@@ -1520,7 +1524,13 @@ class Handler(SimpleHTTPRequestHandler):
 
         if route in ("/health", "/api/health"):
             self._send_json(
-                {"ok": True, "versao": VERSAO, "web": versao_web()}, cors="publico"
+                {
+                    "ok": True,
+                    "versao": VERSAO,
+                    "web": versao_web(),
+                    "processo": INSTANCIA,
+                },
+                cors="publico",
             )
             return
 
@@ -1545,6 +1555,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "modo": "local",
                     "versao": VERSAO,
                     "web": versao_web(),
+                    "processo": INSTANCIA,
                     "host": escuta,
                     "porta": self.server.server_address[1],
                     "urls": urls,
