@@ -303,23 +303,54 @@
     return lista;
   }
 
+  /**
+   * Busca JSON no servidor local com novas tentativas. A primeira abertura
+   * depois de uma importação pode falhar enquanto o servidor monta o catálogo
+   * (dezenas de milhares de itens); repetir evita a tela presa em
+   * "Importando catálogo".
+   */
+  async function pegarJson(url, tentativas = 3) {
+    let ultimo = null;
+    for (let i = 0; i < tentativas; i++) {
+      try {
+        const resposta = await fetch(url, { cache: "no-store" });
+        if (!resposta.ok) throw new Error("HTTP " + resposta.status);
+        return await resposta.json();
+      } catch (e) {
+        ultimo = e;
+        if (i + 1 < tentativas) {
+          await new Promise((resolve) => setTimeout(resolve, 700 * (i + 1)));
+        }
+      }
+    }
+    throw ultimo || new Error("Falha de rede.");
+  }
+
   async function catalogoLocal() {
     if (!status.disponivel) return null;
-    const resposta = await fetch(apiPath("/api/catalogo.json"), { cache: "no-store" });
-    if (!resposta.ok) throw new Error("O servidor local não devolveu o catálogo (HTTP " + resposta.status + ").");
-    const dados = await resposta.json();
-    return dados && Array.isArray(dados.canais) ? dados : null;
+    try {
+      const dados = await pegarJson(apiPath("/api/catalogo.json"));
+      return dados && Array.isArray(dados.canais) ? dados : null;
+    } catch (e) {
+      throw new Error(
+        "O servidor local não devolveu o catálogo (" + (e.message || "falha de rede") + ")."
+      );
+    }
   }
 
   async function canalLocal(slug) {
     if (!status.disponivel) return null;
-    const resposta = await fetch(
-      apiPath("/api/canal?slug=" + encodeURIComponent(slug)),
-      { cache: "no-store" }
-    );
-    if (!resposta.ok) throw new Error("Transmissão não encontrada no servidor local (HTTP " + resposta.status + ").");
-    const dados = await resposta.json();
-    return dados && dados.canal ? dados.canal : null;
+    try {
+      const dados = await pegarJson(
+        apiPath("/api/canal?slug=" + encodeURIComponent(slug)),
+        2
+      );
+      return dados && dados.canal ? dados.canal : null;
+    } catch (e) {
+      throw new Error(
+        "Transmissão não encontrada no servidor local (" + (e.message || "falha de rede") + ")."
+      );
+    }
   }
 
   /**
