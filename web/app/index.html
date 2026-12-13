@@ -339,7 +339,7 @@
             <span class="row-icon" data-icon="play-circle"></span>
             <span class="row-text">
               <strong>Reproduzir automaticamente</strong>
-              <small>Inicia o vídeo ao abrir um canal, filme ou episódio.</small>
+              <small>Inicia o vídeo ao abrir um canal, filme ou episódio e segue para o próximo episódio ao terminar.</small>
             </span>
             <input type="checkbox" id="set-autoplay" class="switch">
           </label>
@@ -355,7 +355,7 @@
             <span class="row-icon" data-icon="tv-code"></span>
             <span class="row-text">
               <strong>Modo TV</strong>
-              <small>Navegação com foco ampliado para controle remoto.</small>
+              <small>Detectado automaticamente em TVs e telas grandes: foco ampliado para controle remoto.</small>
             </span>
             <input type="checkbox" id="set-tv" class="switch">
           </label>
@@ -636,6 +636,21 @@
             <button class="ctrl-btn" id="btn-audio" aria-label="Áudio" data-icon="audio"></button>
             <button class="ctrl-btn text" id="btn-legenda" aria-label="Legenda">CC</button>
             <button class="ctrl-btn optional" id="btn-fullscreen" aria-label="Tela cheia" data-icon="fullscreen"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Próximo episódio (autoplay) -->
+      <div id="player-next" class="player-next hidden" role="status" aria-live="polite">
+        <div class="player-next-card">
+          <span class="player-next-label">Próximo episódio</span>
+          <strong class="player-next-titulo" id="player-next-titulo">—</strong>
+          <span class="player-next-timer">Começa em <b id="player-next-segundos">8</b>s</span>
+          <div class="player-next-actions">
+            <button class="btn btn-primary" id="btn-next-play">
+              <span class="icon icon-sm" data-icon="skip-next"></span> Assistir agora
+            </button>
+            <button class="btn btn-outline" id="btn-next-cancel">Cancelar</button>
           </div>
         </div>
       </div>

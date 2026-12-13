@@ -260,6 +260,9 @@
       return {
         adulto: false,
         modoTV: false,
+        // true quando o usuario ligou/desligou o Modo TV na mao: a deteccao
+        // automatica de TV nao mexe mais na escolha dele.
+        modoTVManual: false,
         economizarDados: false,
         autoplay: true,
         proxyStreams: true,

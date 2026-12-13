@@ -2034,6 +2034,48 @@ dialog.auth-modal::backdrop { background: var(--bg); }
 .player-error .error-icon .icon { width: 56px; height: 56px; }
 .player-error .error-text { max-width: 480px; color: var(--on-bg); font-size: 0.88rem; line-height: 1.5; }
 
+/* Próximo episódio (autoplay estilo Netflix) */
+.player-next {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.82));
+  backdrop-filter: blur(2px);
+}
+.player-next-card {
+  width: min(460px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 26px 24px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--outline-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+}
+.player-next-label {
+  color: var(--on-surface-variant);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.player-next-titulo { color: #fff; font-size: 1.15rem; line-height: 1.3; }
+.player-next-timer { color: var(--primary); font-size: 0.86rem; font-weight: 600; }
+.player-next-timer b { font-size: 1rem; }
+.player-next-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.player-next-actions .btn { min-width: 150px; }
+@media (min-width: 1280px) {
+  .player-next-card { padding: 34px 32px; gap: 12px; }
+  .player-next-titulo { font-size: 1.4rem; }
+  .player-next-actions .btn { min-width: 190px; height: 48px; font-size: 0.95rem; }
+}
+
 /* ============================================================
    Menu de opções
    ============================================================ */
@@ -2167,9 +2209,11 @@ body.modo-tv .item-card:focus,
 body.modo-tv .item-card:focus-visible,
 body.modo-tv .chip:focus-visible,
 body.modo-tv .btn:focus-visible,
-body.modo-tv .icon-button:focus-visible {
+body.modo-tv .icon-button:focus-visible,
+body.modo-tv .kind-tab:focus-visible {
   outline: 3px solid var(--primary);
   outline-offset: 3px;
+  box-shadow: 0 0 0 7px rgba(47, 155, 255, 0.22);
 }
 body.modo-tv .item-card--list { min-height: 84px; }
 
@@ -2277,6 +2321,22 @@ body.modo-tv .item-card--list { min-height: 84px; }
 
 @media (min-width: 2560px) {
   :root { --content-max: 2360px; }
+}
+
+/* ============================================================
+   Modo TV (ativado sozinho em TVs/telas grandes): foco e
+   tipografia maiores para leitura a distancia e controle remoto.
+   ============================================================ */
+@media (min-width: 1024px) {
+  body.modo-tv { font-size: 17px; }
+  body.modo-tv .search-field { height: 58px; }
+  body.modo-tv .kind-tab { height: 48px; font-size: 0.95rem; }
+  body.modo-tv .chip { height: 38px; font-size: 0.84rem; }
+  body.modo-tv .item-card--list { min-height: 96px; }
+  body.modo-tv .item-card--list .item-thumb { width: 148px; height: 83px; flex-basis: 148px; }
+  body.modo-tv .item-card--list .item-nome { font-size: 1.12rem; }
+  body.modo-tv .grid-posters,
+  body.modo-tv .grid-auto { grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

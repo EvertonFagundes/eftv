@@ -592,6 +592,7 @@ def montar_catalogo(
     series: dict[str, dict[str, Any]] = {}
     refs: dict[str, str] = {}
     total = 0
+    por_tipo: dict[str, int] = {}
 
     for item in itens:
         url = item.get("url", "")
@@ -601,6 +602,7 @@ def montar_catalogo(
         grupo = (item.get("group") or "").strip()
         nome = (item.get("name") or f"Canal {total}").strip()
         tipo = classificar_tipo(grupo, nome, url)
+        por_tipo[tipo] = por_tipo.get(tipo, 0) + 1
         tipo_stream = inferir_tipo_stream(url)
         ref = url_ref(url)
         refs.setdefault(ref, url)
@@ -671,12 +673,57 @@ def montar_catalogo(
         serie["eps"] = episodios
         serie.pop("seen", None)
 
+    _registrar_resumo(total, por_tipo)
     return canais, series, _montar_categorias(canais), refs
+
+
+_RESUMO: dict[str, object] = {"itens": 0, "por_tipo": {}}
+
+
+def _registrar_resumo(total: int, por_tipo: dict[str, int]) -> None:
+    """Guarda o total processado para o diagnostico do painel admin."""
+    _RESUMO["itens"] = total
+    _RESUMO["por_tipo"] = dict(por_tipo)
+
+
+def resumo_catalogo() -> dict[str, object]:
+    """Contagens do catalogo atual (sem nomes nem URLs do provedor)."""
+    canais = _STATE.get("canais") or []
+    series = _STATE.get("series") or {}
+    categorias = _STATE.get("categorias") or []
+
+    episodios = 0
+    if isinstance(series, dict):
+        for serie in series.values():
+            eps = serie.get("eps") if isinstance(serie, dict) else None
+            if isinstance(eps, list):
+                episodios += len(eps)
+
+    soltos = 0
+    if isinstance(canais, list):
+        soltos = sum(
+            1
+            for card in canais
+            if isinstance(card, dict) and card.get("tipo") == "serie" and not card.get("serieKey")
+        )
+
+    return {
+        "itens": _RESUMO.get("itens", 0),
+        "cards": len(canais) if isinstance(canais, list) else 0,
+        "series": len(series) if isinstance(series, dict) else 0,
+        "episodios": episodios,
+        "episodios_soltos": soltos,
+        "categorias": max(0, len(categorias) - 1) if isinstance(categorias, list) else 0,
+        "por_tipo": _RESUMO.get("por_tipo", {}),
+        "atualizado_em": _STATE.get("atualizadoEm") or "",
+        "montado": bool(canais),
+    }
 
 
 def montar_canais(itens: Iterable[dict[str, str]]) -> list[dict[str, object]]:
     """Compatibilidade: devolve os cards de topo e atualiza o indice."""
     canais, series, categorias, refs = montar_catalogo(itens)
+    _STATE["canais"] = canais
     _STATE["series"] = series
     _STATE["categorias"] = categorias
     _REFS.update(refs)
@@ -809,11 +856,15 @@ async def get_catalogo(db: AsyncSession, subscription: Subscription | None) -> d
             "verificadoEm": time.monotonic(),
             "chaveAssinatura": chave,
         }
+        resumo = resumo_catalogo()
         logger.info(
-            "Catalogo montado: %s cards, %s series, %s grupos",
-            len(canais),
-            len(series),
-            len(categorias) - 1,
+            "Catalogo montado: %s itens -> %s cards (%s series, %s episodios, %s soltos), %s grupos",
+            resumo["itens"],
+            resumo["cards"],
+            resumo["series"],
+            resumo["episodios"],
+            resumo["episodios_soltos"],
+            resumo["categorias"],
         )
         # O catalogo agrupado ja tem tudo o que o PWA precisa. Libera os ~80 MB
         # da M3U crua para o Render free nao operar no limite de memoria; o

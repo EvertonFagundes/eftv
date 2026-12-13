@@ -85,6 +85,12 @@
     detalhesItem: null,
     serieAtual: null,
     serieItem: null,
+    // Fila ordenada de episodios da serie aberta: usada para "proximo
+    // episodio" no fim do video, como na Netflix.
+    filaEpisodios: [],
+    proximoEpisodio: null,
+    proximoTimer: null,
+    proximoSegundos: 0,
     favoritos: store.getFavorites(),
     settings: store.getSettings(),
     ultimoProgressoSalvo: 0,
@@ -1247,6 +1253,10 @@
     atualizarFavoritoSerie(serie);
 
     const grupo = agruparTemporadas(serie.episodios);
+    // Fila global (temporada/episódio) para o autoplay do próximo episódio.
+    state.filaEpisodios = grupo.episodios
+      .slice()
+      .sort((a, b) => a.temporada - b.temporada || a.episodio - b.episodio);
     const totalTemporadas = grupo.temporadas.length;
     const totalEpisodios = grupo.episodios.length;
     $("#serie-meta").textContent =
@@ -1727,6 +1737,12 @@
     }
 
     state.playerItem = item;
+    limparProximoEpisodio();
+    // Item que não é episódio zera a fila: evita "próximo episódio" de outra
+    // série quando o usuário abre um filme/canal ou um item de "Recentes".
+    if (item.temporada == null || item.episodio == null) {
+      state.filaEpisodios = [];
+    }
     store.addRecent({ id: item.id, nome: item.nome, grupo: item.grupo, tipo: item.tipo, aoVivo: item.aoVivo });
 
     // UI do player
@@ -1883,6 +1899,7 @@
   }
 
   function fecharPlayer() {
+    limparProximoEpisodio();
     const id = state.playerItem ? state.playerItem.id : null;
     const atual = player.getCurrentTime();
     const dur = player.getDuration();
@@ -1910,6 +1927,113 @@
     definirIcone($("#btn-mudo"), v.muted ? "volume-off" : "volume");
   }
 
+  /* ------------------------------------------------------------------
+     Próximo episódio (autoplay estilo Netflix)
+  ------------------------------------------------------------------ */
+  function episodioNaFila(item) {
+    const fila = state.filaEpisodios || [];
+    if (!fila.length || !item) return -1;
+    const id = String(item.id || "");
+    let indice = fila.findIndex((ep) => String(ep.id) === id);
+    if (indice >= 0) return indice;
+    // Só usa temporada/episódio quando o item claramente é um episódio
+    // (aberto pelo modal). Evita casar com a fila de outra série.
+    if (item.temporada != null && item.episodio != null) {
+      indice = fila.findIndex(
+        (ep) =>
+          Number(ep.temporada) === Number(item.temporada) &&
+          Number(ep.episodio) === Number(item.episodio)
+      );
+    }
+    return indice;
+  }
+
+  function proximoDaFila(item) {
+    const indice = episodioNaFila(item);
+    if (indice < 0) return null;
+    return state.filaEpisodios[indice + 1] || null;
+  }
+
+  function rotuloEpisodio(ep) {
+    if (!ep) return "Próximo episódio";
+    const temporada = Number(ep.temporada);
+    const episodio = Number(ep.episodio);
+    if (Number.isFinite(temporada) && Number.isFinite(episodio) && episodio > 0) {
+      return `T${temporada} E${episodio}`;
+    }
+    return ep.nome || "Próximo episódio";
+  }
+
+  function limparProximoEpisodio() {
+    if (state.proximoTimer) {
+      clearInterval(state.proximoTimer);
+      state.proximoTimer = null;
+    }
+    state.proximoEpisodio = null;
+    state.proximoSegundos = 0;
+    const box = $("#player-next");
+    if (box) box.classList.add("hidden");
+  }
+
+  function abrirProximoEpisodio() {
+    const proximo = state.proximoEpisodio;
+    limparProximoEpisodio();
+    if (proximo) iniciarReproducao(proximo);
+  }
+
+  function mostrarProximoEpisodio(proximo) {
+    const box = $("#player-next");
+    if (!box) {
+      iniciarReproducao(proximo);
+      return;
+    }
+    state.proximoEpisodio = proximo;
+    const titulo = $("#player-next-titulo");
+    if (titulo) titulo.textContent = rotuloEpisodio(proximo);
+    const timer = box.querySelector(".player-next-timer");
+
+    // Autoplay desligado: mostra o convite, mas nunca troca sozinho.
+    if (!state.settings.autoplay) {
+      if (state.proximoTimer) clearInterval(state.proximoTimer);
+      state.proximoTimer = null;
+      if (timer) timer.textContent = "Reprodução automática desligada";
+      box.classList.remove("hidden");
+      return;
+    }
+
+    state.proximoSegundos = 8;
+    if (timer) timer.innerHTML = 'Começa em <b id="player-next-segundos">8</b>s';
+    box.classList.remove("hidden");
+    // Controle remoto/teclado: já deixa o foco no botão principal.
+    try { $("#btn-next-play")?.focus(); } catch (_) {}
+    if (state.proximoTimer) clearInterval(state.proximoTimer);
+    state.proximoTimer = setInterval(() => {
+      state.proximoSegundos -= 1;
+      const alvo = $("#player-next-segundos");
+      if (alvo) alvo.textContent = String(Math.max(0, state.proximoSegundos));
+      if (state.proximoSegundos <= 0) abrirProximoEpisodio();
+    }, 1000);
+  }
+
+  function aoTerminarEpisodio() {
+    const item = state.playerItem;
+    if (!item || item.aoVivo) return;
+    const video = player.video;
+    const duracao = video && Number.isFinite(video.duration) ? video.duration : 0;
+    // Concluído: some de "Continuar assistindo" e fica no histórico.
+    if (item.tipo !== "canal" && duracao > 0) {
+      store.saveProgress(item.id, { atual: duracao, duracao, progresso: 100 });
+    }
+    if (item.tipo !== "serie") return;
+
+    const proximo = proximoDaFila(item);
+    if (!proximo) {
+      mostrarToast("Fim da série");
+      return;
+    }
+    mostrarProximoEpisodio(proximo);
+  }
+
   function configurarPlayerUI() {
     const video = $("#video");
 
@@ -1926,6 +2050,10 @@
           break;
         case "pause":
           definirIcone($("#btn-play-pause"), "play");
+          break;
+        case "ended":
+          definirIcone($("#btn-play-pause"), "play");
+          aoTerminarEpisodio();
           break;
         case "waiting":
           $("#player-status").textContent = "Carregando…";
@@ -1996,6 +2124,8 @@
     });
     $("#btn-ao-vivo").addEventListener("click", () => player.irParaAoVivo());
     $("#btn-fechar-player").addEventListener("click", fecharPlayer);
+    $("#btn-next-play")?.addEventListener("click", abrirProximoEpisodio);
+    $("#btn-next-cancel")?.addEventListener("click", limparProximoEpisodio);
     $("#btn-retry-player").addEventListener("click", () => {
       if (state.playerItem) abrirPlayer(state.playerItem);
     });
@@ -2627,6 +2757,64 @@
   }
 
   /* ------------------------------------------------------------------
+     TV / tela grande: detecta sozinho e liga o modo TV
+  ------------------------------------------------------------------ */
+  const UA_TV =
+    /smart-?tv|smarttv|googletv|android ?tv|appletv|hbbtv|netcast|viera|bravia|tizen|web0s|webos|firetv|aft[amb]|crkey|roku|playstation|xbox|opera ?tv/i;
+
+  function temPonteiroFino() {
+    try {
+      return window.matchMedia("(any-pointer: fine)").matches;
+    } catch (_) {
+      // Navegador antigo sem a media query: assume mouse (não é TV).
+      return true;
+    }
+  }
+
+  function ehDispositivoTv() {
+    try {
+      if (UA_TV.test(navigator.userAgent || "")) return true;
+      // TVs e boxes têm tela grande, não têm toque e não têm mouse. Um
+      // desktop comum também é grande, mas tem ponteiro fino: não entra.
+      const maior = Math.max(window.screen.width || 0, window.screen.height || 0);
+      const menor = Math.min(window.screen.width || 0, window.screen.height || 0);
+      if (maior < 1600 || menor < 720) return false;
+      const semToque = !("ontouchstart" in window) && (navigator.maxTouchPoints || 0) === 0;
+      return semToque && !temPonteiroFino();
+    } catch (_) {}
+    return false;
+  }
+
+  /**
+   * Liga o modo TV sozinho quando o aparelho parece uma TV ou uma tela
+   * grande sem toque. Se o usuário já mexeu no switch, a escolha dele manda.
+   */
+  function aplicarModoTvAutomatico() {
+    const tv = ehDispositivoTv();
+    if (state.settings.modoTVManual) return;
+    if (!!state.settings.modoTV === tv) return;
+    state.settings.modoTV = tv;
+    document.body.classList.toggle("modo-tv", tv);
+    store.saveSettings({ modoTV: tv });
+  }
+
+  function configurarDeteccaoTv() {
+    aplicarModoTvAutomatico();
+    let espera = null;
+    const reagir = () => {
+      clearTimeout(espera);
+      espera = setTimeout(aplicarModoTvAutomatico, 250);
+    };
+    window.addEventListener("resize", reagir);
+    window.addEventListener("orientationchange", reagir);
+    if (window.matchMedia) {
+      try {
+        window.matchMedia("(min-width: 1600px)").addEventListener("change", reagir);
+      } catch (_) {}
+    }
+  }
+
+  /* ------------------------------------------------------------------
      Ajustes
   ------------------------------------------------------------------ */
   function renderAjustes() {
@@ -2705,7 +2893,8 @@
     });
     $("#set-tv").addEventListener("change", (e) => {
       state.settings.modoTV = e.target.checked;
-      store.saveSettings({ modoTV: e.target.checked });
+      state.settings.modoTVManual = true;
+      store.saveSettings({ modoTV: e.target.checked, modoTVManual: true });
       document.body.classList.toggle("modo-tv", e.target.checked);
     });
     $("#set-economia").addEventListener("change", (e) => {
@@ -3720,6 +3909,7 @@
     const versaoEl = $("#app-version");
     if (versaoEl) versaoEl.textContent = versao;
     $$("[data-app-version]").forEach((el) => (el.textContent = cfg.APP_VERSION));
+    configurarDeteccaoTv();
     document.body.classList.toggle("modo-tv", !!state.settings.modoTV);
     if (player.setOverscan) player.setOverscan(state.settings.overscan || 0);
     aplicarEstiloLegenda(estiloLegendaAtual());

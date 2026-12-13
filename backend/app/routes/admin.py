@@ -20,6 +20,7 @@ from app.models.stream_session import StreamSession
 from app.models.subscription import Subscription
 from app.models.user import User
 from app.security.dependencies import get_current_user, require_admin
+from app.services import catalog as catalog_service
 from app.services.devices import revoke_all_devices
 from app.services.mercadopago import cancel_preapproval, sync_preapproval
 from app.services.plans import get_or_create_plan
@@ -155,6 +156,7 @@ async def get_stats(db: AsyncSession = Depends(get_db), _: User = Depends(requir
         "subscriptions": {"total": total_subscriptions, "active": active_subscriptions},
         "channels": {"total": total_channels, "active": active_channels},
         "categories": total_categories,
+        "catalog": catalog_service.resumo_catalogo(),
     }
 
 

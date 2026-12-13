@@ -386,7 +386,8 @@
       if (
         !forcar &&
         cache &&
-        cache.version === 4 &&
+        cache.version === 5 &&
+        cache.seriesAgrupadas === true &&
         cache.salvoEm &&
         !cache.demo &&
         (mesmaVersao || dentroDaJanela) &&
@@ -430,13 +431,14 @@
           versaoFonte = dados.atualizadoEm || "";
         }
         await store.setCatalogCacheAsync({
-          version: 4,
+          version: 5,
           fonte: dados.fonte,
           canais: semCredenciais(this.canais),
           categorias: this.categorias,
           demo: false,
           local: this.local,
           sanitizado: true,
+          seriesAgrupadas: true,
           fonteAtualizadaEm: versaoFonte,
         });
         return this;
@@ -487,7 +489,7 @@
           );
           if (
             cache &&
-            cache.version === 4 &&
+            cache.version === 5 &&
             cache.sanitizado &&
             cache.fonte === "local" &&
             cache.seriesAgrupadas === true &&
@@ -518,7 +520,7 @@
           true
         );
         await store.setCatalogCacheAsync({
-          version: 4,
+          version: 5,
           fonte: "local",
           canais: semCredenciais(this.canais),
           categorias: this.categorias,

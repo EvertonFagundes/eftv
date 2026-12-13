@@ -9,6 +9,7 @@
 
   const SIMBOLOS = {
     "play": '<path d="M8 5.14v13.72L19 12z"/>',
+    "skip-next": '<path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>',
     "pause": '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>',
     "play-circle": '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 14.5v-9l6 4.5-6 4.5z"/>',
     "search": '<path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/>',

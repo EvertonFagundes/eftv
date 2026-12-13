@@ -60,7 +60,10 @@ HOST = os.environ.get("HOST", "127.0.0.1")
 
 MAX_PLAYLIST_MB = int(os.environ.get("MAX_PLAYLIST_MB", "128"))
 MAX_PLAYLIST_BYTES = max(1, MAX_PLAYLIST_MB) * 1024 * 1024
-MAX_CHANNELS = int(os.environ.get("MAX_CHANNELS", "50000"))
+# A playlist licenciada tem ~333 mil itens. O limite antigo (50 mil) cortava
+# o catalogo no meio: series ficavam com temporadas incompletas e faltavam
+# canais. O teto agora cobre a lista inteira e continua ajustavel por env.
+MAX_CHANNELS = int(os.environ.get("MAX_CHANNELS", "400000"))
 FETCH_TIMEOUT = 25
 # Baixar uma lista inteira (dezenas de milhares de canais) pode levar bem mais
 # que abrir um stream: o timeout é separado para não truncar o catálogo.

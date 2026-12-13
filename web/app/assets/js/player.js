@@ -125,6 +125,7 @@
       v.addEventListener("ended", () => {
         this._liberarWakeLock();
         this._atualizarEstadoMediaSession("none");
+        this._notify("ended");
       });
 
       v.addEventListener("error", () => {
