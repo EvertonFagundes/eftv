@@ -152,8 +152,14 @@
   }
 
   function tipoDoCanalLocal(canal) {
+    // O servidor local já manda o tipo (canal/filme/série) na mesma regra do
+    // backend. O fallback só vale para respostas antigas em cache.
+    if (canal.tipo) return canal.tipo;
     const categoria = normalizar(canal.categoria);
     if (["series", "novelas", "animes", "anime"].includes(categoria)) return "serie";
+    const grupo = normalizar(canal.grupo);
+    if (/^series?\b|\bnovelas?\b|\banimes?\b|\bdoramas?\b|\btemporadas?\b/.test(grupo)) return "serie";
+    if (/^filmes?\b|\bmovies?\b|\bcinema\b/.test(grupo)) return "filme";
     if (canal.aoVivo) return "canal";
     return "filme";
   }
@@ -188,7 +194,7 @@
           nome: info.title,
           slug: playlist.slugify(info.title) || "serie",
           grupo: canal.grupo,
-          categoria: "series",
+          categoria: canal.categoria || "series",
           aoVivo: false,
           tipo: "serie",
           adulto: canal.adulto,
@@ -216,7 +222,7 @@
         temporada: info.season,
         episodio: info.episode,
         grupo: canal.grupo,
-        categoria: "series",
+        categoria: canal.categoria || "series",
         tipo: "serie",
         aoVivo: false,
         streamType: null,
@@ -285,6 +291,12 @@
         local: true,
       };
     });
+
+    // Categoria virtual de emissoras abertas, igual ao catálogo do Render.
+    const jaTemAbertos = categorias.some((cat) => normalizar(cat.nome) === "abertos");
+    if (!jaTemAbertos && canais.some((c) => ehAberto(c))) {
+      categorias.splice(1, 0, { id: "abertos", nome: "Abertos", icone: "📡" });
+    }
 
     return { canais: agruparSeriesLocais(canais), categorias };
   }
@@ -401,7 +413,7 @@
         !forcar &&
         !prefereLocal &&
         cache &&
-        cache.version === 5 &&
+        cache.version === 6 &&
         cache.seriesAgrupadas === true &&
         cache.salvoEm &&
         !cache.demo &&
@@ -449,7 +461,7 @@
           versaoFonte = dados.atualizadoEm || "";
         }
         await store.setCatalogCacheAsync({
-          version: 5,
+          version: 6,
           fonte: dados.fonte,
           canais: semCredenciais(this.canais),
           categorias: this.categorias,
@@ -505,7 +517,7 @@
             cache.fonteAtualizadaEm === versao;
           if (
             cache &&
-            cache.version === 5 &&
+            cache.version === 6 &&
             cache.sanitizado &&
             cache.fonte === "local" &&
             cache.seriesAgrupadas === true &&
@@ -536,7 +548,7 @@
           true
         );
         await store.setCatalogCacheAsync({
-          version: 5,
+          version: 6,
           fonte: "local",
           canais: semCredenciais(this.canais),
           categorias: this.categorias,
@@ -544,7 +556,10 @@
           local: true,
           sanitizado: true,
           seriesAgrupadas: true,
-          fonteAtualizadaEm: source.status().atualizadoEm || "",
+          fonteAtualizadaEm:
+            source.versaoLocal && source.versaoLocal()
+              ? source.versaoLocal()
+              : source.status().atualizadoEm || "",
         });
         return true;
       } catch (e) {

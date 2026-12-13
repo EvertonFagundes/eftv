@@ -32,6 +32,7 @@ import time
 import unicodedata
 import uuid
 import webbrowser
+from collections import Counter
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
@@ -992,30 +993,159 @@ def mensagem_importacao(total: int, truncada: bool, nome: str) -> str:
 # --------------------------------------------------------------------------- #
 # Catálogo consumido pelo site
 # --------------------------------------------------------------------------- #
-CATEGORIAS = [
-    {"id": "esportes", "nome": "Esportes"},
-    {"id": "noticias", "nome": "Notícias"},
-    {"id": "abertos", "nome": "Abertos"},
-    {"id": "filmes", "nome": "Filmes"},
-    {"id": "series", "nome": "Séries"},
-    {"id": "novelas", "nome": "Novelas"},
-    {"id": "documentarios", "nome": "Documentários"},
-    {"id": "infantil", "nome": "Infantil"},
-    {"id": "animes", "nome": "Animes"},
-    {"id": "variedades", "nome": "Variedades"},
-    {"id": "musica", "nome": "Música"},
-    {"id": "religiosos", "nome": "Religiosos"},
-    {"id": "24h", "nome": "24 Horas"},
-    {"id": "streaming", "nome": "Streaming"},
-    {"id": "adultos", "nome": "Adultos"},
-    {"id": "outros", "nome": "Outros"},
-]
+# Classificação de tipo igual ao backend/Android. A ordem importa:
+# "Canais | [24H] Series" é canal ao vivo, não série.
+LIVE_STRONG = ("canal", "canais", "ao vivo", "live", "24h", "24 horas", "ppv")
+SERIES_GROUP = (
+    "serie",
+    "series",
+    "novela",
+    "novelas",
+    "anime",
+    "animes",
+    "dorama",
+    "doramas",
+    "sitcom",
+    "sitcoms",
+    "temporada",
+    "temporadas",
+)
+MOVIE_GROUP = (
+    "filme",
+    "filmes",
+    "movie",
+    "movies",
+    "cinema",
+    "cinemas",
+    "vod",
+    "lancamento",
+    "lancamentos",
+    "legendado",
+    "legendados",
+    "dublado",
+    "dublados",
+    "oscar",
+    "premiado",
+    "premiados",
+    "classico",
+    "classicos",
+)
+GENRE_HINTS = (
+    "acao",
+    "comedia",
+    "terror",
+    "suspense",
+    "drama",
+    "romance",
+    "ficcao",
+    "aventura",
+    "animacao",
+    "guerra",
+    "faroeste",
+    "policial",
+    "misterio",
+    "fantasia",
+    "familia",
+)
+LIVE_WEAK = (
+    "esporte",
+    "esportes",
+    "noticia",
+    "noticias",
+    "aberto",
+    "abertos",
+    "religioso",
+    "religiosos",
+    "musica",
+    "variedade",
+    "variedades",
+    "documentario",
+    "documentarios",
+    "infantil",
+    "desenho",
+    "desenhos",
+)
+
+_SERIES_NAME = re.compile(
+    r"(\bS\d{1,2}\s*E\d{1,4}\b|\b\d{1,2}x\d{1,3}\b"
+    r"|\b(?:ep|episodio|episode|cap|capitulo)\s*\.?\s*\d{1,4}\b"
+    r"|\btemporada\s*\d{1,2}\b)",
+    re.IGNORECASE,
+)
+_VOD_EXT = re.compile(
+    r"\.(mkv|mp4|avi|mov|wmv|flv|webm|m4v|3gp|mpg|mpeg)(?:\?|$)", re.IGNORECASE
+)
 
 
 def normalizar_grupo(valor: str) -> str:
     texto = unicodedata.normalize("NFD", valor or "")
     texto = "".join(ch for ch in texto if unicodedata.category(ch) != "Mn")
     return re.sub(r"\s+", " ", texto).strip().lower()
+
+
+CACHE_TIPO_GRUPO: dict = {}
+
+
+def _classificar_grupo(grupo: str) -> str | None:
+    """Tipo pelos sinais fortes do grupo (None quando o grupo é ambíguo)."""
+    g = normalizar_grupo(grupo)
+    if any(chave in g for chave in LIVE_STRONG):
+        return "canal"
+    if any(chave in g for chave in SERIES_GROUP):
+        return "serie"
+    if any(chave in g for chave in MOVIE_GROUP):
+        return "filme"
+    return None
+
+
+def classificar_tipo(grupo: str, nome: str, url: str) -> str:
+    """Classifica em canal, filme ou série (mesma regra do backend/Android)."""
+    if grupo not in CACHE_TIPO_GRUPO:
+        CACHE_TIPO_GRUPO[grupo] = _classificar_grupo(grupo)
+    tipo = CACHE_TIPO_GRUPO[grupo]
+    if tipo is not None:
+        return tipo
+
+    g = normalizar_grupo(grupo)
+    n = normalizar_grupo(nome)
+    if _SERIES_NAME.search(n):
+        return "serie"
+    if _VOD_EXT.search(url or ""):
+        return "filme"
+    if "filme" in n or "movie" in n:
+        return "filme"
+    if any(chave in g for chave in GENRE_HINTS):
+        return "filme"
+    if any(chave in g for chave in LIVE_WEAK):
+        return "canal"
+    return "canal"
+
+
+def _rotulo_grupo(grupo: str) -> str:
+    """Tira o prefixo repetido "Canais | " do texto exibido (como o Android)."""
+    limpo = re.sub(r"(?i)^\s*canais\s*[|\-–:]\s*", "", grupo or "").strip()
+    return limpo or (grupo or "Sem categoria")
+
+
+def categorias_do_catalogo(canais: list[dict]) -> list[dict]:
+    """Uma categoria por grupo real da playlist, como no backend.
+
+    O site mostrava uma lista fixa (Séries, Novelas, ...) e perdia os grupos
+    reais da playlist ("Series | Netflix", "Series | Legendadas"). O Render já
+    entregava um grupo por categoria; o servidor local agora faz o mesmo.
+    """
+    contagem = Counter(str(canal.get("grupo") or "") for canal in canais)
+    categorias = [{"id": "todos", "nome": "Todos", "total": len(canais)}]
+    for grupo, total in contagem.most_common():
+        categorias.append(
+            {
+                "id": "g:" + normalizar_grupo(grupo),
+                "nome": _rotulo_grupo(grupo),
+                "grupo": grupo,
+                "total": total,
+            }
+        )
+    return categorias
 
 
 CACHE_CATEGORIA: dict = {}
@@ -1187,7 +1317,7 @@ def build_catalog() -> dict:
             logo = (canal.get("logo") or "").strip()
             partes = urlsplit(stream)
             tipo_stream = infer_tipo(stream, partes)
-            eh_ao_vivo = tipo_stream in ("hls", "ts", "dash")
+            tipo = classificar_tipo(group, name, stream)
 
             logo_proxy = cache_logo.get(logo)
             if logo_proxy is None:
@@ -1198,17 +1328,22 @@ def build_catalog() -> dict:
                 {
                     "slug": f"ext-{pid}-{index}",
                     "nome": name,
-                    "categoria": categorizar_grupo(group),
+                    # Categoria = grupo real da playlist (id "g:..."), igual ao
+                    # backend. Antes era só a categoria genérica ("series") e a
+                    # tela de categorias perdia "Series | Netflix" etc.
+                    "categoria": "g:" + normalizar_grupo(group),
                     "grupo": group,
+                    "tipo": tipo,
+                    "streamType": tipo_stream,
                     "logo": logo_proxy,
-                    "aoVivo": eh_ao_vivo,
+                    "aoVivo": tipo == "canal",
                     "origem": {"playlist": pname, "playlistId": pid},
                 }
             )
 
     return {
         "playlists": playlists,
-        "categorias": CATEGORIAS if canais else [],
+        "categorias": categorias_do_catalogo(canais) if canais else [],
         "canais": canais,
     }
 
@@ -1988,8 +2123,9 @@ class Handler(SimpleHTTPRequestHandler):
             return {
                 "slug": slug,
                 "nome": name,
-                "categoria": categorizar_grupo(group),
+                "categoria": "g:" + normalizar_grupo(group),
                 "grupo": group,
+                "tipo": classificar_tipo(group, name, stream),
                 "logo": proxy_url(logo) if is_http_url(logo) else logo,
                 "aoVivo": eh_ao_vivo,
                 "agora": {
