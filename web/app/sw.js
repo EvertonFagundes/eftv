@@ -1,4 +1,4 @@
-/*======================================================================
+﻿/*======================================================================
   EFTV — Service Worker da versão web (PWA)
   - App shell em cache para abrir rápido e funcionar offline.
   - HTML/JS/CSS: rede primeiro (não fica preso em versão antiga).
@@ -6,7 +6,7 @@
   - Vídeos, áudio, range requests e API: passam direto, sem cache.
   ======================================================================*/
 
-const CACHE = "eftv-web-v33";
+const CACHE = "eftv-web-v34";
 
 const CORE = [
   "./",

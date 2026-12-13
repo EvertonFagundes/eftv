@@ -101,9 +101,10 @@
   }
 
   /**
-   * Detecta o server.py na mesma origem (self-hosted) ou em uma URL
-   * configurada. O GitHub Pages não tem /api/status; nesse caso o app segue
-   * direto, sujeito ao CORS do provedor.
+   * Detecta o server.py na mesma origem (self-hosted), em uma URL configurada
+   * ou nas portas locais conhecidas. O app publicado no GitHub Pages usa o
+   * server.py do próprio aparelho como fonte do catálogo e proxy dos streams
+   * (o provedor bloqueia o IP do Render, mas não o do aparelho).
    */
   function detectar(forcar = false) {
     if (deteccao && !forcar) return deteccao;
@@ -120,66 +121,82 @@
       status.readonly = false;
       status.atualizadoEm = "";
 
-      async function consultar(base, mesmoServidor, limite = 3500) {
-        const alvo = (base || "") + "/api/status";
+      async function lerStatus(base, limite = 3500) {
         const controlador = new AbortController();
         const relogio = setTimeout(() => controlador.abort(), limite);
         try {
-          const resposta = await fetch(alvo, {
+          const resposta = await fetch((base || "") + "/api/status", {
             cache: "no-store",
             credentials: "omit",
             signal: controlador.signal,
           });
-          if (!resposta.ok) return false;
+          if (!resposta.ok) return null;
           const dados = await resposta.json();
-          if (!dados || !dados.ok) return false;
-          status.disponivel = true;
-          status.mesmoServidor = !!mesmoServidor;
-          status.base = base || "";
-          status.versao = dados.versao || "";
-          status.canais = Number(dados.canais) || 0;
-          status.playlists = Number(dados.playlists) || 0;
-          status.readonly = !!dados.readonly;
-          status.atualizadoEm = String(dados.atualizadoEm || "");
-          status.motivo = mesmoServidor ? "servidor local na mesma origem" : "proxy local configurado";
-          return true;
+          return dados && dados.ok ? dados : null;
         } catch (_) {
-          return false;
+          return null;
         } finally {
           clearTimeout(relogio);
         }
       }
 
-      // 1) O próprio server.py servindo o PWA (http://127.0.0.1:3000/web/app/).
+      function aplicar(base, mesmoServidor, dados) {
+        status.disponivel = true;
+        status.mesmoServidor = !!mesmoServidor;
+        status.base = base || "";
+        status.versao = dados.versao || "";
+        status.canais = Number(dados.canais) || 0;
+        status.playlists = Number(dados.playlists) || 0;
+        status.readonly = !!dados.readonly;
+        status.atualizadoEm = String(dados.atualizadoEm || "");
+        status.motivo = mesmoServidor
+          ? "servidor local na mesma origem"
+          : "proxy local configurado";
+      }
+
+      // 1) O próprio server.py servindo o PWA (ex.: http://127.0.0.1:8124/).
       if (location.protocol === "http:" || location.protocol === "https:") {
-        if (await consultar("", true)) return { ...status };
+        const dados = await lerStatus("", 3500);
+        if (dados) {
+          aplicar("", true, dados);
+          return { ...status };
+        }
       }
 
       // 2) Proxy explícito (config.js ou Ajustes). Em página HTTPS, só https
       //    ou localhost (o navegador permite localhost como origem confiável).
       const base = baseConfigurada();
       if (base && proxyPermitido(base)) {
-        if (await consultar(base, false)) return { ...status };
+        const dados = await lerStatus(base, 3500);
+        if (dados) {
+          aplicar(base, false, dados);
+          return { ...status };
+        }
         status.motivo = "proxy configurado, mas não respondeu";
       } else if (base && paginaHttps()) {
         status.motivo = "proxy http bloqueado por mixed content";
       }
 
-      // 3) PWA publicado (GitHub Pages): procura o server.py rodando na
-      //    própria máquina. É ele que busca a lista no Render, sem expor a
-      //    playlist ao navegador.
+      // 3) App publicado (GitHub Pages): procura o server.py no mesmo aparelho.
+      //    As portas são testadas em paralelo para não atrasar a abertura
+      //    quando não há servidor local (a detecção fica em cache na sessão).
       const hostLocal =
         location.hostname === "127.0.0.1" || location.hostname === "localhost";
       if (!status.disponivel && !hostLocal) {
         const locais = [
+          "http://127.0.0.1:8124",
+          "http://localhost:8124",
           "http://127.0.0.1:3000",
           "http://localhost:3000",
         ];
-        for (const local of locais) {
-          if (await consultar(local, false, 1200)) {
-            status.motivo = "servidor local encontrado em " + local;
-            return { ...status };
-          }
+        const sondas = await Promise.all(
+          locais.map(async (local) => ({ local, dados: await lerStatus(local, 2000) }))
+        );
+        const achado = sondas.find((sonda) => sonda.dados);
+        if (achado) {
+          aplicar(achado.local, false, achado.dados);
+          status.motivo = "servidor local encontrado em " + achado.local;
+          return { ...status };
         }
         status.motivo = "servidor local não encontrado";
       }

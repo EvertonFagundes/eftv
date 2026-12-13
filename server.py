@@ -1455,8 +1455,10 @@ class Handler(SimpleHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if not origin:
             return True  # curl / requisições fora do navegador
-        host = self.headers.get("Host", "")
-        return origin in (f"http://{host}", f"https://{host}")
+        # A página oficial (PWA do GitHub Pages) é a mesma aplicação e pode
+        # usar o servidor local para importar o catálogo, como a página
+        # servida em 127.0.0.1. Qualquer outro site continua bloqueado.
+        return self._origem_permitida(origin)
 
     def _error(self, message: str, status: int = 400) -> None:
         self._send_json({"ok": False, "error": message}, status)
