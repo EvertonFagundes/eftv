@@ -1116,12 +1116,15 @@ def extensao_proxy(url: str, tipo: str = "") -> str:
 def proxy_url(url: str, tipo: str = "") -> str:
     """URL do proxy local sem expor o endereço do provedor ao navegador.
 
-    A extensão vai no caminho (``/api/proxy.mp4?ref=...``) porque TVs exigem
-    isso para reconhecer o vídeo; o ``ref`` continua sendo um hash opaco.
+    A referência vai no caminho, com extensão: ``/api/v/<ref>.mp4``. TVs
+    escolhem o motor de mídia pela extensão e algumas recusam URL de vídeo com
+    query string (``?ref=...``); o caminho puro é o formato mais compatível.
+    As rotas antigas ``/api/proxy?ref=`` e ``/api/proxy.mp4?ref=`` continuam
+    valendo para links já abertos.
     """
     ext = extensao_proxy(url, tipo)
     sufixo = "." + ext if ext else ""
-    return f"/api/proxy{sufixo}?ref=" + url_ref(url)
+    return f"/api/v/{url_ref(url)}{sufixo}"
 
 
 def make_playlist(name: str, url: str, channels: list[dict]) -> dict:
@@ -2365,6 +2368,10 @@ class Handler(SimpleHTTPRequestHandler):
             self._handle_proxy(parts.query)
             return
 
+        if route.startswith("/api/v/"):
+            self._handle_proxy("", ref_direto=route[len("/api/v/"):].rsplit(".", 1)[0])
+            return
+
         if route.startswith("/data/"):
             self._error("Rota não encontrada.", 404)
             return
@@ -2392,6 +2399,11 @@ class Handler(SimpleHTTPRequestHandler):
         route = parts.path
         if route == "/api/proxy" or route.startswith("/api/proxy."):
             self._handle_proxy(parts.query, somente_cabecalhos=True)
+            return
+        if route.startswith("/api/v/"):
+            self._handle_proxy(
+                "", somente_cabecalhos=True, ref_direto=route[len("/api/v/"):].rsplit(".", 1)[0]
+            )
             return
         if route.startswith("/api/"):
             self.send_response(200)
@@ -2451,6 +2463,10 @@ class Handler(SimpleHTTPRequestHandler):
                 "/api/playlists/clear",
             ):
                 self._error("Somente leitura: a playlist fixa do app nao pode ser alterada.", 403)
+                return
+
+            if route == "/api/diag":
+                self._handle_diag()
                 return
 
             if route == "/api/playlists":
@@ -2546,6 +2562,30 @@ class Handler(SimpleHTTPRequestHandler):
         self._send_json({"ok": True})
 
     # --------------------------------------------------------- manipuladores
+    def _handle_diag(self) -> None:
+        """Grava uma linha de diagnóstico enviada pelo app (TV, celular).
+
+        Serve para descobrir à distância por que um aparelho não abre o vídeo:
+        navegador, código de erro do <video>, suporte a codecs. O app manda só
+        o caminho da mídia, nunca a URL do provedor nem tokens.
+        """
+        try:
+            tamanho = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            tamanho = 0
+        if tamanho <= 0 or tamanho > 4096:
+            self._error("Diagnóstico inválido.", 400)
+            return
+        bruto = self.rfile.read(tamanho)
+        texto = bruto.decode("utf-8", "replace").strip()
+        if not texto:
+            self._error("Diagnóstico vazio.", 400)
+            return
+        # Uma linha por diagnóstico: nenhuma quebra de linha vinda do cliente.
+        texto = " ".join(texto.split())[:3000]
+        sys.stderr.write(f"[diag] {texto}\n")
+        self._send_json({"ok": True})
+
     def _add_from_url(self, payload: dict) -> None:
         url = str(payload.get("url", "")).strip()
         nome = str(payload.get("name", "")).strip()
@@ -3010,9 +3050,11 @@ class Handler(SimpleHTTPRequestHandler):
         self._cors_publico()
         self.end_headers()
 
-    def _handle_proxy(self, query: str, somente_cabecalhos: bool = False) -> None:
+    def _handle_proxy(
+        self, query: str, somente_cabecalhos: bool = False, ref_direto: str = ""
+    ) -> None:
         params = parse_qs(query)
-        ref = (params.get("ref") or [""])[0].strip()
+        ref = (ref_direto or (params.get("ref") or [""])[0]).strip()
         if ref:
             target = ref_url(ref)
             if not target:

@@ -83,9 +83,12 @@
   }
 
   function ehUrlProxy(url) {
-    // Aceita /api/proxy?ref=... e /api/proxy.mp4?ref=... (a extensão no
-    // caminho é o que faz o <video> das TVs reconhecer o arquivo).
-    return /\/api\/proxy(?:\.[a-z0-9]+)?\?|\/player\/proxy\?/i.test(String(url || ""));
+    // Aceita /api/proxy?ref=... , /api/proxy.mp4?ref=... e o formato das TVs
+    // /api/v/<ref>.mp4 (referência no caminho, sem query string).
+    const valor = String(url || "");
+    if (/\/player\/proxy\?/i.test(valor)) return true;
+    if (/\/api\/proxy(?:\.[a-z0-9]+)?(\?|$)/i.test(valor)) return true;
+    return /\/api\/v\/[a-f0-9]+(?:\.[a-z0-9]+)?(\?|$)/i.test(valor);
   }
 
   // Extensões que o proxy local mantém na URL (TVs escolhem o player por ela).

@@ -1925,6 +1925,7 @@
     } catch (erro) {
       $("#player-error").classList.remove("hidden");
       $("#player-error-text").textContent = erro.message || "Não foi possível iniciar a transmissão.";
+      enviarDiagnostico("abrir", erro);
     }
 
     atualizarBotoesPlayer();
@@ -2066,6 +2067,113 @@
     mostrarProximoEpisodio(proximo);
   }
 
+  /* ------------------------------------------------------------------
+     Diagnóstico remoto: grava no log do servidor local o que a TV viu
+  ------------------------------------------------------------------ */
+  const diag = { enviados: 0, ultimo: 0 };
+
+  /** Cópia do estado do servidor local (source.status é função no módulo). */
+  function estadoFonte() {
+    try {
+      if (!source || !source.status) return {};
+      return typeof source.status === "function" ? source.status() : source.status;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function coletarDiagnostico(motivo, detalhe) {
+    const v = (player && player.video) || {};
+    const estado = estadoFonte();
+    const cplay = (valor) => {
+      try {
+        return v.canPlayType ? v.canPlayType(valor) : "";
+      } catch (_) {
+        return "";
+      }
+    };
+    let media = "";
+    try {
+      if (v.currentSrc) {
+        const u = new URL(v.currentSrc);
+        media = u.origin + u.pathname;
+      }
+    } catch (_) {}
+    return {
+      motivo: String(motivo || "").slice(0, 80),
+      versao: (cfg && cfg.APP_VERSION) || "",
+      ua: navigator.userAgent,
+      tela: `${screen.width}x${screen.height}`,
+      origem: location.origin,
+      modoTV: !!state.settings.modoTV,
+      base: estado.base || "",
+      servidor: estado.motivo || "",
+      fonte: catalog && catalog.fonte,
+      item: state.playerItem ? state.playerItem.nome : "",
+      tipo: state.playerItem ? state.playerItem.tipo : "",
+      media,
+      erro: (detalhe && detalhe.message) || "",
+      erroTipo: (detalhe && detalhe.tipo) || "",
+      erroVideo: (v.error && v.error.code) || 0,
+      pronto: v.readyState,
+      rede: v.networkState,
+      pausado: v.paused,
+      mp4: cplay("video/mp4"),
+      h264: cplay('video/mp4; codecs="avc1.42E01E"'),
+      hls: cplay("application/vnd.apple.mpegurl"),
+      mse: !!window.MediaSource,
+      hlsjs: !!(window.Hls && window.Hls.isSupported && window.Hls.isSupported()),
+      extra: (detalhe && detalhe.extra) || "",
+    };
+  }
+
+  /** Confere, do próprio aparelho, o que o proxy devolve para o vídeo. */
+  async function sondaMidia(url) {
+    try {
+      const r = await fetch(url, {
+        cache: "no-store",
+        headers: { Range: "bytes=0-0" },
+      });
+      return {
+        status: r.status,
+        tipo: r.headers.get("Content-Type") || "",
+        faixa: r.headers.get("Content-Range") || "",
+      };
+    } catch (e) {
+      return { erro: String((e && e.message) || e).slice(0, 120) };
+    }
+  }
+
+  /**
+   * Envia o diagnóstico para /api/diag do servidor local. Sem ele, um erro na
+   * TV só aparece na tela do pai; com ele, entra no ~/eftv.log.
+   */
+  async function enviarDiagnostico(motivo, detalhe) {
+    try {
+      const estado = estadoFonte();
+      if (!estado.disponivel) return;
+      const agora = Date.now();
+      if (diag.enviados >= 8 || agora - diag.ultimo < 5000) return;
+      diag.enviados += 1;
+      diag.ultimo = agora;
+      const base = String(estado.base || "").replace(/\/+$/, "");
+      const dados = coletarDiagnostico(motivo, detalhe);
+      // O <video> pode falhar mesmo com o proxy certo (codec/player da TV).
+      // A sonda diz qual dos dois lados está com problema.
+      const alvo = (player && player.video && player.video.currentSrc) || "";
+      if (alvo && /\/api\//.test(alvo)) {
+        const sonda = await sondaMidia(alvo);
+        dados.extra = (JSON.stringify(sonda) + " " + (dados.extra || "")).slice(0, 300);
+      }
+      fetch((base || "") + "/api/diag", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dados),
+        keepalive: true,
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
   function configurarPlayerUI() {
     const video = $("#video");
 
@@ -2113,8 +2221,10 @@
           }
           break;
         case "error":
+          $("#player-status").textContent = "Erro";
           $("#player-error").classList.remove("hidden");
           $("#player-error-text").textContent = (dado && dado.message) || "Não foi possível iniciar a transmissão.";
+          enviarDiagnostico("player", dado);
           break;
         case "sessao-encerrada":
           $("#stream-limit").classList.remove("hidden");
@@ -3356,6 +3466,7 @@
   ------------------------------------------------------------------ */
   function configurarErros() {
     window.addEventListener("error", (e) => {
+      enviarDiagnostico("js", { message: String(e.message || "") });
       api.reportarErro({
         message: e.message,
         source: e.filename,
@@ -3368,6 +3479,9 @@
       });
     });
     window.addEventListener("unhandledrejection", (e) => {
+      enviarDiagnostico("promessa", {
+        message: String(e.reason && (e.reason.message || e.reason)),
+      });
       api.reportarErro({
         message: String(e.reason && (e.reason.message || e.reason)),
         stack: e.reason && e.reason.stack ? String(e.reason.stack) : null,
@@ -4003,6 +4117,20 @@
     const versaoEl = $("#app-version");
     if (versaoEl) versaoEl.textContent = versao;
     $$("[data-app-version]").forEach((el) => (el.textContent = cfg.APP_VERSION));
+    // Cinco toques na versão (controle remoto: OK) enviam um diagnóstico para
+    // o log do servidor local. Serve para ver o que a TV enxerga.
+    if (versaoEl) {
+      let toques = 0;
+      versaoEl.addEventListener("click", () => {
+        toques += 1;
+        if (toques < 5) return;
+        toques = 0;
+        diag.enviados = 0;
+        diag.ultimo = 0;
+        enviarDiagnostico("manual");
+        mostrarToast("Diagnóstico enviado para o servidor.");
+      });
+    }
     configurarDeteccaoTv();
     document.body.classList.toggle("modo-tv", !!state.settings.modoTV);
     if (player.setOverscan) player.setOverscan(state.settings.overscan || 0);
