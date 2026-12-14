@@ -1,9 +1,45 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 07/12/2026, ~18:05 (America/Sao_Paulo).
+Última atualização: 14/12/2026 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
+
+---
+
+## 0. Handoff 14/12/2026 — abertura rápida (PWA 1.4.34)
+
+- **Problema real**: o catálogo local tem 57.364 cards (2.358 canais, 45.261
+  filmes e 9.745 séries). A abertura baixava 12,3 MB, parseava e normalizava
+  tudo antes de pintar a primeira tela. Com CPU 6× mais lenta (simulando TV),
+  levava ~12,5 s até os cards, com tarefas longas de 2,5–4,8 s.
+- **Correção**:
+  - `server.py` aceita `/api/catalogo-leve.json?tipo=canal|filme|serie` e
+    devolve só aquele tipo com `parcial: true` e `total`. Gera as quatro
+    variantes (inteira + 3 tipos) uma vez por versão e guarda só o gzip em
+    memória. Sem `tipo` a resposta é a mesma de antes.
+  - O app abre só com canais e baixa filmes/séries ao abrir a aba (ou quando
+    busca/favoritos/continuar/recentes/deep link precisam). `catalog.js` tem
+    `carregarTipo`/`tipos`/`parcial`; `app.js` mostra “Carregando…” na grade.
+  - O IndexedDB guarda `atual:canal`, `atual:filme` e `atual:serie` separados,
+    com o JSON bruto em texto (clone rápido) e metadados leves em
+    `eftv:catalog_meta`. A abertura quente não pede o catálogo à rede.
+- **Medido no PC com catálogo sintético do mesmo tamanho** (CPU 6×): abertura
+  ~1,5–2,0 s; Filmes ~0,6–1,0 s; Séries ~0,3–0,8 s; reabertura quente ~1,4 s
+  sem requisição. Testes de fluxo: ao vivo abre player, filme abre
+  detalhes→player, série abre modal→episódio, busca carrega os três tipos.
+- **Compatibilidade**: com `server.py` antigo o app recebe o catálogo inteiro
+  sem `parcial` e cai no caminho antigo (validado: ~8 s a 3× no PC, sem erro).
+- **Deploy pendente no celular**: o Termux do cliente ainda responde
+  `web: 1.4.33` com o servidor antigo. Rodar lá:
+  `eftv-atualizar && eftv-fundo` e reabrir a TV (o servidor manda
+  `Cache-Control: no-store`; 5 toques em “Web PWA · v1.4.34” ou Ajustes →
+  Atualizar app forçam a troca se necessário).
+- **Retomar os testes**: `%TEMP%\opencode\testar-lazy.js` (abertura/abas com
+  CPU limitada; `EFTV_BASE` e `EFTV_CPU`), `testar-fluxos.js` (ao vivo, filme,
+  série, busca) e `testar-antigo.js` (compatibilidade com servidor antigo).
+  Servidor sintético local: `EFTV_DATA_DIR=%TEMP%\opencode\dados-eftv python
+  server.py --porta=8125 --sem-navegador`.
 
 ---
 
@@ -19,12 +55,13 @@ contexto. Leia junto com `TODO.md`.
 | Backend | **1.2.10** em produção (feed da release direto do GitHub) — `https://eftv.onrender.com` |
 | Banco de produção | **Supabase** (pooler, porta 6543) — 17 usuários e 21 assinaturas em 08/12/2026. O Postgres free do Render (`eftv-db`) expirou e será apagado em 20/12/2026; está órfão |
 | Feed de versão | `version.json` anexado à release `v1.5.39`; lido pelo backend 1.2.10 |
-| PWA web | **1.4.12** — SW `eftv-web-v25` (<https://evertonfagundes.github.io/eftv/web/app/>) |
+| PWA web | **1.4.34** — SW `eftv-web-v49` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
 Commits recentes:
 
 ```
+ccdee76 Abertura rapida: catalogo leve por tipo e cache parcial (PWA 1.4.34)
 81a530d feat: adiciona Minha conta no APK e historico de pagamentos
 eea64bd feat: agrupa temporadas na web e libera importacao na pagina local do APK
 22c5f71 feat(web): remove demonstracao e adiciona importacao de playlist local
