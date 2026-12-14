@@ -562,6 +562,79 @@
   }
 
   /* ------------------------------------------------------------------
+     Logos dos cards (provedor)
+     Cada logo passa pelo proxy do telefone, que pode demorar ou travar.
+     Sem limite, 6 pôsteres visíveis ocupavam todas as conexões do navegador
+     e o /api/canal/manifesto do filme ficava na fila por dezenas de segundos.
+     Aqui só carregam os cards perto da tela, no máximo 2 por vez, com prazo.
+  ------------------------------------------------------------------ */
+  const LOGO_CONCORRENCIA = 2;
+  const LOGO_TIMEOUT = 8000;
+  const filaLogos = [];
+  let logosAtivas = 0;
+  let logosPausados = false;
+  let observadorLogos = null;
+
+  if (typeof IntersectionObserver === "function") {
+    observadorLogos = new IntersectionObserver((entradas, observador) => {
+      for (const entrada of entradas) {
+        if (!entrada.isIntersecting) continue;
+        observador.unobserve(entrada.target);
+        enfileirarLogo(entrada.target);
+      }
+    }, { rootMargin: "200px 0px" });
+  }
+
+  function agendarLogoCard(el) {
+    if (!el || !el.querySelector(".item-logo[data-src]")) return;
+    if (observadorLogos) observadorLogos.observe(el);
+    else enfileirarLogo(el);
+  }
+
+  function enfileirarLogo(el) {
+    filaLogos.push(el);
+    processarFilaLogos();
+  }
+
+  /** Enquanto o player está aberto, as logos dão lugar ao vídeo. */
+  function pausarLogos(pausar) {
+    logosPausados = !!pausar;
+    if (!logosPausados) processarFilaLogos();
+  }
+
+  function processarFilaLogos() {
+    if (logosPausados) return;
+    while (logosAtivas < LOGO_CONCORRENCIA && filaLogos.length) {
+      const el = filaLogos.shift();
+      const img = el && el.querySelector(".item-logo[data-src]");
+      const url = img && img.dataset.src;
+      if (!url || !el.isConnected || el.dataset.logoCarregada === "1") continue;
+      el.dataset.logoCarregada = "1";
+      logosAtivas += 1;
+      let terminado = false;
+      const thumb = el.querySelector(".item-thumb");
+      const finalizar = () => {
+        if (terminado) return;
+        terminado = true;
+        clearTimeout(prazo);
+        img.removeEventListener("load", finalizar);
+        img.removeEventListener("error", falhou);
+        logosAtivas -= 1;
+        processarFilaLogos();
+      };
+      const falhou = () => {
+        finalizar();
+        img.remove();
+        if (thumb) thumb.classList.remove("has-logo");
+      };
+      const prazo = setTimeout(falhou, LOGO_TIMEOUT);
+      img.addEventListener("load", finalizar, { once: true });
+      img.addEventListener("error", falhou, { once: true });
+      img.src = url;
+    }
+  }
+
+  /* ------------------------------------------------------------------
      Cards
   ------------------------------------------------------------------ */
   function criarCard(item, opcoes = {}) {
@@ -589,7 +662,7 @@
     // para arte de outro título. A capa vem da API pelo título.
     const mostrarLogo = !ehSerie(item) && !!item.logo;
     const logo = mostrarLogo
-      ? `<img class="item-logo" src="${escapeHtml(item.logo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+      ? `<img class="item-logo" data-src="${escapeHtml(item.logo)}" alt="" decoding="async" fetchpriority="low" referrerpolicy="no-referrer">`
       : "";
     // A letra gerada é só fallback: some assim que a arte real está presente.
     // Sem isso, logos com transparência deixavam a letra aparecendo por baixo.
@@ -643,14 +716,9 @@
       if (progresso > 0) el.classList.add("has-progress");
     }
 
-    // Logo/capa real do provedor; se falhar, volta o gradiente com a inicial.
-    const img = el.querySelector(".item-logo");
-    if (img) {
-      img.addEventListener("error", () => {
-        img.closest(".item-thumb")?.classList.remove("has-logo");
-        img.remove();
-      }, { once: true });
-    }
+    // Logo/capa real do provedor; se falhar ou demorar, volta o gradiente
+    // com a inicial (o carregamento é limitado para não travar o player).
+    if (el.querySelector(".item-logo[data-src]")) agendarLogoCard(el);
     if (capaSerie) agendarCapaSerie(el, capaSerie);
 
     el.addEventListener("click", (e) => {
@@ -1885,6 +1953,7 @@
     store.addRecent({ id: item.id, nome: item.nome, grupo: item.grupo, tipo: item.tipo, aoVivo: item.aoVivo });
 
     // UI do player
+    pausarLogos(true);
     $("#player-wrap").classList.remove("hidden");
     $("#player-titulo").textContent = item.nome;
     const favorito = state.favoritos.has(String(item.id));
@@ -2053,6 +2122,7 @@
     state.playerSessao = null;
     state.playerItem = null;
     $("#player-wrap").classList.add("hidden");
+    pausarLogos(false);
     $("#menu-qualidade").classList.add("hidden");
     $("#menu-audio").classList.add("hidden");
     $("#menu-legenda").classList.add("hidden");

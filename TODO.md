@@ -47,6 +47,15 @@
   dados reais (ao vivo, filme, série/episódio, busca) sem erro de JS; o canal ao
   vivo chegou a "Ao vivo", mas o primeiro frame levou ~14 s no teste por causa
   da origem/telefone (dois manifests + segmento de 2,4 MB; não é o catálogo).
+- [x] **Logos não travam mais o player**: cada logo do provedor passa pelo
+  telefone; uma tela com vários pôsteres abria todas as conexões e o
+  `/api/canal`/vídeo ficava na fila. Agora só carregam logos perto da tela, no
+  máximo 2 por vez, com prazo de 8 s, e a fila pausa enquanto o player está
+  aberto. Com o catálogo real, o filme reproduziu em ~6–8 s e o episódio em
+  ~4–6 s; o canal chegou a "Ao vivo" em ~8–14 s (latência do provedor).
+- [x] **Diagnóstico do "filme não abre" no teste**: o proxy de teste bufferizava
+  o mp4 inteiro (1,8 GB) antes de repassar; com streaming e Range o vídeo abriu.
+  O `server.py` real já repassa em blocos de 16 KB com `Content-Range`.
 - [x] **Compatibilidade**: com o `server.py` antigo (ignora `?tipo`), o cliente
   recebe o catálogo inteiro sem `parcial` e funciona como antes; cache completo
   segue no registro `atual`. Medido direto no celular antigo: abertura em 4,9 s

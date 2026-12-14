@@ -36,9 +36,17 @@ contexto. Leia junto com `TODO.md`.
   tipos, sem atualizar o celular; CPU 6×): abertura ~1,6 s; Filmes ~1,7 s;
   Séries ~1,1 s; busca ~0,6 s; reabertura quente ~1,0 s sem request. Payloads:
   42 KB (canais), 1,31 MB (filmes), 514 KB (séries) em gzip. Fluxos com dados
-  reais passaram sem erro de JS. O primeiro frame ao vivo levou ~14 s no teste
+  reais passaram sem erro de JS. O primeiro frame ao vivo levou ~8–14 s no teste
   (dois manifests + segmento de 2,4 MB vindo da origem/telefone), o que é
   latência de provedor, não do catálogo.
+- **Logos não competem com o vídeo**: os logos do provedor também passam pelo
+  telefone. Antes, uma tela cheia abria todas as conexões e o `/api/canal` e o
+  mp4 ficavam na fila. Agora só carregam perto da tela, 2 por vez, com prazo de
+  8 s, e a fila pausa com o player aberto. Com o catálogo real, filme reproduziu
+  em ~6–8 s e episódio em ~4–6 s pelo proxy local.
+- **Cuidado ao testar mp4**: um proxy de teste que bufferiza a resposta inteira
+  trava em filmes de 1,8 GB. O `server.py` real repassa em blocos de 16 KB e
+  mantém `Range`/`Content-Range`; o proxy de teste também precisou de streaming.
 - **Compatibilidade**: com `server.py` antigo o app recebe o catálogo inteiro
   sem `parcial` e cai no caminho antigo (validado: ~8 s a 3× no PC, sem erro;
   no celular real a abertura antiga levava 4,9 s com tarefa longa de 1,8 s).
