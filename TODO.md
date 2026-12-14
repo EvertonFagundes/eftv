@@ -3,6 +3,27 @@
 > **Retomada em outra máquina:** leia `docs/ESTADO-ATUAL.md`. Ele tem versões,
 > comandos de teste em 4G, hipóteses e o que falta para concluir.
 
+## TV: séries e HLS (14/12/2026 - PWA 1.4.32, cache v47)
+
+- [x] **Episódio de série não abria**: o item do episódio tem `tipo: "serie"` e
+  `serieKey`, então `abrirPlayer` o tratava como card de série, buscava os
+  episódios de novo e reabria o modal em loop. Agora só o card (sem
+  temporada/episódio) passa por esse caminho.
+- [x] **HLS parado em "Carregando…"**: `_loadHls` criava o hls.js mas nunca
+  chamava `attachMedia`/`loadSource`; nenhuma TV/PC conseguia tocar HLS pelo
+  hls.js. Corrigido no `player.js`.
+- [x] **Vendor local dava 404 na raiz**: o `server.py` serve o espelho em `/` e
+  o app em `/web/app/`; `assets/vendor/*` resolvido pela URL da página caía no
+  CDN. O caminho agora sai do próprio `player.js` (`RAIZ_APP`).
+- [x] **Validado no PC** com servidor local de teste: canal ao vivo
+  ("Ao vivo"), episódio de série ("Reproduzindo", buffer 4) e blocos `.ts`
+  passando por `/api/v/`.
+- [ ] **Validar na TV do cliente**: atualizar o celular
+  (`git fetch origin main && git reset --hard origin/main && eftv-fundo`),
+  reabrir a página na TV e testar canal, filme e série.
+- [ ] **APK**: `android/app/src/main/assets/eftv/web/...` ainda tem a cópia
+  antiga do player; sincronizar antes de uma próxima release Android.
+
 ## Minha conta no APK (07/12/2026 - Android 1.5.39)
 
 - [x] **Hub único no menu**: **Minha conta** reúne as abas Assinatura, Perfil,

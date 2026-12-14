@@ -1738,7 +1738,15 @@
       return;
     }
     // Catálogo do Render: série vem como um card só. Busca os episódios agora.
-    if (item.tipo === "serie" && item.serieKey && !item.aoVivo) {
+    // Um episódio também tem serieKey, mas já vem com temporada/episódio:
+    // sem essa checagem, clicar no episódio reabre o modal em loop.
+    if (
+      item.tipo === "serie" &&
+      item.serieKey &&
+      !item.aoVivo &&
+      item.temporada == null &&
+      item.episodio == null
+    ) {
       mostrarToast("Carregando episódios…");
       try {
         const episodios = await catalog.fonteSerie(item.serieKey);

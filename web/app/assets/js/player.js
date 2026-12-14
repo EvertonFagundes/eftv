@@ -12,17 +12,30 @@
   // As bibliotecas ficam no próprio app (assets/vendor). Antes vinham do
   // jsdelivr: numa TV sem internet livre o script ficava pendurado e a tela
   // de "Carregando…" nunca saía. O CDN continua como segundo caminho.
+  //
+  // O caminho local é relativo ao player.js, não à página: o server.py
+  // entrega o espelho na raiz (/) e o app em /web/app/, então "assets/..."
+  // resolvido pela URL da página daria 404 e cairia no CDN de novo.
+  const RAIZ_APP = (() => {
+    try {
+      const atual = document.currentScript && document.currentScript.src;
+      if (atual) return new URL("../../", atual).href;
+    } catch (_) {}
+    return "";
+  })();
+  const vendor = (arquivo) => (RAIZ_APP ? RAIZ_APP + "assets/vendor/" + arquivo : "assets/vendor/" + arquivo);
+
   const BIBLIOTECAS = {
     "hls.min.js": {
-      local: "assets/vendor/hls.min.js",
+      local: vendor("hls.min.js"),
       url: "https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js",
     },
     "mpegts.js": {
-      local: "assets/vendor/mpegts.js",
+      local: vendor("mpegts.js"),
       url: "https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js",
     },
     "dash.all.min.js": {
-      local: "assets/vendor/dash.all.min.js",
+      local: vendor("dash.all.min.js"),
       url: "https://cdn.jsdelivr.net/npm/dashjs@5.3.0/dist/modern/umd/dash.all.min.js",
     },
   };
@@ -413,6 +426,7 @@
         },
       });
       this.hls = hls;
+      hls.attachMedia(video);
 
       return new Promise((resolve, reject) => {
         let resolvido = false;
@@ -476,6 +490,14 @@
           this._notify("error", err);
           if (!resolvido) reject(err);
         });
+
+        // Depois dos eventos registrados: sem loadSource o hls.js nunca busca
+        // o manifesto e a TV fica em "Carregando…" até o prazo estourar.
+        try {
+          hls.loadSource(fonte.url);
+        } catch (erro) {
+          if (!resolvido) reject(erro);
+        }
       });
     },
 
