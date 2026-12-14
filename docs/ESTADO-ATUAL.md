@@ -55,11 +55,12 @@ contexto. Leia junto com `TODO.md`.
   `eftv-atualizar && eftv-fundo` e reabrir a TV (o servidor manda
   `Cache-Control: no-store`; 5 toques em “Web PWA · v1.4.34” ou Ajustes →
   Atualizar app forçam a troca se necessário).
-- **Retomar os testes**: `%TEMP%\opencode\testar-lazy.js` (abertura/abas com
-  CPU limitada; `EFTV_BASE` e `EFTV_CPU`), `testar-fluxos.js` (ao vivo, filme,
-  série, busca) e `testar-antigo.js` (compatibilidade com servidor antigo).
-  Servidor sintético local: `EFTV_DATA_DIR=%TEMP%\opencode\dados-eftv python
-  server.py --porta=8125 --sem-navegador`.
+- **Retomar os testes**: `tools/testes-tv/README.md` explica os scripts.
+  `testar-lazy.js` (abertura/abas com CPU limitada; `EFTV_BASE` e `EFTV_CPU`),
+  `testar-fluxos.js` (ao vivo, filme, série, busca), `testar-antigo.js`
+  (compatibilidade com servidor antigo) e `proxy-real.js` (app novo + API do
+  celular). Servidor sintético local: `EFTV_DATA_DIR=%TEMP%\opencode\dados-eftv
+  python server.py --porta=8125 --sem-navegador`.
 
 ---
 

@@ -38,8 +38,7 @@
   ~1,5–2,0 s (cards logo após o JSON) contra ~12,5 s; Filmes ~0,8–1,5 s;
   Séries ~0,4–0,9 s; reabertura quente ~1,0–1,4 s sem rede. Testes de fluxo:
   ao vivo abre player, filme abre detalhes→player, série abre modal→episódio,
-  busca carrega os três tipos. Scripts em
-  `%TEMP%\opencode\testar-lazy.js` e `testar-fluxos.js` (fora do repositório).
+  busca carrega os três tipos. Scripts em `tools/testes-tv/` (veja o README).
 - [x] **Validado com o catálogo REAL do celular** por um proxy local que divide
   o JSON em tipos (sem atualizar o celular): 57.364 cards, 42 KB gzip de canais,
   1,31 MB de filmes e 514 KB de séries. CPU 6×: abertura ~1,6 s, Filmes ~1,7 s,
