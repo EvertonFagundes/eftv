@@ -3022,9 +3022,10 @@
   function importacaoDisponivel() {
     if (!source) return false;
     const status = source.status();
-    // Só a página servida pelo próprio server.py pode gravar: o servidor
-    // bloqueia POST/DELETE de outra origem (CSRF local).
-    return !!(status.disponivel && status.mesmoServidor && !status.readonly);
+    // O PWA do GitHub Pages também pode gravar: o servidor aceita POST da
+    // origem oficial (ORIGEM_PUBLICA) e responde o preflight de CORS. Antes
+    // a tela só funcionava em 127.0.0.1 e o formulário sumia no PWA.
+    return !!(status.disponivel && !status.readonly);
   }
 
   function atualizarImportacaoMenu() {
@@ -3048,9 +3049,16 @@
     const arquivo = $("#btn-importar-arquivo");
     const resumo = $("#importar-resumo");
     const resumoTexto = $("#importar-resumo-texto");
+    const backend = $("#btn-importar-backend");
+    const backendDica = $("#importar-backend-dica");
+    const sessao = store.getSession();
 
     form?.classList.toggle("hidden", !disponivel);
     arquivo?.classList.toggle("hidden", !disponivel);
+    // Com sessão ativa, a lista do backend é o caminho curto: um toque, sem link.
+    const podeBackend = !!(disponivel && sessao && sessao.access);
+    backend?.classList.toggle("hidden", !podeBackend);
+    backendDica?.classList.toggle("hidden", !podeBackend);
 
     if (!disponivel) {
       resumo?.classList.add("hidden");
@@ -3100,6 +3108,30 @@
   }
 
   function configurarImportacao() {
+    $("#btn-importar-backend")?.addEventListener("click", async () => {
+      if (!source) return;
+      const sessao = store.getSession();
+      if (!sessao || !sessao.access) {
+        definirStatusImportacao("Entre na conta para importar a lista do backend.", "error");
+        return;
+      }
+      const botao = $("#btn-importar-backend");
+      const restaurar = marcarOcupado(botao, "Importando…");
+      definirStatusImportacao("Buscando a playlist da sua conta no backend…");
+      try {
+        const dados = await source.importarBackend();
+        if (!dados) throw new Error("O servidor local não está disponível.");
+        await aposImportarPlaylist(dados);
+      } catch (erro) {
+        definirStatusImportacao(
+          erro.message || "Não foi possível importar a playlist do backend.",
+          "error"
+        );
+      } finally {
+        restaurar();
+      }
+    });
+
     $("#form-importar-url")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const input = $("#importar-url");

@@ -360,6 +360,22 @@
   }
 
   /**
+   * A playlist do backend (/player/playlist-text) só responde com o token da
+   * sessão. Colada no campo de link ela daria 401 — então o importador troca
+   * o caminho: usa /api/playlists/from-backend, que manda só o token.
+   */
+  function ehListaDoBackend(url) {
+    try {
+      const alvo = new URL(String(url || "").trim());
+      const api = new URL(cfg.API_URL || "https://eftv.onrender.com");
+      if (alvo.host !== api.host) return false;
+      return /^\/player\/playlist/i.test(alvo.pathname);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /**
    * Pede ao servidor local para buscar a playlist no backend usando o token
    * da sessão. A M3U (com credenciais) nunca passa pelo navegador: só o token
    * curto e o id do aparelho.
@@ -431,6 +447,16 @@
     const endereco = String(url || "").trim();
     if (!/^https?:\/\//i.test(endereco)) {
       throw new Error("O link precisa começar com http:// ou https://.");
+    }
+    if (ehListaDoBackend(endereco)) {
+      const sessao = store.getSession();
+      if (!sessao || !sessao.access) {
+        throw new Error(
+          "Essa é a playlist da sua conta no EFTV e ela exige login. " +
+            'Entre na conta e toque em "Importar da minha conta".'
+        );
+      }
+      return importarBackend();
     }
     const resposta = await fetch(apiPath("/api/playlists"), {
       method: "POST",

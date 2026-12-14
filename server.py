@@ -85,6 +85,18 @@ def backend_url_permitida(api_url: str) -> bool:
     partes = urlsplit(str(api_url or "").strip())
     return partes.scheme == "https" and (partes.hostname or "").lower() in BACKEND_HOSTS_PERMITIDOS
 
+
+def eh_url_do_backend(url: str) -> bool:
+    """Reconhece a playlist autenticada do EFTV (/player/playlist-text).
+
+    Essa URL só responde com o token da sessão. Colada no campo de link o
+    usuário recebe 401; o caminho certo é /api/playlists/from-backend.
+    """
+    partes = urlsplit(str(url or "").strip())
+    if (partes.hostname or "").lower() not in BACKEND_HOSTS_PERMITIDOS:
+        return False
+    return (partes.path or "").lower().startswith("/player/playlist")
+
 # Por padrao o proxy recusa alvos privados/loopback: sem isso uma pagina
 # qualquer conseguia usar o servidor local como ponte para a rede de casa
 # (roteador, cameras, 169.254.169.254 de nuvem). Quem tem provedor na LAN
@@ -1913,6 +1925,11 @@ class Handler(SimpleHTTPRequestHandler):
             raise ValueError("Informe o link da playlist .m3u ou .m3u8.")
         if not is_http_url(url):
             raise ValueError("O link precisa começar com http:// ou https://.")
+        if eh_url_do_backend(url):
+            raise ValueError(
+                "Essa é a playlist da sua conta no EFTV e ela exige login. "
+                'Entre na conta e use "Importar da minha conta".'
+            )
 
         text, final_url = fetch_text(
             url,
@@ -2052,6 +2069,11 @@ class Handler(SimpleHTTPRequestHandler):
             url = playlist.get("url", "")
             if not is_http_url(url):
                 raise ValueError("Esta playlist foi enviada por arquivo e não tem URL para atualizar.")
+            if eh_url_do_backend(url):
+                raise ValueError(
+                    "Esta é a playlist da conta no EFTV: entre na conta e use "
+                    '"Importar da minha conta" para atualizar.'
+                )
 
             text, final_url = fetch_text(
                 url,
