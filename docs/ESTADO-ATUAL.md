@@ -24,12 +24,24 @@ contexto. Leia junto com `TODO.md`.
   - O IndexedDB guarda `atual:canal`, `atual:filme` e `atual:serie` separados,
     com o JSON bruto em texto (clone rápido) e metadados leves em
     `eftv:catalog_meta`. A abertura quente não pede o catálogo à rede.
+- **Ajustes de CPU na aba**: `localeCompare("pt-BR")` em 45 mil filmes custava
+  mais de 1 s na TV; a ordenação usa uma chave sem acento/caixa e comparação
+  nativa. A checagem de adulto virou regex (sem `normalize` por item), o filtro
+  adulto duplicado saiu e os chips reaproveitam as categorias já calculadas.
 - **Medido no PC com catálogo sintético do mesmo tamanho** (CPU 6×): abertura
   ~1,5–2,0 s; Filmes ~0,6–1,0 s; Séries ~0,3–0,8 s; reabertura quente ~1,4 s
   sem requisição. Testes de fluxo: ao vivo abre player, filme abre
   detalhes→player, série abre modal→episódio, busca carrega os três tipos.
+- **Medido com o catálogo real do celular** (proxy local dividindo o JSON em
+  tipos, sem atualizar o celular; CPU 6×): abertura ~1,6 s; Filmes ~1,7 s;
+  Séries ~1,1 s; busca ~0,6 s; reabertura quente ~1,0 s sem request. Payloads:
+  42 KB (canais), 1,31 MB (filmes), 514 KB (séries) em gzip. Fluxos com dados
+  reais passaram sem erro de JS. O primeiro frame ao vivo levou ~14 s no teste
+  (dois manifests + segmento de 2,4 MB vindo da origem/telefone), o que é
+  latência de provedor, não do catálogo.
 - **Compatibilidade**: com `server.py` antigo o app recebe o catálogo inteiro
-  sem `parcial` e cai no caminho antigo (validado: ~8 s a 3× no PC, sem erro).
+  sem `parcial` e cai no caminho antigo (validado: ~8 s a 3× no PC, sem erro;
+  no celular real a abertura antiga levava 4,9 s com tarefa longa de 1,8 s).
 - **Deploy pendente no celular**: o Termux do cliente ainda responde
   `web: 1.4.33` com o servidor antigo. Rodar lá:
   `eftv-atualizar && eftv-fundo` e reabrir a TV (o servidor manda

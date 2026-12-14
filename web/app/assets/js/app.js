@@ -219,6 +219,21 @@
   function ehCanal(item) {
     return !!(item.aoVivo || item.tipo === "canal");
   }
+  /**
+   * Ordena por nome sem localeCompare("pt-BR"): em 45 mil filmes o collator
+   * do navegador da TV levava mais de 1 s. A chave sem acento/caixa mantém a
+   * ordem alfabética esperada em português e a comparação de strings é nativa.
+   */
+  function ordenarPorNome(lista) {
+    const pares = new Array(lista.length);
+    for (let i = 0; i < lista.length; i++) {
+      pares[i] = { item: lista[i], chave: normalizar(lista[i].nome || "") };
+    }
+    pares.sort((a, b) => (a.chave < b.chave ? -1 : a.chave > b.chave ? 1 : 0));
+    for (let i = 0; i < lista.length; i++) lista[i] = pares[i].item;
+    return lista;
+  }
+
   function ehFilme(item) {
     return item.tipo === "filme" || item.categoria === "filmes";
   }
@@ -846,10 +861,10 @@
     });
   }
 
-  function renderChips(container, kind) {
+  function renderChips(container, kind, categoriasProntas) {
     if (!container) return;
     container.innerHTML = "";
-    const cats = categoriasComItens(kind);
+    const cats = categoriasProntas || categoriasComItens(kind);
 
     const todos = document.createElement("button");
     todos.type = "button";
@@ -892,7 +907,7 @@
     renderChips($("#chips-ao-vivo"), "ao-vivo");
 
     let itens = canaisFiltrados().filter(ehCanal).filter(podeMostrar);
-    itens.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    ordenarPorNome(itens);
     preencherGrid(grid, itens, { layout: "list", aoMais: renderAoVivo });
     renderCatalogoAviso(itens);
     const semPlaylist = state.importar && !catalog.temConteudo() && !state.catalogError;
@@ -974,13 +989,15 @@
     if (state.categoriaAtual !== "todos" && !disponiveis.some((c) => c.id === state.categoriaAtual)) {
       state.categoriaAtual = "todos";
     }
-    renderChips($("#chips-filmes"), "filmes");
+    renderChips($("#chips-filmes"), "filmes", disponiveis);
 
-    const itens = catalog
-      .filtrar({ categoria: state.categoriaAtual, incluirAdulto: state.settings.adulto })
-      .filter(ehFilme)
-      .filter(podeMostrar)
-      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    // filtrar() já remove o conteúdo adulto; repetir com podeMostrar custava
+    // outra passada em 45 mil filmes a cada render.
+    const itens = ordenarPorNome(
+      catalog
+        .filtrar({ categoria: state.categoriaAtual, incluirAdulto: state.settings.adulto })
+        .filter(ehFilme)
+    );
     preencherGrid(grid, itens, { layout: "poster", aoMais: renderFilmes });
     vazio.classList.toggle("hidden", itens.length > 0);
 
@@ -1001,13 +1018,13 @@
     if (state.categoriaAtual !== "todos" && !disponiveis.some((c) => c.id === state.categoriaAtual)) {
       state.categoriaAtual = "todos";
     }
-    renderChips($("#chips-series"), "series");
+    renderChips($("#chips-series"), "series", disponiveis);
 
-    const itens = catalog
-      .filtrar({ categoria: state.categoriaAtual, incluirAdulto: state.settings.adulto })
-      .filter(ehSerie)
-      .filter(podeMostrar)
-      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    const itens = ordenarPorNome(
+      catalog
+        .filtrar({ categoria: state.categoriaAtual, incluirAdulto: state.settings.adulto })
+        .filter(ehSerie)
+    );
     preencherGrid(grid, itens, { layout: "poster", aoMais: renderSeries });
     vazio.classList.toggle("hidden", itens.length > 0);
 
@@ -1177,10 +1194,12 @@
   function renderFavoritos() {
     const grid = $("#grid-favoritos");
     const vazio = $("#empty-favoritos");
-    const itens = catalog.todos()
-      .filter((c) => state.favoritos.has(String(c.id)))
-      .filter(podeMostrar)
-      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    const itens = ordenarPorNome(
+      catalog
+        .todos()
+        .filter((c) => state.favoritos.has(String(c.id)))
+        .filter(podeMostrar)
+    );
     preencherGrid(grid, itens, { layout: "auto", aoMais: renderFavoritos });
     vazio.classList.toggle("hidden", itens.length > 0);
     if (state.view === "favoritos") atualizarAppBar("favoritos");

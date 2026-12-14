@@ -27,22 +27,34 @@
   versão do servidor (`atualizadoEm|processo`) e quais tipos estão no banco.
 - [x] **Travamentos evitados**: `normalizarCanaisLocal` não reagrupa séries nem
   refaz slugs em respostas já agrupadas; a categoria virtual "Abertos" só é
-  calculada para canais; termos adultos são normalizados uma vez; a gravação do
-  cache grande acontece em `requestIdleCallback`, fora do caminho dos cards.
+  calculada para canais; a checagem de adulto virou uma regex (sem `normalize`
+  por item); a gravação do cache grande acontece em `requestIdleCallback`, fora
+  do caminho dos cards.
+- [x] **Aba Filmes/Séries**: `localeCompare("pt-BR")` em 45 mil filmes custava
+  mais de 1 s na TV; a ordenação agora usa uma chave sem acento/caixa e
+  comparação nativa. Também saiu o `podeMostrar` duplicado (o `filtrar` já
+  remove adulto) e os chips reaproveitam a lista de categorias do render.
 - [x] **Medido no PC com CPU 6×** (catálogo sintético de 57.364 itens): abertura
   ~1,5–2,0 s (cards logo após o JSON) contra ~12,5 s; Filmes ~0,8–1,5 s;
   Séries ~0,4–0,9 s; reabertura quente ~1,0–1,4 s sem rede. Testes de fluxo:
   ao vivo abre player, filme abre detalhes→player, série abre modal→episódio,
   busca carrega os três tipos. Scripts em
   `%TEMP%\opencode\testar-lazy.js` e `testar-fluxos.js` (fora do repositório).
+- [x] **Validado com o catálogo REAL do celular** por um proxy local que divide
+  o JSON em tipos (sem atualizar o celular): 57.364 cards, 42 KB gzip de canais,
+  1,31 MB de filmes e 514 KB de séries. CPU 6×: abertura ~1,6 s, Filmes ~1,7 s,
+  Séries ~1,1 s, busca ~0,6 s, reabertura quente ~1,0 s sem request. Fluxos com
+  dados reais (ao vivo, filme, série/episódio, busca) sem erro de JS; o canal ao
+  vivo chegou a "Ao vivo", mas o primeiro frame levou ~14 s no teste por causa
+  da origem/telefone (dois manifests + segmento de 2,4 MB; não é o catálogo).
 - [x] **Compatibilidade**: com o `server.py` antigo (ignora `?tipo`), o cliente
   recebe o catálogo inteiro sem `parcial` e funciona como antes; cache completo
-  segue no registro `atual`.
+  segue no registro `atual`. Medido direto no celular antigo: abertura em 4,9 s
+  (1,9 MB gzip) com tarefa longa de 1,8 s na CPU 6×.
 - [ ] **Atualizar o celular do cliente**:
-  `git fetch origin main && git reset --hard origin/main && eftv-fundo` e
-  reabrir a TV (o SW v49 troca o cache; 5 toques em "Web PWA · v1.4.34" ou
-  Ajustes → Atualizar app se precisar). Depois validar ao vivo, filme e série
-  com os streams reais e comparar a abertura.
+  `eftv-atualizar && eftv-fundo` e reabrir a TV (o SW v49 troca o cache; 5
+  toques em "Web PWA · v1.4.34" ou Ajustes → Atualizar app se precisar). Depois
+  validar ao vivo, filme e série com os streams reais e comparar a abertura.
 - [ ] **APK**: sincronizar `android/app/src/main/assets/eftv/web/...` (ainda tem
   web 1.4.12/player antigo) antes de uma próxima release.
 

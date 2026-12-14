@@ -113,14 +113,10 @@
     { nome: "record news", exclui: [] },
   ];
 
-  // Conteúdo adulto: filtrado enquanto o ajuste estiver desligado.
-  const ADULTO = ["adulto", "adult", "xxx", "porn", "sexy", "erótic", "erotic", "+18", "18+"];
-
-  // Termos já sem acento/caixa. Recalcular isso por item (57 mil) custava
-  // caro na TV: a checagem agora só faz includes no texto normalizado.
-  const ADULTO_NORMALIZADO = ADULTO.map((termo) =>
-    termo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-  );
+  // Conteúdo adulto: filtrado enquanto o ajuste estiver desligado. A regex
+  // evita normalize()/NFD por item: normalizar 45 mil filmes na abertura da
+  // aba era uma das tarefas longas que travavam a TV.
+  const ADULTO_RE = /(?:[aáàâã]dult|xxx|p[oóô]rn|s[eé]xy|[eé]r[oó]tic|\+18|18\+)/i;
 
   const ICONES_CATEGORIA = {
     todos: "📺",
@@ -172,8 +168,9 @@
     // repetir normalize()/includes em 57 mil itens a cada filtro na TV.
     if (item && typeof item.adulto === "boolean") return item.adulto;
     if (item && item.is_adult) return true;
-    const texto = normalizar((item.nome || "") + " " + (item.grupo || "") + " " + (item.categoria || ""));
-    return ADULTO_NORMALIZADO.some((a) => texto.includes(a));
+    return ADULTO_RE.test(
+      (item.nome || "") + " " + (item.grupo || "") + " " + (item.categoria || "")
+    );
   }
 
   function tipoDoCanalLocal(canal) {
