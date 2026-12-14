@@ -183,6 +183,26 @@ def renovar_sessao_backend(api_url: str, refresh: str) -> tuple[str, str] | None
     return acesso, str(dados.get("refresh_token") or refresh).strip()
 
 
+def _detalhe_erro_backend(exc: HTTPError) -> str:
+    """Lê a mensagem do JSON de erro do backend (ex.: e-mail não confirmado)."""
+    try:
+        texto = exc.read().decode("utf-8", "replace")
+    except Exception:  # noqa: BLE001 - sem corpo legível
+        return ""
+    try:
+        dados = json.loads(texto)
+    except ValueError:
+        return texto.strip()[:300]
+    if not isinstance(dados, dict):
+        return ""
+    detalhe = dados.get("detail")
+    if isinstance(detalhe, dict):
+        return str(detalhe.get("message") or detalhe.get("code") or "").strip()
+    if isinstance(detalhe, str):
+        return detalhe.strip()
+    return ""
+
+
 def importar_do_backend(sessao: dict) -> dict:
     """Baixa a playlist da conta e substitui a "Backend EFTV" salva.
 
@@ -229,8 +249,15 @@ def importar_do_backend(sessao: dict) -> dict:
             if exc.code == 401:
                 remover_sessao()
                 raise BackendAuthError("Sessão expirada. Entre na conta novamente.") from exc
+            detalhe = _detalhe_erro_backend(exc)
+            if exc.code == 403:
+                raise ValueError(
+                    detalhe
+                    or "O backend recusou o acesso (HTTP 403). "
+                    "Confirme o e-mail da conta e verifique se a assinatura está ativa."
+                ) from exc
             raise ValueError(
-                f"O backend respondeu HTTP {exc.code}. Entre novamente na conta."
+                detalhe or f"O backend respondeu HTTP {exc.code}. Entre novamente na conta."
             ) from exc
         except (URLError, TimeoutError, OSError) as exc:
             raise ValueError(f"Não foi possível falar com o backend: {exc}") from exc
