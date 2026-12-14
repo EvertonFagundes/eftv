@@ -13,10 +13,15 @@
   const source = window.EFTV_SOURCE;
 
   // Versão da estrutura do catálogo guardado. A 6 era o catálogo completo
-  // (com todos os episódios); a 7 é o catálogo leve, um card por série.
+  // (com todos os episódios); a 7 é o catálogo leve, um card por série; a 8
+  // permite cache parcial (canais na abertura, filmes/séries sob demanda).
   // Cache de versão antiga é descartado sem ser lido: um registro de ~90 MB
   // no IndexedDB levava o navegador da TV à tela branca.
-  const CATALOGO_VERSAO = 7;
+  const CATALOGO_VERSAO = 8;
+
+  // Tipos do catálogo local. O servidor entrega um por vez em
+  // /api/catalogo-leve.json?tipo=... para a TV não parsear 57 mil cards.
+  const TIPOS_CATALOGO = ["canal", "filme", "serie"];
 
   // Acesso curto ao proxy de streams do Render (não é o access token).
   // Fica só em memória: o token vai na URL do manifesto/segmento.
@@ -111,6 +116,12 @@
   // Conteúdo adulto: filtrado enquanto o ajuste estiver desligado.
   const ADULTO = ["adulto", "adult", "xxx", "porn", "sexy", "erótic", "erotic", "+18", "18+"];
 
+  // Termos já sem acento/caixa. Recalcular isso por item (57 mil) custava
+  // caro na TV: a checagem agora só faz includes no texto normalizado.
+  const ADULTO_NORMALIZADO = ADULTO.map((termo) =>
+    termo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  );
+
   const ICONES_CATEGORIA = {
     todos: "📺",
     abertos: "📡",
@@ -140,11 +151,16 @@
       .trim();
   }
 
+  const ABERTOS_NORMALIZADOS = ABERTOS.map((regra) => ({
+    nome: normalizar(regra.nome),
+    exclui: regra.exclui.map(normalizar),
+  }));
+
   function ehAberto(item) {
     const nome = normalizar(item && (item.nome || item.name));
-    for (const regra of ABERTOS) {
-      if (!nome.includes(normalizar(regra.nome))) continue;
-      if (regra.exclui.some((termo) => nome.includes(normalizar(termo)))) continue;
+    for (const regra of ABERTOS_NORMALIZADOS) {
+      if (!nome.includes(regra.nome)) continue;
+      if (regra.exclui.some((termo) => nome.includes(termo))) continue;
       return true;
     }
     const grupo = normalizar(item && (item.grupo || item.group_title || item.group));
@@ -152,9 +168,12 @@
   }
 
   function ehAdulto(item) {
-    if (item && (item.adulto || item.is_adult)) return true;
+    // O catálogo normalizado já traz "adulto" calculado. Confiar nele evita
+    // repetir normalize()/includes em 57 mil itens a cada filtro na TV.
+    if (item && typeof item.adulto === "boolean") return item.adulto;
+    if (item && item.is_adult) return true;
     const texto = normalizar((item.nome || "") + " " + (item.grupo || "") + " " + (item.categoria || ""));
-    return ADULTO.some((a) => texto.includes(normalizar(a)));
+    return ADULTO_NORMALIZADO.some((a) => texto.includes(a));
   }
 
   function tipoDoCanalLocal(canal) {
@@ -261,7 +280,7 @@
     return resultado;
   }
 
-  function normalizarCanaisLocal(dados) {
+  function normalizarCanaisLocal(dados, opcoes = {}) {
     const categorias = [{ id: "todos", nome: "Todos", icone: "📺" }];
     const vistos = new Set(["todos"]);
     (dados.categorias || []).forEach((cat) => {
@@ -304,11 +323,19 @@
     });
 
     // Categoria virtual de emissoras abertas, igual ao catálogo do Render.
-    const jaTemAbertos = categorias.some((cat) => normalizar(cat.nome) === "abertos");
-    if (!jaTemAbertos && canais.some((c) => ehAberto(c))) {
-      categorias.splice(1, 0, { id: "abertos", nome: "Abertos", icone: "📡" });
+    // Só faz sentido para canais: checar 45 mil filmes com 22 regras era o
+    // maior custo ao abrir a aba de filmes na TV.
+    if (opcoes.tipo === undefined || opcoes.tipo === "canal") {
+      const jaTemAbertos = categorias.some((cat) => normalizar(cat.nome) === "abertos");
+      if (!jaTemAbertos && canais.some((c) => ehAberto(c))) {
+        categorias.splice(1, 0, { id: "abertos", nome: "Abertos", icone: "📡" });
+      }
     }
 
+    // Respostas por tipo do servidor novo já vêm com um card por série, slugs
+    // únicos e sem episódios. Pular o agrupamento/deduplicação evita duas
+    // passadas sobre 45 mil filmes na abertura da aba.
+    if (opcoes.agrupado) return { canais, categorias };
     return { canais: agruparSeriesLocais(canais), categorias };
   }
 
@@ -382,8 +409,16 @@
     erroLocal: null,
     erroRender: null,
     fonte: null,
+    // Catálogo parcial: só os tipos já baixados estão em memória. O restante
+    // é buscado ao abrir a aba correspondente (filmes/séries/busca).
+    parcial: false,
+    tipos: new Set(TIPOS_CATALOGO),
+    // Tipos que já estão salvos no IndexedDB (podem ser lidos sem rede).
+    tiposCache: new Set(),
+    total: 0,
     _mapa: new Map(),
     _porCat: new Map(),
+    _carregandoTipos: new Map(),
 
     /**
      * Lê o catálogo guardado só quando os metadados leves dizem que ele serve.
@@ -406,6 +441,10 @@
         } catch (_) {}
         return null;
       }
+      // O catálogo local é lido por tipo em carregarLocal (na abertura só os
+      // canais). Devolver o registro completo aqui faria a TV clonar 57 mil
+      // itens sem necessidade.
+      if (meta.fonte === "local") return null;
       return store.getCatalogCacheAsync();
     },
 
@@ -464,7 +503,10 @@
           cache.categorias,
           !!cache.demo,
           cache.fonte || "cache",
-          !!cache.local
+          !!cache.local,
+          cache.fonte === "local" && Array.isArray(cache.tipos)
+            ? { tipos: cache.tipos, parcial: !!cache.parcial, total: cache.total }
+            : null
         );
         return this;
       }
@@ -484,7 +526,10 @@
           dados.categorias,
           false,
           dados.fonte,
-          dados.fonte === "local"
+          dados.fonte === "local",
+          dados.fonte === "local" && Array.isArray(dados.tipos)
+            ? { tipos: dados.tipos, parcial: !!dados.parcial, total: dados.total }
+            : null
         );
         let versaoFonte = "";
         if (dados.fonte === "local" && source) {
@@ -495,17 +540,28 @@
         } else if (dados.fonte === "render") {
           versaoFonte = dados.atualizadoEm || "";
         }
-        await store.setCatalogCacheAsync({
-          version: CATALOGO_VERSAO,
-          fonte: dados.fonte,
-          canais: semCredenciais(this.canais),
-          categorias: this.categorias,
-          demo: false,
-          local: this.local,
-          sanitizado: true,
-          seriesAgrupadas: true,
-          fonteAtualizadaEm: versaoFonte,
-        });
+        // Catálogo local parcial já é gravado por tipo em carregarLocal/
+        // carregarTipo; gravar o registro inteiro aqui anularia o ganho.
+        const localParcial =
+          dados.fonte === "local" &&
+          (!!dados.parcial ||
+            (Array.isArray(dados.tipos) && dados.tipos.length < TIPOS_CATALOGO.length));
+        if (!localParcial) {
+          await store.setCatalogCacheAsync({
+            version: CATALOGO_VERSAO,
+            fonte: dados.fonte,
+            canais: semCredenciais(this.canais),
+            categorias: this.categorias,
+            demo: false,
+            local: this.local,
+            sanitizado: true,
+            seriesAgrupadas: true,
+            parcial: this.parcial,
+            tipos: Array.from(this.tipos),
+            total: this.total,
+            fonteAtualizadaEm: versaoFonte,
+          });
+        }
         return this;
       } catch (e) {
         erro = e;
@@ -528,48 +584,197 @@
       throw erro;
     },
 
+    _dadosLocais() {
+      return {
+        canais: this.canais,
+        categorias: this.categorias,
+        fonte: "local",
+        parcial: this.parcial,
+        tipos: Array.from(this.tipos),
+        total: this.total,
+      };
+    },
+
+    /**
+     * Grava só os cards de um tipo no IndexedDB e atualiza os metadados
+     * leves. Os metadados são atualizados na hora (em memória/TV) para duas
+     * abas abertas em seguida não apagarem uma à outra; o registro grande vai
+     * para o banco em segundo plano.
+     */
+    async _salvarTipoCache(tipo, normalizado, total, texto) {
+      try {
+        const versao =
+          source.versaoLocal && source.versaoLocal()
+            ? source.versaoLocal()
+            : source.status().atualizadoEm || "";
+        const tipos = new Set(this.tiposCache || []);
+        tipos.add(tipo);
+        this.tiposCache = tipos;
+        store.setCatalogMeta({
+          version: CATALOGO_VERSAO,
+          fonte: "local",
+          fonteAtualizadaEm: versao,
+          parcial: true,
+          tipos: Array.from(tipos),
+          total: Number(total) || 0,
+          salvoEm: Date.now(),
+        });
+        const registro = {
+          version: CATALOGO_VERSAO,
+          fonte: "local",
+          tipo,
+          fonteAtualizadaEm: versao,
+        };
+        if (texto) {
+          registro.texto = texto;
+        } else {
+          // Servidor antigo/sem texto: guarda os cards já normalizados.
+          registro.canais = semCredenciais(normalizado.canais || []);
+          registro.categorias = normalizado.categorias || [];
+        }
+        const ok = await store.setCatalogTipoAsync(tipo, registro);
+        if (!ok) {
+          tipos.delete(tipo);
+          this.tiposCache = tipos;
+        }
+      } catch (_) {}
+    },
+
+    _mesclarTipo(alvo, normalizado, total, salvar, texto) {
+      const categorias = this.categorias.slice();
+      const vistas = new Set(categorias.map((cat) => cat.id));
+      (normalizado.categorias || []).forEach((cat) => {
+        if (!cat || !cat.id || vistas.has(cat.id)) return;
+        vistas.add(cat.id);
+        categorias.push(cat);
+      });
+      const novos = (normalizado.canais || []).filter(
+        (item) => !this._mapa.has(String(item.id))
+      );
+      const tipos = new Set(this.tipos);
+      tipos.add(alvo);
+      const totalFinal = Number(total) || this.total;
+      this.aplicar(this.canais.concat(novos), categorias, false, "local", true, {
+        tipos: Array.from(tipos),
+        parcial: true,
+        total: totalFinal,
+      });
+      if (salvar) {
+        // Fora do caminho crítico: os cards aparecem primeiro e a gravação em
+        // blocos acontece quando o navegador estiver livre. Sem isso, o put de
+        // 45 mil filmes congelava a TV por vários segundos logo após a aba.
+        const gravar = () =>
+          this._salvarTipoCache(alvo, normalizado, totalFinal, texto);
+        if (typeof window.requestIdleCallback === "function") {
+          window.requestIdleCallback(gravar, { timeout: 5000 });
+        } else {
+          setTimeout(gravar, 1200);
+        }
+      }
+    },
+
     /**
      * Modo self-hosted: carrega o catálogo magro do server.py sem login.
      * As URLs só são resolvidas em /api/canal quando o canal é aberto.
+     *
+     * A abertura baixa só os canais ao vivo (~450 KB); filmes (~9 MB) e
+     * séries (~2,5 MB) são buscados por carregarTipo quando a aba é aberta.
      */
     async carregarLocal(forcar = false) {
       try {
         const estado = await source.detectar();
         if (!estado.disponivel) return false;
+        const versao =
+          source.versaoLocal && source.versaoLocal()
+            ? source.versaoLocal()
+            : source.status().atualizadoEm || "";
 
         // Sem forçar, reaproveita o IndexedDB quando a versão do servidor não
-        // mudou. Antes, abrir o app sem login baixava o catálogo inteiro
-        // (~12 MB) mesmo com tudo igual.
+        // mudou. Exige a versão exata: referências de stream morrem no
+        // restart do server.py.
         if (!forcar) {
-          const cache = await this._lerCatalogoGuardado(estado);
-          const versao =
-            source.versaoLocal && source.versaoLocal()
-              ? source.versaoLocal()
-              : source.status().atualizadoEm || "";
-          // Exige a versão exata: referências de stream morrem no restart.
-          const mesmaVersao =
-            !!(cache && cache.fonte === "local" && cache.fonteAtualizadaEm && versao) &&
-            cache.fonteAtualizadaEm === versao;
-          if (
-            cache &&
-            cache.version === CATALOGO_VERSAO &&
-            cache.sanitizado &&
-            cache.fonte === "local" &&
-            cache.seriesAgrupadas === true &&
-            !cache.demo &&
-            Array.isArray(cache.canais) &&
-            cache.canais.length &&
-            mesmaVersao
-          ) {
-            this.aplicar(cache.canais, cache.categorias, false, "local", true);
-            return true;
+          const meta = store.getCatalogMeta ? store.getCatalogMeta() : null;
+          const valido =
+            !!meta &&
+            meta.version === CATALOGO_VERSAO &&
+            meta.fonte === "local" &&
+            !!versao &&
+            meta.fonteAtualizadaEm === versao;
+          if (valido) {
+            if (meta.parcial === false) {
+              // Cache de catálogo inteiro (servidor antigo ou catálogo não
+              // local): um único registro em "atual".
+              const cache = await store.getCatalogCacheAsync();
+              if (
+                cache &&
+                cache.version === CATALOGO_VERSAO &&
+                Array.isArray(cache.canais) &&
+                cache.canais.length
+              ) {
+                this.aplicar(cache.canais, cache.categorias, false, "local", true);
+                this.tiposCache = new Set(TIPOS_CATALOGO);
+                return true;
+              }
+            } else if (Array.isArray(meta.tipos) && meta.tipos.includes("canal")) {
+              // Abertura: lê só o registro dos canais (~2,4 mil cards), sem
+              // structured-clonar os 57 mil itens do catálogo inteiro.
+              const rec = await store.getCatalogTipoAsync("canal");
+              if (rec && rec.version === CATALOGO_VERSAO) {
+                let normalizado = null;
+                if (typeof rec.texto === "string" && rec.texto) {
+                  try {
+                    const dados = JSON.parse(rec.texto);
+                    if (Array.isArray(dados.canais)) {
+                      normalizado = normalizarCanaisLocal(dados, {
+                        agrupado: true,
+                        tipo: "canal",
+                      });
+                    }
+                  } catch (_) {}
+                } else if (
+                  Array.isArray(rec.canais) &&
+                  Array.isArray(rec.categorias)
+                ) {
+                  normalizado = { canais: rec.canais, categorias: rec.categorias };
+                }
+                if (normalizado) {
+                  this.aplicar(
+                    normalizado.canais,
+                    normalizado.categorias,
+                    false,
+                    "local",
+                    true,
+                    {
+                      tipos: ["canal"],
+                      parcial: true,
+                      total: meta.total,
+                    }
+                  );
+                  this.tiposCache = new Set(meta.tipos);
+                  return true;
+                }
+              }
+            }
           }
         }
 
-        const dados = await source.catalogoLocal();
+        // Cache ausente/vencido: limpa tudo para não misturar versões.
+        try {
+          await store.clearCatalogCacheAsync();
+        } catch (_) {}
+        this.tiposCache = new Set();
+
+        const resposta = await source.catalogoLocal("canal", true);
+        const dados = resposta && resposta.dados;
+        const texto = (resposta && resposta.texto) || "";
         if (!dados) return false;
-        const normalizado = normalizarCanaisLocal(dados);
-        if (!normalizado.canais.length) {
+        const parcial = !!dados.parcial;
+        const normalizado = normalizarCanaisLocal(dados, {
+          agrupado: parcial,
+          tipo: parcial ? String(dados.tipo || "canal") : undefined,
+        });
+        const total = Number(dados.total) || normalizado.canais.length;
+        if (!normalizado.canais.length && !(parcial && total > 0)) {
           this.erroLocal = new Error(
             "O servidor local respondeu, mas não tem playlists. Importe uma playlist na versão local."
           );
@@ -580,27 +785,141 @@
           normalizado.categorias,
           false,
           "local",
-          true
+          true,
+          {
+            tipos: parcial ? [String(dados.tipo || "canal")] : TIPOS_CATALOGO,
+            parcial,
+            total,
+          }
         );
-        await store.setCatalogCacheAsync({
-          version: CATALOGO_VERSAO,
-          fonte: "local",
-          canais: semCredenciais(this.canais),
-          categorias: this.categorias,
-          demo: false,
-          local: true,
-          sanitizado: true,
-          seriesAgrupadas: true,
-          fonteAtualizadaEm:
-            source.versaoLocal && source.versaoLocal()
-              ? source.versaoLocal()
-              : source.status().atualizadoEm || "",
-        });
+        if (parcial) {
+          await this._salvarTipoCache("canal", normalizado, total, texto);
+        } else {
+          await store.setCatalogCacheAsync({
+            version: CATALOGO_VERSAO,
+            fonte: "local",
+            canais: semCredenciais(this.canais),
+            categorias: this.categorias,
+            demo: false,
+            local: true,
+            sanitizado: true,
+            seriesAgrupadas: true,
+            parcial: false,
+            tipos: TIPOS_CATALOGO,
+            total,
+            fonteAtualizadaEm: versao,
+          });
+        }
         return true;
       } catch (e) {
         this.erroLocal = e;
         return false;
       }
+    },
+
+    /** O tipo já está em memória? (Catálogos completos têm todos.) */
+    tipoCarregado(tipo) {
+      return !this.parcial || this.tipos.has(String(tipo || ""));
+    },
+
+    temConteudo() {
+      return this.canais.length > 0 || (this.parcial && this.total > 0);
+    },
+
+    /**
+     * Busca um tipo que ficou faltando no catálogo parcial. O resultado é
+     * mesclado ao catálogo em memória e regravado no IndexedDB.
+     */
+    async carregarTipo(tipo) {
+      const alvo = String(tipo || "");
+      if (!TIPOS_CATALOGO.includes(alvo)) return true;
+      if (!this.parcial || this.tipos.has(alvo)) return true;
+      const emAndamento =
+        this._carregandoTipos && this._carregandoTipos.get(alvo);
+      if (emAndamento) return emAndamento;
+
+      const promessa = (async () => {
+        try {
+          // 1) Já está no IndexedDB: lê só os cards desse tipo, sem rede.
+          if (this.tiposCache && this.tiposCache.has(alvo)) {
+            const rec = await store.getCatalogTipoAsync(alvo);
+            if (rec && rec.version === CATALOGO_VERSAO) {
+              if (typeof rec.texto === "string" && rec.texto) {
+                // Cache novo: guarda o JSON bruto e normaliza na leitura.
+                try {
+                  const dados = JSON.parse(rec.texto);
+                  if (Array.isArray(dados.canais)) {
+                    const normalizado = normalizarCanaisLocal(dados, {
+                      agrupado: true,
+                      tipo: alvo,
+                    });
+                    this._mesclarTipo(
+                      alvo,
+                      normalizado,
+                      Number(dados.total) || this.total,
+                      false
+                    );
+                    return true;
+                  }
+                } catch (_) {}
+              } else if (
+                Array.isArray(rec.canais) &&
+                Array.isArray(rec.categorias)
+              ) {
+                // Cache antigo (cards já normalizados).
+                this._mesclarTipo(alvo, rec, this.total, false);
+                return true;
+              }
+            }
+            // Registro corrompido/ausente: busca de novo no servidor.
+            this.tiposCache.delete(alvo);
+          }
+
+          const estado = await source.detectar();
+          if (!estado.disponivel) return false;
+          const resposta = await source.catalogoLocal(alvo, true);
+          const dados = resposta && resposta.dados;
+          const texto = (resposta && resposta.texto) || "";
+          if (!dados) return false;
+          const parcial = !!dados.parcial;
+          const normalizado = normalizarCanaisLocal(dados, {
+            agrupado: parcial,
+            tipo: parcial ? alvo : undefined,
+          });
+          if (!parcial) {
+            // Servidor antigo devolveu o catálogo inteiro: tem tudo.
+            this.aplicar(normalizado.canais, normalizado.categorias, false, "local", true);
+            this.tiposCache = new Set(TIPOS_CATALOGO);
+            return true;
+          }
+          const total = Number(dados.total) || this.total;
+          this._mesclarTipo(alvo, normalizado, total, true, texto);
+          return true;
+        } catch (e) {
+          this.erroLocal = e;
+          return false;
+        }
+      })();
+
+      if (!this._carregandoTipos) this._carregandoTipos = new Map();
+      this._carregandoTipos.set(alvo, promessa);
+      try {
+        return await promessa;
+      } finally {
+        this._carregandoTipos.delete(alvo);
+      }
+    },
+
+    async carregarTipos(tipos) {
+      const lista = (Array.isArray(tipos) ? tipos : [tipos]).filter(
+        (tipo) =>
+          TIPOS_CATALOGO.includes(String(tipo)) && !this.tipoCarregado(tipo)
+      );
+      for (const tipo of lista) {
+        const ok = await this.carregarTipo(tipo);
+        if (!ok) return false;
+      }
+      return true;
     },
 
     /**
@@ -639,7 +958,7 @@
           try {
             const local = await this.carregarLocal(forcar);
             if (local) {
-              return { canais: this.canais, categorias: this.categorias, fonte: "local" };
+              return this._dadosLocais();
             }
           } catch (e) {
             this.erroLocal = e;
@@ -657,7 +976,7 @@
             if (dados) {
               const local = await this.carregarLocal(true);
               if (local) {
-                return { canais: this.canais, categorias: this.categorias, fonte: "local" };
+                return this._dadosLocais();
               }
             }
           }
@@ -678,11 +997,7 @@
       try {
         const local = await this.carregarLocal();
         if (local) {
-          return {
-            canais: this.canais,
-            categorias: this.categorias,
-            fonte: "local",
-          };
+          return this._dadosLocais();
         }
       } catch (_) {}
 
@@ -819,13 +1134,23 @@
       throw ultimoErro || new Error("Não foi possível baixar a playlist.");
     },
 
-    aplicar(canais, categorias, demo, fonte, local) {
+    aplicar(canais, categorias, demo, fonte, local, opcoes = null) {
       this.canais = Array.isArray(canais) ? canais : [];
       this.categorias = Array.isArray(categorias) ? categorias : [];
       this.demo = !!demo;
       this.local = !!local;
       this.fonte = fonte || null;
       this.carregado = true;
+      if (opcoes && Array.isArray(opcoes.tipos)) {
+        this.tipos = new Set(opcoes.tipos);
+        this.parcial = !!opcoes.parcial;
+        this.total = Number(opcoes.total) || this.canais.length;
+      } else {
+        // Catálogo inteiro (playlist, Render ou cache antigo): nada sob demanda.
+        this.tipos = new Set(TIPOS_CATALOGO);
+        this.parcial = false;
+        this.total = this.canais.length;
+      }
       this._indexar();
     },
 
@@ -846,6 +1171,8 @@
     },
 
     limpar() {
+      this._carregandoTipos = new Map();
+      this.tiposCache = new Set();
       this.aplicar([], [], false, null, false);
       return this;
     },

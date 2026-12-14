@@ -113,6 +113,46 @@ class ServerHttpTest(unittest.TestCase):
 
         self.assertEqual(len(server.load_store()["playlists"]), 1)
 
+    def test_catalogo_leve_por_tipo(self) -> None:
+        canais = [
+            {"name": "Canal Ao Vivo", "group": "Canais | TV", "url": "http://ex.com/a.ts"},
+            {"name": "Filme Teste", "group": "Filmes | Ação", "url": "http://ex.com/f.mp4"},
+            {"name": "Minha Serie S01E01", "group": "Séries | Drama", "url": "http://ex.com/s1.mp4"},
+            {"name": "Minha Serie S01E02", "group": "Séries | Drama", "url": "http://ex.com/s2.mp4"},
+        ]
+        server.save_store(
+            {
+                "playlists": [
+                    {
+                        "id": "p1",
+                        "name": "teste",
+                        "updatedAt": "2026-01-01T00:00:00Z",
+                        "channels": canais,
+                    }
+                ]
+            }
+        )
+
+        def obter(path: str) -> dict:
+            with urlopen(self._url(path), timeout=2) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+
+        # Os dois episódios viram um card de série: 1 canal + 1 filme + 1 série.
+        completo = obter("/api/catalogo-leve.json")
+        self.assertEqual(len(completo["canais"]), 3)
+        self.assertNotIn("parcial", completo)
+
+        for tipo in ("canal", "filme", "serie"):
+            parcial = obter(f"/api/catalogo-leve.json?tipo={tipo}")
+            self.assertTrue(parcial["parcial"])
+            self.assertEqual(parcial["tipo"], tipo)
+            self.assertEqual(parcial["total"], 3)
+            self.assertEqual(len(parcial["canais"]), 1)
+            self.assertTrue(all(c["tipo"] == tipo for c in parcial["canais"]))
+
+        # Tipo desconhecido volta ao catálogo inteiro (compatibilidade).
+        self.assertEqual(len(obter("/api/catalogo-leve.json?tipo=x")["canais"]), 3)
+
     def _enviar_playlist(self, nome: str) -> None:
         req = Request(
             self._url(f"/api/playlists/upload?name={nome}"),

@@ -270,6 +270,9 @@
     "importar",
   ];
   const abas = ["ao-vivo", "filmes", "series"];
+  // Tipos do catálogo local. A abertura carrega só "canal"; os demais são
+  // baixados quando a aba correspondente (ou a busca) é aberta.
+  const TIPOS_CATALOGO = ["canal", "filme", "serie"];
   const titulos = {
     "ao-vivo": "EFTV",
     filmes: "EFTV",
@@ -315,7 +318,84 @@
     atualizarBotaoCategoria();
   }
 
-  function renderViewAtual() {
+  const GRIDS_CARREGANDO = {
+    "ao-vivo": { grid: "#grid-ao-vivo", vazio: "#empty-ao-vivo", texto: "canais" },
+    filmes: { grid: "#grid-filmes", vazio: "#empty-filmes", texto: "filmes" },
+    series: { grid: "#grid-series", vazio: "#empty-series", texto: "séries" },
+    categorias: { grid: "#grid-categorias", vazio: "#empty-categorias", texto: "categorias" },
+    favoritos: { grid: "#grid-favoritos", vazio: "#empty-favoritos", texto: "favoritos" },
+    continuar: { grid: "#grid-continuar", vazio: "#empty-continuar", texto: "continuar assistindo" },
+    recentes: { grid: "#grid-recentes", vazio: "#empty-recentes", texto: "recentes" },
+    busca: { grid: "#grid-busca", vazio: "#empty-busca", texto: "catálogo" },
+  };
+
+  function tiposDaView(view) {
+    if (view === "filmes") return ["filme"];
+    if (view === "series") return ["serie"];
+    if (view === "categorias") {
+      const kind = state.categoriasOrigem || state.ultimaAba || "ao-vivo";
+      if (kind === "filmes") return ["filme"];
+      if (kind === "series") return ["serie"];
+      return ["canal"];
+    }
+    // Busca, favoritos, histórico e recentes podem ter qualquer item.
+    if (["busca", "favoritos", "continuar", "recentes"].includes(view)) {
+      return TIPOS_CATALOGO;
+    }
+    return ["canal"];
+  }
+
+  function mostrarCarregandoView(view) {
+    const alvo = GRIDS_CARREGANDO[view];
+    if (!alvo) return;
+    const grid = $(alvo.grid);
+    const vazio = $(alvo.vazio);
+    if (vazio) vazio.classList.add("hidden");
+    if (grid) {
+      grid.innerHTML =
+        `<div class="grid-carregando"><span class="spinner" aria-hidden="true"></span>` +
+        `<span>Carregando ${alvo.texto}…</span></div>`;
+    }
+    if (view === "busca") {
+      const titulo = $("#titulo-busca");
+      if (titulo) titulo.textContent = "Carregando catálogo…";
+    }
+    if (view === "categorias") {
+      const sub = $("#categorias-subtitulo");
+      if (sub) sub.textContent = "Carregando categorias…";
+    }
+  }
+
+  /**
+   * Garante os tipos que a view precisa e mostra o aviso de carregamento.
+   * Devolve true quando assumiu o render (a view será redesenhada ao terminar).
+   */
+  function carregarTiposDaView(view) {
+    if (!catalog.parcial) return false;
+    const pendentes = tiposDaView(view).filter((tipo) => !catalog.tipoCarregado(tipo));
+    if (!pendentes.length) return false;
+    mostrarCarregandoView(view);
+    catalog
+      .carregarTipos(pendentes)
+      .then((ok) => {
+        if (state.view !== view) return;
+        if (!ok) {
+          mostrarToast("Não foi possível carregar o catálogo desta aba.");
+          renderViewAtual(true);
+          return;
+        }
+        renderViewAtual();
+      })
+      .catch(() => {
+        if (state.view !== view) return;
+        mostrarToast("Não foi possível carregar o catálogo desta aba.");
+        renderViewAtual(true);
+      });
+    return true;
+  }
+
+  function renderViewAtual(forcar = false) {
+    if (!forcar && carregarTiposDaView(state.view)) return;
     switch (state.view) {
       case "ao-vivo": renderAoVivo(); break;
       case "filmes": renderFilmes(); break;
@@ -815,7 +895,7 @@
     itens.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
     preencherGrid(grid, itens, { layout: "list", aoMais: renderAoVivo });
     renderCatalogoAviso(itens);
-    const semPlaylist = state.importar && !catalog.canais.length && !state.catalogError;
+    const semPlaylist = state.importar && !catalog.temConteudo() && !state.catalogError;
     const vazioTitulo = vazio.querySelector("h3");
     const vazioTexto = vazio.querySelector("p");
     if (vazioTitulo) {
@@ -3455,7 +3535,7 @@
         }
       } catch (erro) {
         state.catalogError = erro.message || "Falha ao carregar o catálogo";
-        if (!catalog.canais.length || catalog.demo) {
+        if (!catalog.temConteudo() || catalog.demo) {
           catalog.limpar();
         }
         mostrarToast(state.catalogError);
@@ -4179,7 +4259,7 @@
     window.addEventListener("hashchange", () => navegar(rotaDoHash(), { hash: false }));
 
     await carregarCatalogo(false);
-    const semCatalogo = !catalog.canais.length && !state.catalogError;
+    const semCatalogo = !catalog.temConteudo() && !state.catalogError;
     const rotaInicial = rotaDoHash();
     if (state.importar && semCatalogo && abas.includes(rotaInicial)) {
       navegar("importar", { hash: false });
@@ -4190,7 +4270,7 @@
 
     // Sem login e sem importação local disponível (PWA público), o login é o
     // único caminho: não existe mais catálogo de demonstração.
-    if (!store.getSession() && !state.importar && !catalog.canais.length && !state.catalogError) {
+    if (!store.getSession() && !state.importar && !catalog.temConteudo() && !state.catalogError) {
       abrirAuth("login");
     }
 
@@ -4210,7 +4290,13 @@
     // Deep link: ?canal=slug ou ?id=123 abre direto o conteúdo.
     const alvo = params.get("canal") || params.get("id");
     if (alvo) {
-      const item = catalog.porSlug(alvo) || catalog.porId(alvo);
+      let item = catalog.porSlug(alvo) || catalog.porId(alvo);
+      if (!item && catalog.parcial) {
+        // O item pode ser um filme/série que ainda não foi baixado.
+        await catalog.carregarTipos(TIPOS_CATALOGO);
+        item = catalog.porSlug(alvo) || catalog.porId(alvo);
+        if (state.view !== "busca") renderViewAtual();
+      }
       if (item) abrirPlayer(item);
       else mostrarToast("Conteúdo não encontrado no catálogo");
     }

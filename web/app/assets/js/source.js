@@ -339,7 +339,7 @@
    * (dezenas de milhares de itens); repetir evita a tela presa em
    * "Importando catálogo".
    */
-  async function pegarJson(url, tentativas = 3, limite = 120000) {
+  async function pegarJson(url, tentativas = 3, limite = 120000, comTexto = false) {
     let ultimo = null;
     for (let i = 0; i < tentativas; i++) {
       // Sem prazo, uma TV que perde a resposta fica no "Carregando…" eterno:
@@ -352,7 +352,11 @@
           signal: controle ? controle.signal : undefined,
         });
         if (!resposta.ok) throw new Error("HTTP " + resposta.status);
-        return await resposta.json();
+        if (!comTexto) return await resposta.json();
+        // O texto original fica no IndexedDB sem precisar serializar 45 mil
+        // objetos de novo (string é clonada rápido; objetos travavam a TV).
+        const texto = await resposta.text();
+        return { dados: JSON.parse(texto), texto };
       } catch (e) {
         ultimo = e && e.name === "AbortError" ? new Error("tempo esgotado") : e;
         if (i + 1 < tentativas) {
@@ -365,23 +369,39 @@
     throw ultimo || new Error("Falha de rede.");
   }
 
-  async function catalogoLocal() {
+  async function catalogoLocal(tipo, comTexto = false) {
     if (!status.disponivel) return null;
     try {
-      // O catálogo leve traz um card por série e ~8 MB em vez de ~96 MB. O
-      // catálogo completo estourava a memória da TV (tela branca depois de
-      // minutos "importando"). Só cai no completo quando o servidor é antigo
-      // (404 na rota): falha de rede não deve puxar o JSON gigante na TV.
+      // O catálogo leve traz um card por série; ?tipo=canal|filme|serie
+      // devolve só aquele tipo (o app abre com os canais e pede o resto sob
+      // demanda). Servidores antigos ignoram o parâmetro e devolvem tudo.
+      // Só cai no catálogo completo quando a rota leve não existe (404):
+      // falha de rede não deve puxar o JSON gigante na TV.
       let dados = null;
+      let texto = "";
+      const filtro = tipo ? "?tipo=" + encodeURIComponent(tipo) : "";
       try {
-        dados = await pegarJson(apiPath("/api/catalogo-leve.json"), 2);
+        if (comTexto) {
+          const resposta = await pegarJson(
+            apiPath("/api/catalogo-leve.json" + filtro),
+            2,
+            120000,
+            true
+          );
+          dados = resposta.dados;
+          texto = resposta.texto;
+        } else {
+          dados = await pegarJson(apiPath("/api/catalogo-leve.json" + filtro), 2);
+        }
       } catch (e) {
         if (!/HTTP 404/.test(String((e && e.message) || ""))) throw e;
       }
       if (!dados || !Array.isArray(dados.canais)) {
         dados = await pegarJson(apiPath("/api/catalogo.json"));
+        texto = "";
       }
-      return dados && Array.isArray(dados.canais) ? dados : null;
+      if (!dados || !Array.isArray(dados.canais)) return null;
+      return comTexto ? { dados, texto } : dados;
     } catch (e) {
       throw new Error(
         "O servidor local não devolveu o catálogo (" + (e.message || "falha de rede") + ")."

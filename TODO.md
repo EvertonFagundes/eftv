@@ -3,6 +3,49 @@
 > **Retomada em outra máquina:** leia `docs/ESTADO-ATUAL.md`. Ele tem versões,
 > comandos de teste em 4G, hipóteses e o que falta para concluir.
 
+## TV: abertura lenta e catálogo por tipo (14/12/2026 - PWA 1.4.34, cache v49)
+
+- [x] **Diagnóstico**: com 57.364 cards (2.358 canais, 45.261 filmes, 9.745
+  séries), a abertura baixava 12,3 MB (1,9 MB gzip) e parseava/normalizava tudo
+  antes da primeira tela. Com CPU 6× mais lenta (simulando TV) levava ~12,5 s
+  até os cards e travava a thread por 2,5–4,8 s. Reabrir com o cache inteiro
+  ainda custava ~4 s (structured clone de 57 mil itens).
+- [x] **Servidor**: `/api/catalogo-leve.json?tipo=canal|filme|serie` devolve só
+  um tipo, com `parcial: true` e `total`. As quatro variantes (completa + 3
+  tipos) são geradas uma vez por versão e ficam em cache como gzip; sem tipo, a
+  resposta completa continua igual para clientes antigos. Teste novo em
+  `tests/test_server_http.py::test_catalogo_leve_por_tipo`.
+- [x] **Abertura**: o app pede primeiro `tipo=canal` (~450 KB crus / 14 KB gzip
+  no catálogo sintético) e só baixa filmes (~9 MB) ou séries (~2,5 MB) ao abrir
+  a aba. Busca, favoritos, continuar assistindo e recentes carregam os tipos que
+  faltam, com aviso "Carregando …"; deep link `?canal=` também completa o
+  catálogo antes de procurar o item.
+- [x] **Cache por tipo (versão 8)**: IndexedDB guarda `atual:canal`,
+  `atual:filme` e `atual:serie` separados, com o JSON bruto do servidor em
+  texto (clone rápido). A abertura lê só os canais; abrir Filmes/Séries lê
+  apenas aquele registro. Metadados leves em `eftv:catalog_meta` guardam a
+  versão do servidor (`atualizadoEm|processo`) e quais tipos estão no banco.
+- [x] **Travamentos evitados**: `normalizarCanaisLocal` não reagrupa séries nem
+  refaz slugs em respostas já agrupadas; a categoria virtual "Abertos" só é
+  calculada para canais; termos adultos são normalizados uma vez; a gravação do
+  cache grande acontece em `requestIdleCallback`, fora do caminho dos cards.
+- [x] **Medido no PC com CPU 6×** (catálogo sintético de 57.364 itens): abertura
+  ~1,5–2,0 s (cards logo após o JSON) contra ~12,5 s; Filmes ~0,8–1,5 s;
+  Séries ~0,4–0,9 s; reabertura quente ~1,0–1,4 s sem rede. Testes de fluxo:
+  ao vivo abre player, filme abre detalhes→player, série abre modal→episódio,
+  busca carrega os três tipos. Scripts em
+  `%TEMP%\opencode\testar-lazy.js` e `testar-fluxos.js` (fora do repositório).
+- [x] **Compatibilidade**: com o `server.py` antigo (ignora `?tipo`), o cliente
+  recebe o catálogo inteiro sem `parcial` e funciona como antes; cache completo
+  segue no registro `atual`.
+- [ ] **Atualizar o celular do cliente**:
+  `git fetch origin main && git reset --hard origin/main && eftv-fundo` e
+  reabrir a TV (o SW v49 troca o cache; 5 toques em "Web PWA · v1.4.34" ou
+  Ajustes → Atualizar app se precisar). Depois validar ao vivo, filme e série
+  com os streams reais e comparar a abertura.
+- [ ] **APK**: sincronizar `android/app/src/main/assets/eftv/web/...` (ainda tem
+  web 1.4.12/player antigo) antes de uma próxima release.
+
 ## TV: séries e HLS (14/12/2026 - PWA 1.4.33, cache v48)
 
 - [x] **Episódio de série não abria**: o item do episódio tem `tipo: "serie"` e

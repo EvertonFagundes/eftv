@@ -382,7 +382,10 @@ STORE_CACHE: dict = {"chave": None, "dados": {"playlists": []}}
 CATALOGO_CACHE: dict = {"chave": None, "json": b"", "gzip": b""}
 # Catálogo leve (um card por série) e o índice de episódios usado por
 # /api/series.json. Compartilham a chave e o lock do catálogo completo.
-CATALOGO_LEVE_CACHE: dict = {"chave": None, "json": b"", "gzip": b""}
+CATALOGO_LEVE_CACHE: dict = {"chave": None, "variantes": {}}
+# Tipos do catálogo leve. O app web abre só com "canal" e pede os outros
+# quando a aba de filmes/séries é aberta (12 MB -> 0,5 MB na abertura).
+TIPOS_CATALOGO = ("canal", "filme", "serie")
 SERIES_CACHE: dict = {"chave": None, "series": {}}
 
 
@@ -411,8 +414,7 @@ def configure_paths(root: str | None = None, data_dir: str | None = None) -> Non
     CATALOGO_CACHE["json"] = b""
     CATALOGO_CACHE["gzip"] = b""
     CATALOGO_LEVE_CACHE["chave"] = None
-    CATALOGO_LEVE_CACHE["json"] = b""
-    CATALOGO_LEVE_CACHE["gzip"] = b""
+    CATALOGO_LEVE_CACHE["variantes"] = {}
     SERIES_CACHE["chave"] = None
     SERIES_CACHE["series"] = {}
 
@@ -1886,24 +1888,55 @@ def build_catalog_leve() -> tuple[dict, dict]:
     )
 
 
-def catalogo_leve_bytes() -> tuple[bytes, bytes]:
-    """Devolve (json, gzip) do catálogo leve, com o índice de séries em cache."""
+def _catalogo_leve_variante(dados: dict, total: int, tipo: str | None) -> bytes:
+    """JSON gzip de uma variante do catálogo leve (inteiro ou por tipo).
+
+    O celular tem pouca memória: guardamos só o gzip de cada variante e
+    descomprimimos na hora apenas se o cliente não aceitar gzip (raro).
+    """
+    if tipo:
+        canais = [canal for canal in dados["canais"] if canal.get("tipo") == tipo]
+        conteudo = {
+            "ok": True,
+            "parcial": True,
+            "tipo": tipo,
+            "total": total,
+            "playlists": dados.get("playlists", []),
+            "categorias": categorias_do_catalogo(canais) if canais else [],
+            "canais": canais,
+        }
+    else:
+        conteudo = {"ok": True, "total": total, **dados}
+    bruto = json.dumps(conteudo, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return gzip.compress(bruto, compresslevel=5)
+
+
+def catalogo_leve_bytes(tipo: str | None = None) -> tuple[bytes, bytes]:
+    """Devolve (json, gzip) do catálogo leve, com o índice de séries em cache.
+
+    ``tipo`` ("canal", "filme" ou "serie") devolve só os cards daquele tipo,
+    com ``parcial: true``; sem tipo devolve o catálogo inteiro (clientes
+    antigos). As quatro variantes são geradas juntas na primeira chamada: o
+    app web abre com os canais e baixa filmes/séries só ao abrir a aba.
+    """
+    escolhido = tipo if tipo in TIPOS_CATALOGO else None
     chave = chave_catalogo()
     with CATALOGO_LOCK:
-        if CATALOGO_LEVE_CACHE["chave"] == chave:
-            return CATALOGO_LEVE_CACHE["json"], CATALOGO_LEVE_CACHE["gzip"]
-
-        dados, indice = build_catalog_leve()
-        bruto = json.dumps(
-            {"ok": True, **dados}, ensure_ascii=False, separators=(",", ":")
-        ).encode("utf-8")
-        comprimido = gzip.compress(bruto, compresslevel=5)
-        CATALOGO_LEVE_CACHE["chave"] = chave
-        CATALOGO_LEVE_CACHE["json"] = bruto
-        CATALOGO_LEVE_CACHE["gzip"] = comprimido
-        SERIES_CACHE["chave"] = chave
-        SERIES_CACHE["series"] = indice
-        return bruto, comprimido
+        if CATALOGO_LEVE_CACHE["chave"] != chave:
+            dados, indice = build_catalog_leve()
+            total = len(dados["canais"])
+            variantes = {None: _catalogo_leve_variante(dados, total, None)}
+            for cada in TIPOS_CATALOGO:
+                variantes[cada] = _catalogo_leve_variante(dados, total, cada)
+            CATALOGO_LEVE_CACHE["chave"] = chave
+            CATALOGO_LEVE_CACHE["variantes"] = variantes
+            SERIES_CACHE["chave"] = chave
+            SERIES_CACHE["series"] = indice
+        comprimido = CATALOGO_LEVE_CACHE["variantes"].get(escolhido)
+        if comprimido is None:
+            comprimido = CATALOGO_LEVE_CACHE["variantes"][None]
+        # O bruto é descompactado sob demanda por _servir_catalogo.
+        return b"", comprimido
 
 
 def serie_do_indice(serie_key: str) -> dict | None:
@@ -2127,7 +2160,12 @@ class Handler(SimpleHTTPRequestHandler):
         """
         bruto, comprimido = fabrica()
         aceita_gzip = "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
-        corpo = comprimido if aceita_gzip else bruto
+        if aceita_gzip:
+            corpo = comprimido
+        else:
+            # O catálogo leve guarda só o gzip; descomprime para clientes que
+            # não aceitam compressão.
+            corpo = bruto or gzip.decompress(comprimido)
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         if aceita_gzip:
@@ -2330,9 +2368,15 @@ class Handler(SimpleHTTPRequestHandler):
             return
 
         if route == "/api/catalogo-leve.json":
-            # Catálogo com um card por série (~8 MB em vez de ~96 MB). É o que
-            # o app web pede: parsear 96 MB num navegador de TV mata a aba.
-            self._servir_catalogo(catalogo_leve_bytes)
+            # Catálogo com um card por série. ?tipo=canal|filme|serie entrega
+            # só aquele tipo: o app web abre com os canais (~450 KB) e baixa
+            # filmes/séries sob demanda, em vez de parsear 12 MB na TV.
+            query = parse_qs(parts.query)
+            tipo = (query.get("tipo") or [""])[0].strip().lower()
+            if tipo in TIPOS_CATALOGO:
+                self._servir_catalogo(lambda: catalogo_leve_bytes(tipo))
+            else:
+                self._servir_catalogo(catalogo_leve_bytes)
             return
 
         if route == "/api/series.json":

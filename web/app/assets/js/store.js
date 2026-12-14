@@ -128,6 +128,31 @@
     });
   }
 
+  async function idbDeletePrefixo(prefixo) {
+    const db = await abrirDB();
+    if (!db) return;
+    return new Promise((resolver) => {
+      try {
+        const tx = db.transaction(DB_STORE, "readwrite");
+        const req = tx.objectStore(DB_STORE).openCursor();
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (!cursor) return;
+          const chave = String(cursor.key || "");
+          if (chave === prefixo || chave.startsWith(prefixo + ":")) {
+            cursor.delete();
+          }
+          cursor.continue();
+        };
+        tx.oncomplete = () => resolver();
+        tx.onerror = () => resolver();
+        tx.onabort = () => resolver();
+      } catch (_) {
+        resolver();
+      }
+    });
+  }
+
   // Device id estável (equivalente ao hash do ANDROID_ID no Android)
   function deviceId() {
     let id = ler("device_id", null);
@@ -290,6 +315,34 @@
       if (salvo) return salvo;
       return ler("catalog", null);
     },
+    // Catálogo local por tipo: cada aba guarda só os seus cards. Na abertura a
+    // TV lê apenas "canal" em vez de structured-clonar 57 mil itens.
+    // Os cards vão em blocos: um único put de 45 mil objetos travava a thread
+    // da TV por vários segundos.
+    async getCatalogTipoAsync(tipo) {
+      const chave = "atual:" + String(tipo || "");
+      const cabecalho = await idbGet(chave);
+      if (!cabecalho) return null;
+      // Registro atual: JSON bruto em texto. Antigos: cards ou blocos.
+      if (Array.isArray(cabecalho.canais) || typeof cabecalho.texto === "string") {
+        return cabecalho;
+      }
+      const partes = Math.max(0, Number(cabecalho.chunks) || 0);
+      if (!partes) return null;
+      const canais = [];
+      for (let i = 0; i < partes; i++) {
+        const bloco = await idbGet(`${chave}:c:${i}`);
+        if (!Array.isArray(bloco)) return null;
+        for (let j = 0; j < bloco.length; j++) canais.push(bloco[j]);
+      }
+      return { ...cabecalho, canais };
+    },
+    async setCatalogTipoAsync(tipo, dados) {
+      // O catálogo bruto de cada tipo é guardado como texto: structured
+      // clone de uma string de 9 MB é rápido, enquanto 45 mil objetos
+      // travavam a thread da TV por segundos.
+      return idbSet("atual:" + String(tipo || ""), { ...dados, salvoEm: Date.now() });
+    },
     async setCatalogCacheAsync(dados) {
       const registro = { ...dados, salvoEm: Date.now() };
       // Metadados leves no localStorage: a página decide se lê o catálogo
@@ -306,7 +359,7 @@
       return ok;
     },
     async clearCatalogCacheAsync() {
-      await idbDelete("atual");
+      await idbDeletePrefixo("atual");
       remover("catalog");
       remover("catalog_meta");
     },
