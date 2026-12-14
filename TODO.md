@@ -3,7 +3,7 @@
 > **Retomada em outra máquina:** leia `docs/ESTADO-ATUAL.md`. Ele tem versões,
 > comandos de teste em 4G, hipóteses e o que falta para concluir.
 
-## TV: séries e HLS (14/12/2026 - PWA 1.4.32, cache v47)
+## TV: séries e HLS (14/12/2026 - PWA 1.4.33, cache v48)
 
 - [x] **Episódio de série não abria**: o item do episódio tem `tipo: "serie"` e
   `serieKey`, então `abrirPlayer` o tratava como card de série, buscava os
@@ -15,9 +15,14 @@
 - [x] **Vendor local dava 404 na raiz**: o `server.py` serve o espelho em `/` e
   o app em `/web/app/`; `assets/vendor/*` resolvido pela URL da página caía no
   CDN. O caminho agora sai do próprio `player.js` (`RAIZ_APP`).
+- [x] **Canal ao vivo na TV** (1.4.33): o ao vivo volta a tocar pelo
+  decodificador nativo do aparelho (abre HEVC/AC-3, que o MSE do hls.js não
+  abre), com queda automática para o hls.js se o nativo recusar. Séries e
+  filmes continuam no hls.js.
 - [x] **Validado no PC** com servidor local de teste: canal ao vivo
   ("Ao vivo"), episódio de série ("Reproduzindo", buffer 4) e blocos `.ts`
-  passando por `/api/v/`.
+  passando por `/api/v/`. Também com user-agent de Tizen: ao vivo direto no
+  `/api/v/*.m3u8` (nativo) e série no hls.js.
 - [ ] **Validar na TV do cliente**: atualizar o celular
   (`git fetch origin main && git reset --hard origin/main && eftv-fundo`),
   reabrir a página na TV e testar canal, filme e série.

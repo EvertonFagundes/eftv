@@ -388,7 +388,26 @@
       const video = this.video;
       const headers = this._cabecalhos(fonte);
       const semCabecalhos = !Object.keys(headers).length;
-      const aceitaNativo = !!video.canPlayType("application/vnd.apple.mpegurl");
+      const aceitaNativo = !!(
+        video.canPlayType("application/vnd.apple.mpegurl") ||
+        video.canPlayType("application/x-mpegURL")
+      );
+
+      // Canal ao vivo em TV: o decodificador nativo do aparelho abre HLS com
+      // codecs que o MSE do hls.js não suporta (HEVC, AC-3) e era o caminho
+      // que funcionava antes. Se o nativo recusar, segue no hls.js.
+      if (TV && this._aoVivo && aceitaNativo && semCabecalhos) {
+        try {
+          return await this._loadHlsNativo(fonte, geracao);
+        } catch (_) {
+          if (geracao !== this._geracao) return;
+          try {
+            video.pause();
+            video.removeAttribute("src");
+            video.load();
+          } catch (_) {}
+        }
+      }
 
       let motor = window.Hls || null;
       if (!motor) {
