@@ -83,7 +83,26 @@
   }
 
   function ehUrlProxy(url) {
-    return /\/api\/proxy\?|\/player\/proxy\?/i.test(String(url || ""));
+    // Aceita /api/proxy?ref=... e /api/proxy.mp4?ref=... (a extensão no
+    // caminho é o que faz o <video> das TVs reconhecer o arquivo).
+    return /\/api\/proxy(?:\.[a-z0-9]+)?\?|\/player\/proxy\?/i.test(String(url || ""));
+  }
+
+  // Extensões que o proxy local mantém na URL (TVs escolhem o player por ela).
+  const EXT_PROXY = new Set([
+    "m3u8", "m3u", "mpd", "ts", "mp4", "m4v", "m4s", "mkv", "avi", "mov",
+    "webm", "flv", "mp3", "aac", "m4a", "ogg", "opus",
+  ]);
+
+  function extensaoDeUrl(url) {
+    try {
+      const caminho = new URL(url, location.href).pathname;
+      const nome = caminho.slice(caminho.lastIndexOf("/") + 1);
+      const ext = nome.includes(".") ? nome.slice(nome.lastIndexOf(".") + 1).toLowerCase() : "";
+      return EXT_PROXY.has(ext) ? ext : "";
+    } catch (_) {
+      return "";
+    }
   }
 
   function proxyUrl(url) {
@@ -91,7 +110,9 @@
     if (ehUrlProxy(url)) return absoluta(url);
     if (!status.disponivel) return "";
     const destino = /^https?:\/\//i.test(url) ? url : absoluta(url);
-    return apiPath("/api/proxy?url=" + encodeURIComponent(destino));
+    const ext = extensaoDeUrl(destino);
+    const sufixo = ext ? "." + ext : "";
+    return apiPath("/api/proxy" + sufixo + "?url=" + encodeURIComponent(destino));
   }
 
   function remotePlaylistUrl(url, doh) {
@@ -315,18 +336,27 @@
    * (dezenas de milhares de itens); repetir evita a tela presa em
    * "Importando catálogo".
    */
-  async function pegarJson(url, tentativas = 3) {
+  async function pegarJson(url, tentativas = 3, limite = 120000) {
     let ultimo = null;
     for (let i = 0; i < tentativas; i++) {
+      // Sem prazo, uma TV que perde a resposta fica no "Carregando…" eterno:
+      // o fetch nunca resolve nem rejeita.
+      const controle = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const temporizador = controle ? setTimeout(() => controle.abort(), limite) : null;
       try {
-        const resposta = await fetch(url, { cache: "no-store" });
+        const resposta = await fetch(url, {
+          cache: "no-store",
+          signal: controle ? controle.signal : undefined,
+        });
         if (!resposta.ok) throw new Error("HTTP " + resposta.status);
         return await resposta.json();
       } catch (e) {
-        ultimo = e;
+        ultimo = e && e.name === "AbortError" ? new Error("tempo esgotado") : e;
         if (i + 1 < tentativas) {
           await new Promise((resolve) => setTimeout(resolve, 700 * (i + 1)));
         }
+      } finally {
+        if (temporizador) clearTimeout(temporizador);
       }
     }
     throw ultimo || new Error("Falha de rede.");
@@ -364,7 +394,8 @@
     if (!status.disponivel) return null;
     const dados = await pegarJson(
       apiPath("/api/series.json?key=" + encodeURIComponent(serieKey)),
-      2
+      2,
+      30000
     );
     return dados && Array.isArray(dados.episodios) ? dados : null;
   }
@@ -374,7 +405,8 @@
     try {
       const dados = await pegarJson(
         apiPath("/api/canal?slug=" + encodeURIComponent(slug)),
-        2
+        2,
+        30000
       );
       return dados && dados.canal ? dados.canal : null;
     } catch (e) {

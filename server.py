@@ -1077,9 +1077,51 @@ def ref_url(ref: str) -> str:
         return _URL_REFS.get(ref, "")
 
 
-def proxy_url(url: str) -> str:
-    """URL do proxy local sem expor o endereço do provedor ao navegador."""
-    return "/api/proxy?ref=" + url_ref(url)
+# Extensões que o proxy mantém no caminho. TVs (Tizen/webOS) escolhem o motor
+# de mídia pela extensão da URL: sem .mp4/.m3u8 o <video> recebia a resposta e
+# ficava carregando para sempre, mesmo com o Content-Type correto.
+EXTENSOES_PROXY = {
+    "m3u8", "m3u", "mpd", "ts", "mp4", "m4v", "m4s", "mkv", "avi", "mov",
+    "webm", "flv", "mp3", "aac", "m4a", "ogg", "opus",
+    "png", "jpg", "jpeg", "webp", "gif", "avif", "svg", "ico",
+}
+
+EXT_POR_TIPO = {"hls": "m3u8", "dash": "mpd", "ts": "ts", "mp4": "mp4"}
+
+TIPOS_POR_EXTENSAO = {
+    "mp4": "video/mp4",
+    "m4v": "video/mp4",
+    "m4s": "video/iso.segment",
+    "ts": "video/mp2t",
+    "m3u8": "application/vnd.apple.mpegurl",
+    "mpd": "application/dash+xml",
+    "webm": "video/webm",
+    "mkv": "video/x-matroska",
+    "mp3": "audio/mpeg",
+    "aac": "audio/aac",
+    "m4a": "audio/mp4",
+}
+
+
+def extensao_proxy(url: str, tipo: str = "") -> str:
+    """Extensão que o proxy deve mostrar na URL para este stream."""
+    caminho = urlsplit(url).path
+    nome = caminho.rsplit("/", 1)[-1]
+    ext = nome.rsplit(".", 1)[-1].lower() if "." in nome else ""
+    if ext in EXTENSOES_PROXY:
+        return ext
+    return EXT_POR_TIPO.get((tipo or "").strip().lower(), "")
+
+
+def proxy_url(url: str, tipo: str = "") -> str:
+    """URL do proxy local sem expor o endereço do provedor ao navegador.
+
+    A extensão vai no caminho (``/api/proxy.mp4?ref=...``) porque TVs exigem
+    isso para reconhecer o vídeo; o ``ref`` continua sendo um hash opaco.
+    """
+    ext = extensao_proxy(url, tipo)
+    sufixo = "." + ext if ext else ""
+    return f"/api/proxy{sufixo}?ref=" + url_ref(url)
 
 
 def make_playlist(name: str, url: str, channels: list[dict]) -> dict:
@@ -1532,9 +1574,9 @@ def fontes_do_canal(stream: str, name: str) -> list[dict]:
                 "nome": name,
                 "tipo": "hls",
                 "demo": False,
-                "url": proxy_url(hls),
+                "url": proxy_url(hls, "hls"),
                 "fallbackTipo": "ts",
-                "fallbackUrl": proxy_url(stream),
+                "fallbackUrl": proxy_url(stream, "ts"),
             }
         ]
     return [
@@ -1543,7 +1585,7 @@ def fontes_do_canal(stream: str, name: str) -> list[dict]:
             "nome": name,
             "tipo": tipo_stream,
             "demo": False,
-            "url": proxy_url(stream),
+            "url": proxy_url(stream, tipo_stream),
         }
     ]
 
@@ -2319,7 +2361,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._handle_playlist_remote(parts.query)
             return
 
-        if route == "/api/proxy":
+        if route == "/api/proxy" or route.startswith("/api/proxy."):
             self._handle_proxy(parts.query)
             return
 
@@ -2332,6 +2374,33 @@ class Handler(SimpleHTTPRequestHandler):
             return
 
         super().do_GET()
+
+    def do_HEAD(self) -> None:  # noqa: N802
+        """Cabeçalhos de mídia.
+
+        Vários navegadores de TV pedem HEAD (ou um Range de 1 byte) antes de
+        abrir o <video>. Sem isso o servidor respondia 501 e a TV ficava
+        carregando. Para o proxy respondemos só os cabeçalhos, com o tamanho
+        total quando o provedor informa.
+        """
+        if not self._host_permitido():
+            self.send_response(403)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        parts = urlsplit(self.path)
+        route = parts.path
+        if route == "/api/proxy" or route.startswith("/api/proxy."):
+            self._handle_proxy(parts.query, somente_cabecalhos=True)
+            return
+        if route.startswith("/api/"):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", "0")
+            self._cors_publico()
+            self.end_headers()
+            return
+        super().do_HEAD()
 
     def do_OPTIONS(self) -> None:  # noqa: N802
         """Preflight de CORS.
@@ -2862,7 +2931,86 @@ class Handler(SimpleHTTPRequestHandler):
             else:
                 self._error(f"Nao foi possivel baixar a playlist: {exc}", 502)
 
-    def _handle_proxy(self, query: str) -> None:
+    def _abrir_origem(self, target: str, headers: dict, method: str | None = None):
+        """Abre o stream no provedor, trocando o User-Agent se ele recusar.
+
+        Navegadores de TV mandam um User-Agent próprio; alguns provedores
+        bloqueiam esses agentes (anti-leech) e só liberam com um UA comum do
+        servidor. A segunda tentativa cobre exatamente esse caso.
+        """
+
+        def abrir(cabecalhos: dict):
+            return abrir_url_resiliente(
+                Request(target, headers=cabecalhos, method=method), timeout=FETCH_TIMEOUT
+            )
+
+        try:
+            return abrir(headers)
+        except HTTPError as exc:
+            agente = (headers.get("User-Agent") or "").strip()
+            if exc.code not in (401, 403) or agente == USER_AGENT:
+                raise
+            copia = dict(headers)
+            copia["User-Agent"] = USER_AGENT
+            return abrir(copia)
+
+    def _responder_cabecalhos_midia(self, target: str, headers: dict) -> None:
+        """Resposta de HEAD para um stream: tipo e tamanho, sem corpo.
+
+        TVs usam essa consulta para saber se o vídeo abre antes de começar a
+        baixar. O tamanho vem de um Range de 1 byte (Content-Range), porque
+        muitos provedores respondem HEAD com Content-Length 0.
+        """
+        nome = urlsplit(self.path).path.rsplit("/", 1)[-1]
+        ext = nome.rsplit(".", 1)[-1].lower() if "." in nome else ""
+        if ext not in EXTENSOES_PROXY:
+            ext = extensao_proxy(target)
+        ctype = TIPOS_POR_EXTENSAO.get(ext, "application/octet-stream")
+        tamanho = ""
+        try:
+            sondagem = dict(headers)
+            sondagem["Range"] = "bytes=0-0"
+            resp = self._abrir_origem(target, sondagem)
+            try:
+                ctype = resp.headers.get("Content-Type") or ctype
+                faixa = (resp.headers.get("Content-Range") or "").strip()
+                if "/" in faixa:
+                    total = faixa.rsplit("/", 1)[-1].strip()
+                    if total.isdigit():
+                        tamanho = total
+                elif getattr(resp, "status", 200) == 200:
+                    total = (resp.headers.get("Content-Length") or "").strip()
+                    if total.isdigit() and total != "0":
+                        tamanho = total
+            finally:
+                resp.close()
+        except Exception:  # noqa: BLE001
+            tamanho = ""
+        if not tamanho:
+            # Provedor recusou o Range: tenta HEAD como último recurso.
+            try:
+                resp = self._abrir_origem(target, headers, method="HEAD")
+                try:
+                    ctype = resp.headers.get("Content-Type") or ctype
+                    total = (resp.headers.get("Content-Length") or "").strip()
+                    if total.isdigit() and total != "0":
+                        tamanho = total
+                finally:
+                    resp.close()
+            except Exception:  # noqa: BLE001
+                tamanho = ""
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        if tamanho:
+            self.send_header("Content-Length", tamanho)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.close_connection = True
+        self._cors_publico()
+        self.end_headers()
+
+    def _handle_proxy(self, query: str, somente_cabecalhos: bool = False) -> None:
         params = parse_qs(query)
         ref = (params.get("ref") or [""])[0].strip()
         if ref:
@@ -2904,16 +3052,23 @@ class Handler(SimpleHTTPRequestHandler):
         if range_header:
             headers["Range"] = range_header
 
+        if somente_cabecalhos:
+            self._responder_cabecalhos_midia(target, headers)
+            return
+
         try:
-            req = Request(target, headers=headers)
-            resp = abrir_url_resiliente(req, timeout=FETCH_TIMEOUT)
+            resp = self._abrir_origem(target, headers)
         except HTTPError as exc:
+            sys.stderr.write(f"[stream] origem HTTP {exc.code}\n")
             self._error(f"A origem respondeu HTTP {exc.code}.", 502)
             return
         except (URLError, TimeoutError, OSError) as exc:
+            sys.stderr.write(f"[stream] origem falhou: {type(exc).__name__}\n")
             self._error(f"Não foi possível acessar o stream: {exc}", 502)
             return
 
+        enviados = 0
+        status_origem = getattr(resp, "status", 200)
         try:
             final_url = resp.geturl()
             ctype = (resp.headers.get("Content-Type") or "").lower()
@@ -2950,13 +3105,24 @@ class Handler(SimpleHTTPRequestHandler):
                 self.wfile.write(rewritten)
                 return
 
+            ctype_origem = (resp.headers.get("Content-Type") or "").strip()
+            if not ctype_origem or ctype_origem.lower().startswith("application/octet-stream"):
+                nome_rota = urlsplit(self.path).path.rsplit("/", 1)[-1]
+                ext_rota = nome_rota.rsplit(".", 1)[-1].lower() if "." in nome_rota else ""
+                ctype_origem = TIPOS_POR_EXTENSAO.get(
+                    ext_rota, ctype_origem or "application/octet-stream"
+                )
             self.send_response(getattr(resp, "status", 200))
-            self.send_header("Content-Type", resp.headers.get("Content-Type") or "application/octet-stream")
+            self.send_header("Content-Type", ctype_origem)
             content_length = resp.headers.get("Content-Length")
             for header in ("Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"):
                 value = resp.headers.get(header)
                 if value:
                     self.send_header(header, value)
+            if not resp.headers.get("Accept-Ranges"):
+                # TVs consultam esse cabeçalho para liberar o seek; sem ele
+                # alguns players desistem do arquivo no meio.
+                self.send_header("Accept-Ranges", "bytes")
             if not content_length:
                 # Sem Content-Length não há como delimitar o corpo em HTTP/1.1.
                 self.send_header("Connection", "close")
@@ -2976,6 +3142,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             if first:
                 self.wfile.write(first)
+                enviados += len(first)
             # Repassa em blocos pequenos e assim que chegam: um stream ao vivo
             # não pode esperar juntar 64 KB antes de seguir para o navegador.
             while True:
@@ -2984,9 +3151,12 @@ class Handler(SimpleHTTPRequestHandler):
                     break
                 self.wfile.write(bloco)
                 self.wfile.flush()
+                enviados += len(bloco)
         except (BrokenPipeError, ConnectionResetError):
+            # A TV fechou a conexão (seek, troca de fonte): normal.
             pass
         except Exception as exc:  # noqa: BLE001
+            sys.stderr.write(f"[stream] falha: {type(exc).__name__}: {str(exc)[:120]}\n")
             try:
                 self._error(f"Falha ao repassar o stream: {exc}", 502)
             except Exception:  # noqa: BLE001
@@ -2996,6 +3166,12 @@ class Handler(SimpleHTTPRequestHandler):
                 resp.close()
             except Exception:  # noqa: BLE001
                 pass
+            # Diagnóstico para quem está longe: mostra se a TV pediu o vídeo,
+            # qual faixa pediu e quanto saiu. Sem URL nem token.
+            sys.stderr.write(
+                f"[stream] status={status_origem} range={range_header or '-'} "
+                f"enviado={enviados}\n"
+            )
 
     def log_message(self, fmt: str, *args) -> None:
         # Não registra a query string: URLs de playlists podem conter usuário,

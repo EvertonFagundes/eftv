@@ -279,7 +279,8 @@ def test_proxy_url_uses_opaque_ref_not_the_stream_url():
     url = "http://cliente:segredo@provedor.example/live/u/p/1.m3u8?token=abc"
     proxy = server.proxy_url(url)
 
-    assert proxy.startswith("/api/proxy?ref=")
+    assert proxy.startswith("/api/proxy")
+    assert "ref=" in proxy
     assert "provedor.example" not in proxy
     assert "segredo" not in proxy
     assert "abc" not in proxy

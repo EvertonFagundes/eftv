@@ -9,33 +9,88 @@
 (() => {
   "use strict";
 
+  // As bibliotecas ficam no próprio app (assets/vendor). Antes vinham do
+  // jsdelivr: numa TV sem internet livre o script ficava pendurado e a tela
+  // de "Carregando…" nunca saía. O CDN continua como segundo caminho.
   const BIBLIOTECAS = {
     "hls.min.js": {
+      local: "assets/vendor/hls.min.js",
       url: "https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js",
     },
     "mpegts.js": {
+      local: "assets/vendor/mpegts.js",
       url: "https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js",
     },
     "dash.all.min.js": {
+      local: "assets/vendor/dash.all.min.js",
       url: "https://cdn.jsdelivr.net/npm/dashjs@5.3.0/dist/modern/umd/dash.all.min.js",
     },
   };
 
   const carregadas = {};
 
+  // TV/box: o worker do hls.js trava em alguns navegadores de TV (Tizen antigo,
+  // webOS). Sem worker o hls.js roda na própria thread e funciona nesses casos.
+  const UA_TV =
+    /smart-?tv|smarttv|googletv|android ?tv|appletv|hbbtv|netcast|viera|bravia|tizen|web0s|webos|firetv|aft[amb]|crkey|roku|playstation|xbox|opera ?tv/i;
+  const TV = UA_TV.test((typeof navigator !== "undefined" && navigator.userAgent) || "");
+
+  /** Cria a tag <script> com tempo limite: um CDN travado não bloqueia o app. */
+  function injetarScript(url, limite = 15000) {
+    return new Promise((resolver, rejeitar) => {
+      const script = document.createElement("script");
+      let terminou = false;
+      const encerrar = (erro) => {
+        if (terminou) return;
+        terminou = true;
+        clearTimeout(temporizador);
+        if (erro) {
+          try { script.remove(); } catch (_) {}
+          rejeitar(erro);
+        } else {
+          resolver();
+        }
+      };
+      const temporizador = setTimeout(
+        () => encerrar(new Error("Tempo esgotado ao carregar " + url)),
+        limite
+      );
+      script.src = url;
+      script.async = true;
+      script.onload = () => encerrar(null);
+      script.onerror = () => encerrar(new Error("Falha ao carregar " + url));
+      document.head.appendChild(script);
+    });
+  }
+
   function carregarBiblioteca(nome) {
     if (carregadas[nome]) return carregadas[nome];
     const info = BIBLIOTECAS[nome];
-    carregadas[nome] = new Promise((resolver, rejeitar) => {
-      const script = document.createElement("script");
-      script.src = info.url;
-      script.crossOrigin = "anonymous";
-      script.async = true;
-      script.onload = () => resolver();
-      script.onerror = () => rejeitar(new Error("Falha ao carregar " + nome));
-      document.head.appendChild(script);
+    carregadas[nome] = (async () => {
+      if (info.local) {
+        try {
+          await injetarScript(info.local, 12000);
+          return;
+        } catch (_) {
+          // Servidor antigo / arquivo ausente: tenta o CDN.
+        }
+      }
+      await injetarScript(info.url, 15000);
+    })();
+    // Falha não fica "presa": a próxima reprodução tenta de novo.
+    carregadas[nome].catch(() => {
+      delete carregadas[nome];
     });
     return carregadas[nome];
+  }
+
+  /** Rejeita a promessa se o motor não responder a tempo (TV lenta/travada). */
+  function comPrazo(promessa, limite, erro) {
+    let temporizador = null;
+    const prazo = new Promise((_resolver, rejeitar) => {
+      temporizador = setTimeout(() => rejeitar(erro), limite);
+    });
+    return Promise.race([promessa, prazo]).finally(() => clearTimeout(temporizador));
   }
 
   class PlayerError extends Error {
@@ -55,6 +110,9 @@
     _aoVivo: false,
     _tentativas: 0,
     _maxTentativas: 6,
+    // Já chegou a tocar algo nesta fonte? Sem isso, uma TV que nunca abre o
+    // arquivo ficava 6 × 30 s em "Carregando…" antes de mostrar o erro.
+    _tocou: false,
     _fontes: [],
     _fonteIndice: 0,
     _fonteAtual: null,
@@ -111,6 +169,7 @@
         });
 
       v.addEventListener("playing", () => {
+        this._tocou = true;
         this._notify("playing");
         this._solicitarWakeLock();
         this._marcarEstavel();
@@ -164,6 +223,7 @@
       this._itemAtual = item;
       this._aoVivo = !!item.aoVivo;
       this._tentativas = 0;
+      this._tocou = false;
       this._fonteIndice = 0;
       this._token = token || null;
       this._headers = headers || null;
@@ -225,18 +285,30 @@
       });
 
       try {
+        // A TV pode aceitar a fonte e travar sem emitir erro: sem prazo, o
+        // "Carregando…" ficava para sempre. O prazo libera o retry e, no fim,
+        // mostra a mensagem de erro em vez de girar o spinner eternamente.
+        const limite = fonte.tipo === "mp4" ? 30000 : 25000;
+        const expirou = () =>
+          new PlayerError(
+            "A TV não conseguiu abrir esta transmissão (tempo esgotado).",
+            fonte.tipo
+          );
         switch (fonte.tipo) {
-          case "hls": await this._loadHls(fonte, geracao); break;
-          case "dash": await this._loadDash(fonte, geracao); break;
-          case "ts": await this._loadTs(fonte, geracao); break;
-          case "mp4": await this._loadMp4(fonte, geracao); break;
+          case "hls": await comPrazo(this._loadHls(fonte, geracao), limite, expirou()); break;
+          case "dash": await comPrazo(this._loadDash(fonte, geracao), limite, expirou()); break;
+          case "ts": await comPrazo(this._loadTs(fonte, geracao), limite, expirou()); break;
+          case "mp4": await comPrazo(this._loadMp4(fonte, geracao), limite, expirou()); break;
           default: throw new PlayerError("Tipo de stream não suportado: " + fonte.tipo, "tipo");
         }
       } catch (erro) {
         if (geracao !== this._geracao) return;
 
-        // Retry no mesmo endereço com backoff exponencial.
-        if (this._tentativas < this._maxTentativas) {
+        // Retry no mesmo endereço com backoff exponencial. Se a fonte nem
+        // abriu, uma nova tentativa basta: insistir 6 vezes deixava a TV
+        // minutos em "Carregando…" antes de mostrar o erro.
+        const maximo = this._tocou ? this._maxTentativas : 1;
+        if (this._tentativas < maximo) {
           this._tentativas += 1;
           const atraso = this._backoff(this._tentativas);
           this._notify("reconectando", { tentativa: this._tentativas, atraso });
@@ -270,34 +342,66 @@
       return h;
     },
 
+    /**
+     * HLS pelo decodificador do próprio aparelho (TVs e Safari). Usado quando
+     * o hls.js não roda (sem MSE) ou quando não há cabeçalhos para enviar.
+     */
+    _loadHlsNativo(fonte, geracao) {
+      const video = this.video;
+      video.src = fonte.url;
+      video.load();
+      return new Promise((resolve, reject) => {
+        const limpar = () => {
+          video.removeEventListener("loadedmetadata", ok);
+          video.removeEventListener("error", erro);
+        };
+        const ok = () => {
+          limpar();
+          if (geracao !== this._geracao) return;
+          this._notify("ready");
+          resolve();
+        };
+        const erro = () => {
+          limpar();
+          if (geracao !== this._geracao) return;
+          reject(new PlayerError("O navegador não conseguiu abrir o HLS.", "hls"));
+        };
+        video.addEventListener("loadedmetadata", ok, { once: true });
+        video.addEventListener("error", erro, { once: true });
+      });
+    },
+
     async _loadHls(fonte, geracao) {
       const video = this.video;
       const headers = this._cabecalhos(fonte);
+      const semCabecalhos = !Object.keys(headers).length;
+      const aceitaNativo = !!video.canPlayType("application/vnd.apple.mpegurl");
 
-      if (!window.Hls && video.canPlayType("application/vnd.apple.mpegurl")) {
-        video.src = fonte.url;
-        video.load();
-        return new Promise((resolve, reject) => {
-          const ok = () => {
-            if (geracao !== this._geracao) return;
-            this._notify("ready");
-            resolve();
-          };
-          const erro = () => {
-            if (geracao !== this._geracao) return;
-            reject(new PlayerError("O navegador não conseguiu abrir o HLS.", "hls"));
-          };
-          video.addEventListener("loadedmetadata", ok, { once: true });
-          video.addEventListener("error", erro, { once: true });
-        });
+      let motor = window.Hls || null;
+      if (!motor) {
+        try {
+          await carregarBiblioteca("hls.min.js");
+        } catch (erro) {
+          // Sem internet e sem a cópia local: o HLS nativo da TV ainda resolve.
+          if (aceitaNativo && semCabecalhos) return this._loadHlsNativo(fonte, geracao);
+          throw erro;
+        }
+        if (geracao !== this._geracao) return;
+        motor = window.Hls || null;
       }
 
-      if (!window.Hls) await carregarBiblioteca("hls.min.js");
-      if (geracao !== this._geracao) return;
+      // Sem MSE (algumas TVs) o hls.js não roda: usa o decodificador do aparelho.
+      if (!motor || !motor.isSupported()) {
+        if (aceitaNativo && semCabecalhos) return this._loadHlsNativo(fonte, geracao);
+        throw new PlayerError(
+          "Este navegador não consegue tocar HLS (sem suporte a MSE).",
+          "hls"
+        );
+      }
 
       this._destruirHls();
       const hls = new window.Hls({
-        enableWorker: true,
+        enableWorker: !TV,
         lowLatencyMode: this._aoVivo,
         liveDurationInfinity: this._aoVivo,
         backBufferLength: 30,
@@ -482,7 +586,18 @@
         const erro = () => {
           limpar();
           if (geracao !== this._geracao) return;
-          reject(new PlayerError("O navegador não conseguiu abrir este vídeo (codec/container).", "mp4"));
+          // 2 = rede, 3 = decodificação, 4 = formato/codec não suportado.
+          const codigo = video.error ? video.error.code : 0;
+          const detalhe =
+            codigo === 4
+              ? "a TV não suporta este formato de vídeo (codec)"
+              : "falha de rede/decodificação";
+          reject(
+            new PlayerError(
+              `Este episódio não abriu na TV (${detalhe}, código ${codigo}).`,
+              "mp4"
+            )
+          );
         };
         const limpar = () => {
           video.removeEventListener("loadedmetadata", ok);
