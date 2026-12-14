@@ -2561,3 +2561,11 @@ button.is-busy::before {
 .icon-button.is-busy > svg {
   display: none;
 }
+
+/* Erro fixo no formulário de login: o toast desaparece antes de dar tempo. */
+.auth-erro {
+  margin: 0 0 10px;
+  color: #ff8b7f;
+  font-size: 0.86rem;
+  line-height: 1.4;
+}

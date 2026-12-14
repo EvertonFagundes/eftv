@@ -118,6 +118,13 @@
             <p class="muted">Cole o link M3U/M3U8 ou envie o arquivo. A lista fica salva no servidor local.</p>
           </div>
         </div>
+        <div class="import-card" id="importar-login-card">
+          <div class="field">
+            <strong>Entre na sua conta</strong>
+            <p class="muted">Com a conta ativa o catálogo completo vem do backend e se atualiza sozinho — não precisa colar link.</p>
+          </div>
+          <button class="btn btn-primary btn-block" type="button" id="btn-importar-login">Entrar ou criar conta</button>
+        </div>
         <div class="import-card">
           <button class="btn btn-primary btn-block hidden" type="button" id="btn-importar-backend">
             <span class="icon" data-icon="refresh"></span> Importar da minha conta
@@ -414,7 +421,7 @@
             <span class="row-icon" data-icon="info"></span>
             <span class="row-text">
               <strong>Versão do app</strong>
-              <small id="app-version">Web PWA · v1.4.26</small>
+              <small id="app-version">Web PWA · v1.4.27</small>
             </span>
           </button>
         </div>
@@ -478,6 +485,9 @@
         <small id="sidebar-profile-email">EFTV Web</small>
       </div>
     </div>
+    <button type="button" class="menu-item" id="btn-menu-login" role="menuitem">
+      <span class="icon" data-icon="user"></span> Entrar ou criar conta
+    </button>
     <button type="button" class="menu-item hidden" id="btn-perfis" role="menuitem">
       <span class="icon" data-icon="profiles"></span> Trocar de perfil
     </button>
@@ -709,6 +719,7 @@
             <input id="login-senha" type="password" name="senha" placeholder="••••••••" required autocomplete="current-password">
           </div>
           <label class="check-row"><input type="checkbox" id="login-lembrar" checked> Lembrar-me</label>
+          <p class="auth-erro hidden" id="login-erro" role="alert"></p>
           <button type="submit" class="btn btn-primary btn-block">Entrar</button>
           <p class="auth-footer"><a href="#" id="link-esqueci">Esqueci minha senha</a></p>
         </form>
@@ -751,7 +762,7 @@
       </div>
 
       <p class="auth-legal">Ao continuar você concorda com os <a href="termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</p>
-      <p class="auth-version">Versão <span data-app-version>1.4.26</span></p>
+      <p class="auth-version">Versão <span data-app-version>1.4.27</span></p>
     </div>
   </dialog>
 

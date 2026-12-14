@@ -2567,6 +2567,9 @@
   function abrirAuth(aba = "login") {
     const modal = $("#auth-modal");
     trocarAbaAuth(aba);
+    if (aba === "login") definirErroLogin("");
+    const campo = $("#login-email");
+    if (aba === "login" && campo) setTimeout(() => campo.focus(), 220);
     if (typeof modal.showModal === "function") modal.showModal();
     else modal.hidden = false;
   }
@@ -2604,6 +2607,7 @@
 
       const botao = e.submitter || e.currentTarget.querySelector('button[type="submit"]');
       const restaurar = marcarOcupado(botao, "Entrando…");
+      definirErroLogin("");
       try {
         const dados = await api.login(email, senha);
         state.usuario = { email, ...dados };
@@ -2612,11 +2616,12 @@
         fecharAuth();
         mostrarToast("Bem-vindo de volta!");
       } catch (erro) {
-        if (erro.status === 401) {
-          mostrarToast("E-mail ou senha inválidos");
-        } else {
-          mostrarToast(erro.message || "Falha no login");
-        }
+        const texto =
+          erro.status === 401
+            ? "E-mail ou senha inválidos"
+            : erro.message || "Falha no login";
+        definirErroLogin(texto);
+        mostrarToast(texto);
       } finally {
         restaurar();
       }
@@ -3051,10 +3056,13 @@
     const resumoTexto = $("#importar-resumo-texto");
     const backend = $("#btn-importar-backend");
     const backendDica = $("#importar-backend-dica");
+    const loginCard = $("#importar-login-card");
     const sessao = store.getSession();
 
     form?.classList.toggle("hidden", !disponivel);
     arquivo?.classList.toggle("hidden", !disponivel);
+    // Convidado: o caminho é entrar na conta, senão ele fica sem catálogo.
+    loginCard?.classList.toggle("hidden", !disponivel || !!sessao);
     // Com sessão ativa, a lista do backend é o caminho curto: um toque, sem link.
     const podeBackend = !!(disponivel && sessao && sessao.access);
     backend?.classList.toggle("hidden", !podeBackend);
@@ -3108,6 +3116,8 @@
   }
 
   function configurarImportacao() {
+    $("#btn-importar-login")?.addEventListener("click", () => abrirAuth("login"));
+
     $("#btn-importar-backend")?.addEventListener("click", async () => {
       if (!source) return;
       const sessao = store.getSession();
@@ -3709,10 +3719,21 @@
     }
   }
 
+  function definirErroLogin(mensagem = "") {
+    const el = $("#login-erro");
+    if (!el) return;
+    el.textContent = mensagem;
+    el.classList.toggle("hidden", !mensagem);
+  }
+
   function configurarPerfis() {
     $("#btn-perfis")?.addEventListener("click", () => {
       fecharMenu();
       abrirPerfis();
+    });
+    $("#btn-menu-login")?.addEventListener("click", () => {
+      fecharMenu();
+      abrirAuth("login");
     });
     $("#btn-perfis-ajustes")?.addEventListener("click", abrirPerfis);
     $("#profiles-close")?.addEventListener("click", fecharPerfis);
@@ -3836,6 +3857,7 @@
     if (email) email.textContent = state.usuario ? state.usuario.email : "EFTV Web";
     $("#btn-logout")?.classList.toggle("hidden", !state.usuario);
     $("#btn-perfis")?.classList.toggle("hidden", !state.usuario);
+    $("#btn-menu-login")?.classList.toggle("hidden", !!state.usuario);
     $("#settings-perfis-grupo")?.classList.toggle("hidden", !state.usuario);
     const itemConta = $('.menu-item.nav-link[data-view="conta"]');
     if (itemConta) itemConta.classList.toggle("hidden", !state.usuario);
