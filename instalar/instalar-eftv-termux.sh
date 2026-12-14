@@ -164,7 +164,16 @@ obter_codigo() {
   if [ -d "$DEST/.git" ]; then
     if [ "$atualizar" -eq 1 ]; then
       echo "  Atualizando a EFTV..."
-      git -C "$DEST" pull --ff-only || echo "  (aviso: nao foi possivel atualizar)"
+      # reset --hard em vez de pull --ff-only: o pacote .zip ja sobrescreveu
+      # arquivos do repositorio em algumas instalacoes e o pull fica preso em
+      # "Your local changes would be overwritten". A pasta data/ tem os
+      # playlists ignorados pelo git, entao continua intacta.
+      git config --global --add safe.directory "$DEST" >/dev/null 2>&1 || true
+      if git -C "$DEST" fetch --depth=1 origin main; then
+        git -C "$DEST" reset --hard FETCH_HEAD || echo "  (aviso: nao foi possivel atualizar)"
+      else
+        echo "  (aviso: nao foi possivel atualizar)"
+      fi
     else
       echo "  Codigo ja existe em $DEST"
     fi
@@ -372,7 +381,7 @@ for arquivo in "$HOME/.bashrc" "$HOME/.profile"; do
   }
 done
 
-echo "  Comandos prontos: eftv, eftv-servidor, eftv-fundo, eftv-parar, eftv-atualizar"
+echo "  Comandos prontos: eftv, eftv-servidor, eftv-fundo, eftv-parar, eftv-atualizar, eftv-reparar"
 echo
 
 if [ "$apenas_instalar" -eq 1 ]; then
