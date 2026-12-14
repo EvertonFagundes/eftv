@@ -645,6 +645,38 @@
 
   // Trilho compacto de "Continuar assistindo" na home, como no Android.
   // Aparece somente nas abas Filmes/Séries e quando não há busca ativa.
+  /**
+   * Item do catálogo a partir de um registro de histórico.
+   *
+   * No catálogo leve os episódios não ficam na memória (cada série entrega os
+   * seus só quando é aberta), então "continuar assistindo"/"recentes"
+   * perderiam os episódios. O id local é "l" + slug, o mesmo slug que
+   * /api/canal usa, então dá para reconstruir o item básico.
+   */
+  function itemDoHistorico(id, dados) {
+    const item = catalog.porId(id);
+    if (item) return item;
+    const chave = String(id || "");
+    if (!chave) return null;
+    const registro = dados || store.getRecents().find((r) => String(r.id) === chave);
+    if (!registro) return null;
+    const slug = registro.slug || (chave.startsWith("l") ? chave.slice(1) : "");
+    if (!slug) return null;
+    return {
+      id: chave,
+      nome: registro.nome || "Item",
+      slug,
+      grupo: registro.grupo || "",
+      categoria: registro.categoria || null,
+      tipo: registro.tipo || "canal",
+      aoVivo: !!registro.aoVivo,
+      logo: registro.logo || null,
+      url: null,
+      local: true,
+      episodios: [],
+    };
+  }
+
   function renderContinueRail() {
     const secao = $("#continue-section");
     const rail = $("#continue-rail");
@@ -654,7 +686,7 @@
     const lista = store.getContinueWatching();
     const itens = lista
       .map((p) => {
-        const item = catalog.porId(p.id);
+        const item = itemDoHistorico(p.id);
         if (!item || !podeMostrar(item)) return null;
         return {
           ...item,
@@ -1080,7 +1112,7 @@
     const lista = store.getContinueWatching();
     const itens = lista
       .map((p) => {
-        const item = catalog.porId(p.id);
+        const item = itemDoHistorico(p.id);
         if (!item || !podeMostrar(item)) return null;
         return { ...item, progresso: p.progresso, posicao: p.atual, duracao: p.duracao };
       })
@@ -1099,7 +1131,7 @@
     const vazio = $("#empty-recentes");
     const lista = store.getRecents();
     const itens = lista
-      .map((r) => catalog.porId(r.id))
+      .map((r) => itemDoHistorico(r.id, r))
       .filter(Boolean)
       .filter(podeMostrar);
     preencherGrid(grid, itens, { layout: "auto", aoMais: renderRecentes });

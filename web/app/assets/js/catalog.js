@@ -12,6 +12,12 @@
   const playlist = window.EFTV_PLAYLIST;
   const source = window.EFTV_SOURCE;
 
+  // Versão da estrutura do catálogo guardado. A 6 era o catálogo completo
+  // (com todos os episódios); a 7 é o catálogo leve, um card por série.
+  // Cache de versão antiga é descartado sem ser lido: um registro de ~90 MB
+  // no IndexedDB levava o navegador da TV à tela branca.
+  const CATALOGO_VERSAO = 7;
+
   // Acesso curto ao proxy de streams do Render (não é o access token).
   // Fica só em memória: o token vai na URL do manifesto/segmento.
   const acessoRender = { token: "", exp: 0, proxy: "" };
@@ -289,6 +295,11 @@
         logo: canal.logo ? source.absoluta(canal.logo) : null,
         url: null,
         local: true,
+        // Catálogo leve: card de série com episódios sob demanda (o mesmo
+        // formato usado pelo catálogo do Render).
+        serieKey: canal.serieKey || null,
+        totalEpisodios: Number(canal.totalEpisodios) || 0,
+        temporadas: Number(canal.temporadas) || 0,
       };
     });
 
@@ -374,10 +385,31 @@
     _mapa: new Map(),
     _porCat: new Map(),
 
+    /**
+     * Lê o catálogo guardado só quando os metadados leves dizem que ele serve.
+     * Um registro antigo de ~90 MB era aberto apenas para comparar a versão e
+     * já estourava a memória da TV; agora ele é descartado sem ser lido.
+     */
+    async _lerCatalogoGuardado(estadoLocal) {
+      if (!(estadoLocal && estadoLocal.disponivel)) {
+        return store.getCatalogCacheAsync();
+      }
+      const meta = store.getCatalogMeta ? store.getCatalogMeta() : null;
+      const versao = source && source.versaoLocal ? source.versaoLocal() : "";
+      const invalido =
+        !meta ||
+        meta.version !== CATALOGO_VERSAO ||
+        (meta.fonte === "local" && !!versao && meta.fonteAtualizadaEm !== versao);
+      if (invalido) {
+        try {
+          await store.clearCatalogCacheAsync();
+        } catch (_) {}
+        return null;
+      }
+      return store.getCatalogCacheAsync();
+    },
+
     async carregar(forcar = false) {
-      // Usa cache local por 6h (igual ao app Android). O catálogo real fica
-      // no IndexedDB porque pode ter dezenas de milhares de itens.
-      let cache = await store.getCatalogCacheAsync();
       // Detecta o server.py mesmo quando o catálogo vem do backend: é o que
       // ativa o proxy dos streams na mesma origem (localhost/LAN).
       let estadoLocal = null;
@@ -386,6 +418,9 @@
           estadoLocal = await source.detectar();
         } catch (_) {}
       }
+      // Usa cache local por 6h (igual ao app Android). O catálogo real fica
+      // no IndexedDB porque pode ter dezenas de milhares de itens.
+      const cache = await this._lerCatalogoGuardado(estadoLocal);
       const seisHoras = 6 * 60 * 60 * 1000;
       const versaoLocal =
         estadoLocal && estadoLocal.disponivel
@@ -413,7 +448,7 @@
         !forcar &&
         !prefereLocal &&
         cache &&
-        cache.version === 6 &&
+        cache.version === CATALOGO_VERSAO &&
         cache.seriesAgrupadas === true &&
         cache.salvoEm &&
         !cache.demo &&
@@ -461,7 +496,7 @@
           versaoFonte = dados.atualizadoEm || "";
         }
         await store.setCatalogCacheAsync({
-          version: 6,
+          version: CATALOGO_VERSAO,
           fonte: dados.fonte,
           canais: semCredenciais(this.canais),
           categorias: this.categorias,
@@ -506,7 +541,7 @@
         // mudou. Antes, abrir o app sem login baixava o catálogo inteiro
         // (~12 MB) mesmo com tudo igual.
         if (!forcar) {
-          const cache = await store.getCatalogCacheAsync();
+          const cache = await this._lerCatalogoGuardado(estado);
           const versao =
             source.versaoLocal && source.versaoLocal()
               ? source.versaoLocal()
@@ -517,7 +552,7 @@
             cache.fonteAtualizadaEm === versao;
           if (
             cache &&
-            cache.version === 6 &&
+            cache.version === CATALOGO_VERSAO &&
             cache.sanitizado &&
             cache.fonte === "local" &&
             cache.seriesAgrupadas === true &&
@@ -548,7 +583,7 @@
           true
         );
         await store.setCatalogCacheAsync({
-          version: 6,
+          version: CATALOGO_VERSAO,
           fonte: "local",
           canais: semCredenciais(this.canais),
           categorias: this.categorias,
@@ -853,7 +888,37 @@
      * um card por série; os episódios chegam ao abrir a série.
      */
     async fonteSerie(serieKey) {
-      if (!serieKey || !window.EFTV_API || !window.EFTV_API.seriesRender) {
+      const chave = String(serieKey || "");
+      if (!chave) throw new Error("Série indisponível no catálogo.");
+
+      // Catálogo leve do servidor local: os episódios vêm de /api/series.json
+      // e o stream é resolvido depois em /api/canal?slug=.
+      if (chave.indexOf("l:") === 0 && source && source.seriesLocal) {
+        const dados = await source.seriesLocal(chave);
+        const lista = Array.isArray(dados && dados.episodios) ? dados.episodios : [];
+        return lista.map((ep) => ({
+          id: "l" + ep.slug,
+          nome: `${(dados && dados.nome) || "Série"} — T${ep.temporada} E${ep.episodio}${
+            ep.episodioTitulo ? ` · ${ep.episodioTitulo}` : ""
+          }`,
+          slug: ep.slug,
+          grupo: (dados && dados.grupo) || "",
+          categoria: (dados && dados.categoria) || null,
+          tipo: "serie",
+          aoVivo: false,
+          streamType: null,
+          episodioTitulo: ep.episodioTitulo || "",
+          temporada: Number(ep.temporada) || 1,
+          episodio: Number(ep.episodio) || 0,
+          logo: ep.logo || (dados && dados.logo) || null,
+          url: null,
+          local: true,
+          serieKey: chave,
+          adulto: false,
+        }));
+      }
+
+      if (!window.EFTV_API || !window.EFTV_API.seriesRender) {
         throw new Error("Série indisponível no catálogo do servidor.");
       }
       const dados = await window.EFTV_API.seriesRender(serieKey);

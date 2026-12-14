@@ -292,6 +292,10 @@
     },
     async setCatalogCacheAsync(dados) {
       const registro = { ...dados, salvoEm: Date.now() };
+      // Metadados leves no localStorage: a página decide se lê o catálogo
+      // inteiro sem abrir um registro de dezenas de MB (a TV morria de
+      // memória só para comparar a versão).
+      this.setCatalogMeta(registro);
       const ok = await idbSet("atual", registro);
       if (ok) {
         // Evita duas cópias grandes: o IndexedDB é a fonte.
@@ -304,6 +308,16 @@
     async clearCatalogCacheAsync() {
       await idbDelete("atual");
       remover("catalog");
+      remover("catalog_meta");
+    },
+    getCatalogMeta() {
+      return ler("catalog_meta", null);
+    },
+    setCatalogMeta(registro) {
+      const meta = { ...(registro || {}) };
+      delete meta.canais;
+      delete meta.categorias;
+      gravar("catalog_meta", meta);
     },
   };
 

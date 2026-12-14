@@ -980,7 +980,7 @@ function verificar(condicao, mensagem) {
               ok: true, versao: 'teste', canais: 2, playlists: 1
             }), { status: 200, headers: { 'Content-Type': 'application/json' } });
           }
-          if (s === 'http://127.0.0.1:8124/api/catalogo.json') {
+          if (s === 'http://127.0.0.1:8124/api/catalogo.json' || s === 'http://127.0.0.1:8124/api/catalogo-leve.json') {
             return new Response(JSON.stringify({
               categorias: [
                 { id: 'abertos', nome: 'Abertos' },

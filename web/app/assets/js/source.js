@@ -335,13 +335,38 @@
   async function catalogoLocal() {
     if (!status.disponivel) return null;
     try {
-      const dados = await pegarJson(apiPath("/api/catalogo.json"));
+      // O catálogo leve traz um card por série e ~8 MB em vez de ~96 MB. O
+      // catálogo completo estourava a memória da TV (tela branca depois de
+      // minutos "importando"). Só cai no completo quando o servidor é antigo
+      // (404 na rota): falha de rede não deve puxar o JSON gigante na TV.
+      let dados = null;
+      try {
+        dados = await pegarJson(apiPath("/api/catalogo-leve.json"), 2);
+      } catch (e) {
+        if (!/HTTP 404/.test(String((e && e.message) || ""))) throw e;
+      }
+      if (!dados || !Array.isArray(dados.canais)) {
+        dados = await pegarJson(apiPath("/api/catalogo.json"));
+      }
       return dados && Array.isArray(dados.canais) ? dados : null;
     } catch (e) {
       throw new Error(
         "O servidor local não devolveu o catálogo (" + (e.message || "falha de rede") + ")."
       );
     }
+  }
+
+  /**
+   * Episódios de uma série agrupada no servidor local. O catálogo leve leva só
+   * o card; a lista de episódios chega aqui quando a série é aberta.
+   */
+  async function seriesLocal(serieKey) {
+    if (!status.disponivel) return null;
+    const dados = await pegarJson(
+      apiPath("/api/series.json?key=" + encodeURIComponent(serieKey)),
+      2
+    );
+    return dados && Array.isArray(dados.episodios) ? dados : null;
   }
 
   async function canalLocal(slug) {
@@ -582,6 +607,7 @@
     candidatos,
     candidatosFonte,
     catalogoLocal,
+    seriesLocal,
     canalLocal,
     importarBackend,
     importarBackendAuto,

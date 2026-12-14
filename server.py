@@ -380,6 +380,10 @@ STORE_LOCK = threading.Lock()
 CATALOGO_LOCK = threading.Lock()
 STORE_CACHE: dict = {"chave": None, "dados": {"playlists": []}}
 CATALOGO_CACHE: dict = {"chave": None, "json": b"", "gzip": b""}
+# Catálogo leve (um card por série) e o índice de episódios usado por
+# /api/series.json. Compartilham a chave e o lock do catálogo completo.
+CATALOGO_LEVE_CACHE: dict = {"chave": None, "json": b"", "gzip": b""}
+SERIES_CACHE: dict = {"chave": None, "series": {}}
 
 
 def playlists_readonly() -> bool:
@@ -406,6 +410,11 @@ def configure_paths(root: str | None = None, data_dir: str | None = None) -> Non
     CATALOGO_CACHE["chave"] = None
     CATALOGO_CACHE["json"] = b""
     CATALOGO_CACHE["gzip"] = b""
+    CATALOGO_LEVE_CACHE["chave"] = None
+    CATALOGO_LEVE_CACHE["json"] = b""
+    CATALOGO_LEVE_CACHE["gzip"] = b""
+    SERIES_CACHE["chave"] = None
+    SERIES_CACHE["series"] = {}
 
 # --------------------------------------------------------------- DNS (saída)
 # Algumas operadoras não resolvem certos nomes: o Chromium nem percebe, porque
@@ -1593,6 +1602,293 @@ def build_catalog() -> dict:
 
 
 # --------------------------------------------------------------------------- #
+# Catálogo leve: um card por série, episódios só quando a série é aberta.
+#
+# A lista crua do provedor tem ~333 mil itens e o catálogo completo passa de
+# 90 MB de JSON (6 MB gzip). Num navegador de TV isso estoura a memória e a
+# aba morre com a tela branca depois de minutos "importando". O catálogo leve
+# agrupa os episódios como a tela já fazia no navegador: sobram ~57 mil itens
+# (~8 MB) e os episódios chegam em /api/series.json ao abrir a série.
+# As regras de nome são as mesmas de web/app/assets/js/playlist.js.
+# --------------------------------------------------------------------------- #
+_RE_SEASON_EPISODE = re.compile(r"\b[st](\d{1,2})\s*[-_. ]?\s*e(\d{1,4})\b", re.I)
+_RE_SEASON_WORD_EPISODE = re.compile(
+    r"\b(?:temporada|temp|season)\s*\.?\s*(\d{1,2})\s*[-,._ ]*\s*"
+    r"(?:epis[oó]dio|episode|ep|cap[ií]tulo|cap|e)\s*\.?\s*(\d{1,4})\b",
+    re.I,
+)
+_RE_CROSS = re.compile(r"\b(\d{1,2})x(\d{1,3})\b", re.I)
+_RE_EPISODE_ONLY = re.compile(
+    r"\b(?:epis[oó]dio|episode|ep|cap[ií]tulo|cap)\s*\.?\s*(\d{1,4})\b", re.I
+)
+_RE_DASH_NUMBER = re.compile(r"^(.+?)\s+[-\u2013]\s+(\d{1,4})$")
+_RE_LEADING_JUNK = re.compile(r"^[\s\-\u2013\u2014_.:|]+")
+_RE_TRAILING_JUNK = re.compile(r"[\s\-\u2013\u2014_.:|,(\[]+$")
+_RE_TRAILING_YEAR = re.compile(r"\s*[(\[]\s*(?:19|20)\d{2}\s*[)\]]\s*$")
+_RE_TRAILING_TAG = re.compile(
+    r"(?:\s*\[[^\]]*\]|\s*\((?:fhd|hd|sd|4k|uhd|h\.?26[45]|hevc|\d{3,4}p)\)"
+    r"|(?:^|\s+)(?:fhd|hd|sd|4k|uhd|h\.?26[45]|hevc|\d{3,4}p))\s*$",
+    re.I,
+)
+_RE_NAO_ALNUM = re.compile(r"[^a-z0-9]+")
+_RE_MARCAS = re.compile(r"[\u0300-\u036f]")
+
+
+def _texto_serie(valor: str) -> str:
+    """normalizar() do playlist.js: sem acento, minúsculo, sem espaços nas pontas."""
+    texto = unicodedata.normalize("NFD", str(valor or ""))
+    return _RE_MARCAS.sub("", texto).lower().strip()
+
+
+def _limpar_titulo_serie(bruto: str) -> str:
+    texto = _RE_LEADING_JUNK.sub("", str(bruto or ""))
+    texto = _RE_TRAILING_JUNK.sub("", texto)
+    texto = _RE_TRAILING_YEAR.sub("", texto)
+    texto = _RE_TRAILING_JUNK.sub("", texto)
+    return texto.strip()
+
+
+def _limpar_titulo_episodio(bruto: str) -> str:
+    texto = _RE_LEADING_JUNK.sub("", str(bruto or ""))
+    for _ in range(3):
+        proximo = _RE_TRAILING_TAG.sub("", texto)
+        if proximo == texto:
+            break
+        texto = proximo
+    texto = _RE_TRAILING_JUNK.sub("", texto).strip()
+    return texto[:90].rstrip() if len(texto) > 90 else texto
+
+
+def _chave_serie(titulo: str) -> str:
+    chave = _RE_NAO_ALNUM.sub(" ", _texto_serie(titulo)).strip()
+    return chave or _texto_serie(titulo)
+
+
+def _slug_serie(texto: str) -> str:
+    return _RE_NAO_ALNUM.sub("-", _texto_serie(texto)).strip("-")[:64]
+
+
+def _finalizar_serie(
+    titulo: str, temporada: int, episodio: int, titulo_episodio: str
+) -> dict | None:
+    limpo = _limpar_titulo_serie(titulo)
+    if not limpo:
+        return None
+    return {
+        "title": limpo,
+        "key": _chave_serie(limpo),
+        "season": temporada,
+        "episode": episodio,
+        "episodeTitle": _limpar_titulo_episodio(titulo_episodio),
+    }
+
+
+def parse_serie(nome: str) -> dict | None:
+    """Separa 'Título S01E02' em título/temporada/episódio, como o app web."""
+    texto = str(nome or "").strip()
+    if not texto:
+        return None
+
+    m = _RE_SEASON_EPISODE.search(texto)
+    if m:
+        return _finalizar_serie(
+            texto[: m.start()], int(m.group(1)), int(m.group(2)), texto[m.end() :]
+        )
+
+    m = _RE_SEASON_WORD_EPISODE.search(texto)
+    if m:
+        return _finalizar_serie(
+            texto[: m.start()], int(m.group(1)), int(m.group(2)), texto[m.end() :]
+        )
+
+    m = _RE_CROSS.search(texto)
+    if m:
+        return _finalizar_serie(
+            texto[: m.start()], int(m.group(1)), int(m.group(2)), texto[m.end() :]
+        )
+
+    m = _RE_EPISODE_ONLY.search(texto)
+    if m:
+        return _finalizar_serie(texto[: m.start()], 1, int(m.group(1)), texto[m.end() :])
+
+    m = _RE_DASH_NUMBER.match(texto)
+    if m:
+        return _finalizar_serie(m.group(1), 1, int(m.group(2)), "")
+
+    return None
+
+
+def build_catalog_leve() -> tuple[dict, dict]:
+    """Catálogo sem episódios + índice de séries para /api/series.json.
+
+    Os cards de série guardam apenas o necessário para a tela; os episódios
+    ficam no índice (por ``serieKey``) e são entregues sob demanda.
+    """
+    store = load_store()
+    ordem: list = []  # canais livres (dict) e chaves de série (str), na ordem da playlist
+    playlists = []
+    series: dict[str, dict] = {}
+    slugs_cards: set[str] = set()
+    categorias_grupo: dict[str, str] = {}
+
+    for playlist in store.get("playlists", []):
+        playlists.append(summarize(playlist))
+        pid = playlist.get("id", "")
+        cache_logo: dict = {}
+
+        for index, canal in enumerate(playlist.get("channels", [])):
+            stream = canal.get("url", "")
+            if not stream:
+                continue
+            name = (canal.get("name") or f"Canal {index + 1}").strip()
+            group = (canal.get("group") or "").strip()
+            logo = (canal.get("logo") or "").strip()
+            tipo = classificar_tipo(group, name, stream)
+            logo_proxy = cache_logo.get(logo)
+            if logo_proxy is None:
+                # A checagem de esquema evita um urlsplit por logo (são
+                # milhares e o catálogo já demora para montar no celular).
+                http = logo.startswith("http://") or logo.startswith("https://")
+                logo_proxy = proxy_url(logo) if http else logo
+                cache_logo[logo] = logo_proxy
+            slug = f"ext-{pid}-{index}"
+            categoria = categorias_grupo.get(group)
+            if categoria is None:
+                categoria = "g:" + normalizar_grupo(group)
+                categorias_grupo[group] = categoria
+
+            info = parse_serie(name) if tipo == "serie" else None
+            if not info:
+                ordem.append(
+                    {
+                        "slug": slug,
+                        "nome": name,
+                        "categoria": categoria,
+                        "grupo": group,
+                        "tipo": tipo,
+                        "logo": logo_proxy,
+                    }
+                )
+                continue
+
+            chave = "l:" + hashlib.sha1(info["key"].encode("utf-8")).hexdigest()[:16]
+            serie = series.get(chave)
+            if serie is None:
+                slug_card = _slug_serie(info["title"]) or "serie"
+                if slug_card in slugs_cards:
+                    slug_card = f"{slug_card}-{len(series)}"
+                slugs_cards.add(slug_card)
+                serie = {
+                    "slug": slug_card,
+                    "nome": info["title"],
+                    "grupo": group,
+                    "categoria": categoria,
+                    "logo": logo_proxy,
+                    "serieKey": chave,
+                    "episodios": [],
+                    "_vistos": set(),
+                    "_temporadas": set(),
+                }
+                series[chave] = serie
+                ordem.append(chave)
+
+            marcador = (info["season"], info["episode"])
+            if marcador in serie["_vistos"]:
+                continue
+            serie["_vistos"].add(marcador)
+            serie["_temporadas"].add(info["season"])
+            serie["episodios"].append(
+                (slug, info["season"], info["episode"], info["episodeTitle"])
+            )
+            if not serie["logo"] and logo_proxy:
+                serie["logo"] = logo_proxy
+
+    indice: dict[str, dict] = {}
+    canais: list[dict] = []
+    for item in ordem:
+        if isinstance(item, str):
+            serie = series[item]
+            serie["episodios"].sort(key=lambda ep: (ep[1], ep[2]))
+            canais.append(
+                {
+                    "slug": serie["slug"],
+                    "nome": serie["nome"],
+                    "categoria": serie["categoria"],
+                    "grupo": serie["grupo"],
+                    "tipo": "serie",
+                    "logo": serie["logo"],
+                    "serieKey": serie["serieKey"],
+                    "totalEpisodios": len(serie["episodios"]),
+                    "temporadas": len(serie["_temporadas"]),
+                }
+            )
+            indice[serie["serieKey"]] = {
+                "nome": serie["nome"],
+                "grupo": serie["grupo"],
+                "categoria": serie["categoria"],
+                "logo": serie["logo"],
+                "episodios": serie["episodios"],
+            }
+        else:
+            canais.append(item)
+    return (
+        {
+            "playlists": playlists,
+            "categorias": categorias_do_catalogo(canais) if canais else [],
+            "canais": canais,
+        },
+        indice,
+    )
+
+
+def catalogo_leve_bytes() -> tuple[bytes, bytes]:
+    """Devolve (json, gzip) do catálogo leve, com o índice de séries em cache."""
+    chave = chave_catalogo()
+    with CATALOGO_LOCK:
+        if CATALOGO_LEVE_CACHE["chave"] == chave:
+            return CATALOGO_LEVE_CACHE["json"], CATALOGO_LEVE_CACHE["gzip"]
+
+        dados, indice = build_catalog_leve()
+        bruto = json.dumps(
+            {"ok": True, **dados}, ensure_ascii=False, separators=(",", ":")
+        ).encode("utf-8")
+        comprimido = gzip.compress(bruto, compresslevel=5)
+        CATALOGO_LEVE_CACHE["chave"] = chave
+        CATALOGO_LEVE_CACHE["json"] = bruto
+        CATALOGO_LEVE_CACHE["gzip"] = comprimido
+        SERIES_CACHE["chave"] = chave
+        SERIES_CACHE["series"] = indice
+        return bruto, comprimido
+
+
+def serie_do_indice(serie_key: str) -> dict | None:
+    """Episódios de uma série do catálogo leve (None se a chave não existir)."""
+    chave = chave_catalogo()
+    if SERIES_CACHE["chave"] != chave or not SERIES_CACHE["series"]:
+        catalogo_leve_bytes()
+    serie = SERIES_CACHE["series"].get(serie_key)
+    if not serie:
+        return None
+    # O índice guarda tuplas (slug, temporada, episódio, título) para gastar
+    # menos memória no celular; o JSON é montado só na resposta.
+    return {
+        "nome": serie["nome"],
+        "grupo": serie["grupo"],
+        "categoria": serie["categoria"],
+        "logo": serie["logo"],
+        "episodios": [
+            {
+                "slug": slug,
+                "temporada": temporada,
+                "episodio": episodio,
+                "episodioTitulo": titulo,
+            }
+            for slug, temporada, episodio, titulo in serie["episodios"]
+        ],
+    }
+
+
+# --------------------------------------------------------------------------- #
 # Proxy de streams e imagens
 # --------------------------------------------------------------------------- #
 def rewrite_playlist(text: str, base_url: str) -> str:
@@ -1777,6 +2073,26 @@ class Handler(SimpleHTTPRequestHandler):
         return super().send_head()
 
     # ------------------------------------------------------------------ util
+    def _servir_catalogo(self, fabrica) -> None:
+        """Entrega o JSON do catálogo (com gzip quando o cliente aceita).
+
+        ``fabrica`` é ``catalogo_bytes`` (completo) ou ``catalogo_leve_bytes``
+        (um card por série). O PWA publicado no GitHub Pages pode usar este
+        servidor por um túnel HTTPS; sem CORS o catálogo local não carrega.
+        """
+        bruto, comprimido = fabrica()
+        aceita_gzip = "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+        corpo = comprimido if aceita_gzip else bruto
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        if aceita_gzip:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(corpo)))
+        self.send_header("Cache-Control", "no-store")
+        self._cors_publico()
+        self.end_headers()
+        self.wfile.write(corpo)
+
     def _send_json(self, payload, status: int = 200, cors: str = "") -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -1965,20 +2281,28 @@ class Handler(SimpleHTTPRequestHandler):
             return
 
         if route == "/api/catalogo.json":
-            bruto, comprimido = catalogo_bytes()
-            aceita_gzip = "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
-            corpo = comprimido if aceita_gzip else bruto
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            if aceita_gzip:
-                self.send_header("Content-Encoding", "gzip")
-            self.send_header("Content-Length", str(len(corpo)))
-            self.send_header("Cache-Control", "no-store")
-            # O PWA publicado no GitHub Pages pode usar este servidor por um
-            # tunel HTTPS; sem CORS o catalogo local nao carrega no navegador.
-            self._cors_publico()
-            self.end_headers()
-            self.wfile.write(corpo)
+            self._servir_catalogo(catalogo_bytes)
+            return
+
+        if route == "/api/catalogo-leve.json":
+            # Catálogo com um card por série (~8 MB em vez de ~96 MB). É o que
+            # o app web pede: parsear 96 MB num navegador de TV mata a aba.
+            self._servir_catalogo(catalogo_leve_bytes)
+            return
+
+        if route == "/api/series.json":
+            # Episódios de uma série agrupada do catálogo leve. As fontes de
+            # transmissão continuam vindo em /api/canal?slug=.
+            query = parse_qs(parts.query)
+            key = (query.get("key") or [""])[0].strip()
+            if not key:
+                self._error("Série não informada.", 400)
+                return
+            serie = serie_do_indice(key)
+            if not serie:
+                self._error("Série não encontrada.", 404)
+                return
+            self._send_json({"ok": True, **serie}, cors="publico")
             return
 
         if route == "/api/playlist.m3u":
@@ -2788,12 +3112,14 @@ def main() -> None:
     banner_inicial(host, porta)
 
     # Monta o catálogo em segundo plano: com uma lista grande isso leva
-    # alguns segundos e a primeira página não deve esperar por isso.
+    # alguns segundos e a primeira página não deve esperar por isso. Aquece o
+    # catálogo leve (um card por série): é o que o app web pede, e montar o
+    # completo guardaria ~96 MB de JSON na memória do celular sem uso.
     def aquecer() -> None:
         try:
             inicio = time.time()
             tentar_importar_backend_automatico()
-            catalogo_bytes()
+            catalogo_leve_bytes()
             print(f"  Catálogo pronto em {time.time() - inicio:.1f}s", flush=True)
         except Exception as exc:  # noqa: BLE001
             print(f"  Aviso: não foi possível preparar o catálogo: {exc}", flush=True)
