@@ -612,6 +612,25 @@
         }
       }
 
+      // Sem sessão no navegador, mas com sessão salva no servidor: se ele
+      // estiver sem playlist (lista apagada), manda reimportar sozinho.
+      if (!temSessao && source && source.importarBackendAuto) {
+        try {
+          const estado = await source.detectar();
+          if (estado.disponivel && !estado.playlists) {
+            const dados = await source.importarBackendAuto();
+            if (dados) {
+              const local = await this.carregarLocal(true);
+              if (local) {
+                return { canais: this.canais, categorias: this.categorias, fonte: "local" };
+              }
+            }
+          }
+        } catch (e) {
+          this.erroLocal = e;
+        }
+      }
+
       if (embutida && playlist) {
         try {
           return await this._carregarPlaylistUrl(embutida, "playlist-embutida");

@@ -97,6 +97,209 @@ def eh_url_do_backend(url: str) -> bool:
         return False
     return (partes.path or "").lower().startswith("/player/playlist")
 
+
+# Sessão da conta guardada no aparelho. Permite reimportar a playlist do
+# backend mesmo sem o navegador aberto (útil quando o catálogo foi apagado ou
+# o servidor reiniciou). O arquivo fica 0600 e nunca aparece em log.
+SESSAO_PATH = os.path.join(DATA_DIR, "sessao.json")
+
+
+def carregar_sessao() -> dict:
+    try:
+        with open(SESSAO_PATH, encoding="utf-8-sig") as fh:
+            dados = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return dados if isinstance(dados, dict) else {}
+
+
+def salvar_sessao(dados: dict) -> None:
+    if not dados:
+        return
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = SESSAO_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(dados, fh)
+    try:
+        os.chmod(tmp, 0o600)
+    except OSError:
+        pass
+    os.replace(tmp, SESSAO_PATH)
+
+
+def remover_sessao() -> None:
+    try:
+        os.unlink(SESSAO_PATH)
+    except OSError:
+        pass
+
+
+def _cabecalhos_backend(access: str, device_id: str) -> dict:
+    return {
+        "Authorization": "Bearer " + access,
+        "X-Device-Id": device_id,
+        "Accept": "application/vnd.apple.mpegurl, text/plain, */*",
+        "User-Agent": USER_AGENT,
+        "Accept-Encoding": "identity",
+    }
+
+
+def baixar_playlist_backend(api_url: str, access: str, device_id: str) -> tuple[bytes, str]:
+    """Baixa a M3U autenticada. Levanta HTTPError (401 quando o token venceu)."""
+    req = Request(
+        api_url + "/player/playlist-text",
+        headers=_cabecalhos_backend(access, device_id),
+    )
+    with abrir_url_resiliente(req, timeout=PLAYLIST_TIMEOUT) as resp:
+        return resp.read(MAX_PLAYLIST_BYTES + 1), resp.geturl()
+
+
+def renovar_sessao_backend(api_url: str, refresh: str) -> tuple[str, str] | None:
+    """Troca o refresh token por um access novo. None quando não dá."""
+    if not refresh:
+        return None
+    corpo = json.dumps({"refresh_token": refresh}).encode("utf-8")
+    req = Request(
+        api_url + "/auth/refresh",
+        data=corpo,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+            "Accept-Encoding": "identity",
+        },
+    )
+    try:
+        with abrir_url_resiliente(req, timeout=FETCH_TIMEOUT) as resp:
+            dados = json.loads(resp.read(MAX_PLAYLIST_BYTES).decode("utf-8", "replace"))
+    except Exception:  # noqa: BLE001 - qualquer falha aqui invalida o refresh
+        return None
+    if not isinstance(dados, dict):
+        return None
+    acesso = str(dados.get("access_token") or "").strip()
+    if not acesso:
+        return None
+    return acesso, str(dados.get("refresh_token") or refresh).strip()
+
+
+def importar_do_backend(sessao: dict) -> dict:
+    """Baixa a playlist da conta e substitui a "Backend EFTV" salva.
+
+    Devolve {"playlist", "message", "canais"}. Renova o token sozinho quando o
+    backend responde 401 e existe refresh token guardado.
+    """
+    access = str(sessao.get("access") or "").strip()
+    refresh = str(sessao.get("refresh") or "").strip()
+    device_id = str(sessao.get("device_id") or "").strip()
+    api_url = str(sessao.get("api_url") or "https://eftv.onrender.com").strip().rstrip("/")
+
+    if not backend_url_permitida(api_url):
+        raise ValueError("Endereço de backend não permitido.")
+    if not access and not refresh:
+        raise BackendAuthError("Sessão ausente. Entre na conta novamente.")
+
+    tentou_refresh = False
+    while True:
+        if not access:
+            raise BackendAuthError("Sessão expirada. Entre na conta novamente.")
+        try:
+            raw, final_url = baixar_playlist_backend(api_url, access, device_id)
+            break
+        except HTTPError as exc:
+            if exc.code == 401 and refresh and not tentou_refresh:
+                tentou_refresh = True
+                novo = renovar_sessao_backend(api_url, refresh)
+                if not novo:
+                    remover_sessao()
+                    raise BackendAuthError(
+                        "Sessão expirada. Entre na conta novamente."
+                    ) from exc
+                access, refresh = novo
+                salvar_sessao(
+                    {
+                        **sessao,
+                        "access": access,
+                        "refresh": refresh,
+                        "device_id": device_id,
+                        "api_url": api_url,
+                    }
+                )
+                continue
+            if exc.code == 401:
+                remover_sessao()
+                raise BackendAuthError("Sessão expirada. Entre na conta novamente.") from exc
+            raise ValueError(
+                f"O backend respondeu HTTP {exc.code}. Entre novamente na conta."
+            ) from exc
+        except (URLError, TimeoutError, OSError) as exc:
+            raise ValueError(f"Não foi possível falar com o backend: {exc}") from exc
+
+    if len(raw) > MAX_PLAYLIST_BYTES:
+        raise ValueError("A playlist do backend é grande demais.")
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("latin-1")
+    if not text.lstrip().startswith("#EXTM3U") and "#EXTINF" not in text:
+        raise ValueError("O backend não devolveu uma playlist válida.")
+
+    _, channels, truncada = parse_playlist_text(text, final_url, "Backend EFTV")
+    if not channels:
+        raise ValueError("A playlist do backend veio vazia.")
+
+    nome = "Backend EFTV"
+    with STORE_LOCK:
+        store = load_store()
+        store["playlists"] = [p for p in store["playlists"] if p.get("name") != nome]
+        playlist = make_playlist(nome, api_url + "/player/playlist-text", channels)
+        playlist["user_agent"] = USER_AGENT
+        playlist["origem"] = "backend"
+        store["playlists"].append(playlist)
+        save_store(store)
+
+    salvar_sessao(
+        {
+            **sessao,
+            "access": access,
+            "refresh": refresh,
+            "device_id": device_id,
+            "api_url": api_url,
+        }
+    )
+    return {
+        "playlist": summarize(playlist),
+        "message": mensagem_importacao(len(channels), truncada, nome),
+        "canais": len(channels),
+    }
+
+
+def tentar_importar_backend_automatico() -> bool:
+    """Reimporta a playlist da conta quando o catálogo local está vazio.
+
+    Roda na subida do servidor: após uma sessão ter sido usada uma vez, o
+    aparelho volta a ter catálogo sozinho mesmo que a playlist tenha sido
+    apagada ou o servidor reiniciado.
+    """
+    if load_store().get("playlists"):
+        return False
+    sessao = carregar_sessao()
+    if not sessao.get("access") and not sessao.get("refresh"):
+        return False
+    try:
+        resultado = importar_do_backend(sessao)
+    except BackendAuthError:
+        print("  A sessao salva venceu. Entre na conta para reimportar.", flush=True)
+        return False
+    except Exception as exc:  # noqa: BLE001 - subir sem catalogo e melhor que travar
+        print(f"  Aviso: nao consegui reimportar a playlist da conta ({exc}).", flush=True)
+        return False
+    print(
+        f"  Playlist da conta importada automaticamente: {resultado['canais']} canais",
+        flush=True,
+    )
+    return True
+
 # Por padrao o proxy recusa alvos privados/loopback: sem isso uma pagina
 # qualquer conseguia usar o servidor local como ponte para a rede de casa
 # (roteador, cameras, 169.254.169.254 de nuvem). Quem tem provedor na LAN
@@ -1823,6 +2026,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "/api/playlists",
                 "/api/playlists/upload",
                 "/api/playlists/from-backend",
+                "/api/playlists/auto",
                 "/api/playlists/refresh",
                 "/api/playlists/clear",
             ):
@@ -1837,6 +2041,10 @@ class Handler(SimpleHTTPRequestHandler):
             if route == "/api/playlists/from-backend":
                 payload = self._read_json()
                 self._importar_backend(payload)
+                return
+
+            if route == "/api/playlists/auto":
+                self._importar_backend_auto()
                 return
 
             if route == "/api/playlists/upload":
@@ -1994,65 +2202,52 @@ class Handler(SimpleHTTPRequestHandler):
         O navegador envia apenas o token da sessão (curto) e o id do aparelho;
         o servidor local busca a lista no backend e guarda as URLs reais só
         aqui. Assim o navegador nunca vê a URL da playlist nem as credenciais
-        do provedor.
+        do provedor. A sessão fica salva em data/sessao.json para o servidor
+        reimportar sozinho depois.
         """
         token = str(payload.get("access_token", "")).strip()
+        refresh = str(payload.get("refresh_token", "")).strip()
         device_id = str(payload.get("device_id", "")).strip()
         api_url = str(payload.get("api_url", "") or "https://eftv.onrender.com").strip().rstrip("/")
-        if not token:
+        if not token and not refresh:
             raise ValueError("Sessão ausente. Entre na conta novamente.")
-        if not backend_url_permitida(api_url):
-            raise ValueError("Endereço de backend não permitido.")
 
-        req = Request(
-            api_url + "/player/playlist-text",
-            headers={
-                "Authorization": "Bearer " + token,
-                "X-Device-Id": device_id,
-                "Accept": "application/vnd.apple.mpegurl, text/plain, */*",
-                "User-Agent": USER_AGENT,
-                "Accept-Encoding": "identity",
-            },
+        resultado = importar_do_backend(
+            {
+                "access": token,
+                "refresh": refresh,
+                "device_id": device_id,
+                "api_url": api_url,
+            }
         )
-        try:
-            with abrir_url_resiliente(req, timeout=PLAYLIST_TIMEOUT) as resp:
-                raw = resp.read(MAX_PLAYLIST_BYTES + 1)
-                final_url = resp.geturl()
-        except HTTPError as exc:
-            if exc.code == 401:
-                raise BackendAuthError("Sessao expirada. Renove o acesso.") from exc
-            raise ValueError(f"O backend respondeu HTTP {exc.code}. Entre novamente na conta.") from exc
-        except (URLError, TimeoutError, OSError) as exc:
-            raise ValueError(f"Não foi possível falar com o backend: {exc}") from exc
-
-        if len(raw) > MAX_PLAYLIST_BYTES:
-            raise ValueError("A playlist do backend é grande demais.")
-        try:
-            text = raw.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            text = raw.decode("latin-1")
-        if not text.lstrip().startswith("#EXTM3U") and "#EXTINF" not in text:
-            raise ValueError("O backend não devolveu uma playlist válida.")
-
-        _, channels, truncada = parse_playlist_text(text, final_url, "Backend EFTV")
-        if not channels:
-            raise ValueError("A playlist do backend veio vazia.")
-
-        nome = "Backend EFTV"
-        with STORE_LOCK:
-            store = load_store()
-            store["playlists"] = [p for p in store["playlists"] if p.get("name") != nome]
-            playlist = make_playlist(nome, api_url + "/player/playlist-text", channels)
-            playlist["user_agent"] = USER_AGENT
-            playlist["origem"] = "backend"
-            store["playlists"].append(playlist)
-            save_store(store)
-
         self._send_json(
             {
                 "ok": True,
-                "playlist": summarize(playlist),
-                "message": mensagem_importacao(len(channels), truncada, nome),
+                "playlist": resultado["playlist"],
+                "message": resultado["message"],
+            }
+        )
+
+    def _importar_backend_auto(self) -> None:
+        """Reimporta com a sessão salva no aparelho, sem o navegador.
+
+        Chamado pela página quando o servidor está sem playlist: assim o
+        catálogo volta sozinho depois de uma limpeza, desde que a conta já
+        tenha sido usada neste aparelho alguma vez.
+        """
+        if load_store().get("playlists"):
+            self._send_json({"ok": True, "importado": False})
+            return
+        sessao = carregar_sessao()
+        if not sessao.get("access") and not sessao.get("refresh"):
+            raise ValueError("Nenhuma sessão salva. Entre na conta para importar.")
+        resultado = importar_do_backend(sessao)
+        self._send_json(
+            {
+                "ok": True,
+                "importado": True,
+                "playlist": resultado["playlist"],
+                "message": resultado["message"],
             }
         )
 
@@ -2570,6 +2765,7 @@ def main() -> None:
     def aquecer() -> None:
         try:
             inicio = time.time()
+            tentar_importar_backend_automatico()
             catalogo_bytes()
             print(f"  Catálogo pronto em {time.time() - inicio:.1f}s", flush=True)
         except Exception as exc:  # noqa: BLE001

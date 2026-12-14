@@ -389,6 +389,7 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         access_token: sessao.access,
+        refresh_token: sessao.refresh || "",
         device_id: store.deviceId ? store.deviceId() : "",
         api_url: cfg.API_URL || "https://eftv.onrender.com",
       }),
@@ -413,6 +414,41 @@
     // O /api/status foi lido antes da importação; atualiza a versão local para
     // o cache não ser considerado vencido logo depois de importar.
     const resumo = dados && dados.playlist;
+    if (resumo) {
+      if (resumo.updatedAt || resumo.updated_at) {
+        status.atualizadoEm = String(resumo.updatedAt || resumo.updated_at);
+      }
+      if (resumo.count !== undefined) status.canais = Number(resumo.count) || status.canais;
+      status.playlists = Math.max(status.playlists, 1);
+    }
+    return dados;
+  }
+
+  /**
+   * Servidor sem playlist: pede para ele reimportar com a sessão que já está
+   * salva no aparelho. Não precisa de token no navegador — serve para quando
+   * a lista foi apagada ou o servidor reiniciou sem catálogo.
+   */
+  async function importarBackendAuto() {
+    if (!status.disponivel) return null;
+    let resposta;
+    try {
+      resposta = await fetch(apiPath("/api/playlists/auto"), {
+        method: "POST",
+        cache: "no-store",
+      });
+    } catch (_) {
+      return null;
+    }
+    let dados = null;
+    try {
+      dados = await resposta.json();
+    } catch (_) {
+      return null;
+    }
+    if (!resposta.ok || !dados || dados.ok === false) return null;
+    if (!dados.importado) return null;
+    const resumo = dados.playlist;
     if (resumo) {
       if (resumo.updatedAt || resumo.updated_at) {
         status.atualizadoEm = String(resumo.updatedAt || resumo.updated_at);
@@ -548,6 +584,7 @@
     catalogoLocal,
     canalLocal,
     importarBackend,
+    importarBackendAuto,
     adicionarPlaylist,
     enviarPlaylistArquivo,
     listarPlaylists,

@@ -153,6 +153,9 @@ eftv-parar      # encerra
   `eftv-reparar`: ele baixa a lista de novo direto do provedor, sem precisar
   de login, guarda a lista velha em `data/playlists.json.antes` e renomeia a
   playlist para não duplicar com o catálogo do backend.
+- A sessão da conta fica em `data/sessao.json` (permissão 0600, só no
+  aparelho). Com ela o servidor reimporta a playlist do backend sozinho quando
+  o catálogo local está vazio, sem abrir o navegador.
 - Não abra o app Android ao mesmo tempo: ele sobe um servidor próprio na
   porta `8124` e conflita com o do Termux.
 - O servidor ignora `HTTP_PROXY`/`HTTPS_PROXY` do ambiente; para usar um proxy
