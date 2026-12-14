@@ -3103,6 +3103,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self._cors_publico()
                 self.end_headers()
                 self.wfile.write(rewritten)
+                enviados = len(rewritten)
                 return
 
             ctype_origem = (resp.headers.get("Content-Type") or "").strip()
@@ -3152,7 +3153,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.wfile.write(bloco)
                 self.wfile.flush()
                 enviados += len(bloco)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             # A TV fechou a conexão (seek, troca de fonte): normal.
             pass
         except Exception as exc:  # noqa: BLE001
