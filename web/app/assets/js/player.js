@@ -114,6 +114,34 @@
     }
   }
 
+  /** Lê o JSON de erro do proxy local: {"ok":false,"error":"..."}. */
+  function extrairErroProxy(texto) {
+    if (typeof texto !== "string" || !texto.trim()) return "";
+    const limpo = texto.trim();
+    if (limpo.charAt(0) !== "{") return "";
+    try {
+      const dados = JSON.parse(limpo);
+      if (dados && dados.ok === false && typeof dados.error === "string") {
+        return dados.error.trim();
+      }
+    } catch (_) {}
+    return "";
+  }
+
+  /** Erros que não adianta repetir (origem recusou o link, referência vencida). */
+  function falhaPermanenteProxy(motivo) {
+    return /HTTP\s+(?:400|401|403|404|410)\b|expirada|não permitido|nao permitido|não encontrad|nao encontrad/i.test(
+      String(motivo || "")
+    );
+  }
+
+  function mensagemFalhaPlayer(motivo) {
+    const texto = String(motivo || "").trim().replace(/\.+$/, "");
+    if (!texto) return "";
+    if (/^não foi possível/i.test(texto)) return texto + ".";
+    return "Não foi possível abrir o vídeo: " + texto + ".";
+  }
+
   const player = {
     video: null,
     hls: null,
@@ -345,6 +373,11 @@
           return this._carregarFonte(proxima);
         }
 
+        // O <video> só informa "código 4" (codec) mesmo quando o proxy local
+        // recebeu 404/502 da origem. Pergunta ao proxy o motivo real antes de
+        // mostrar a mensagem, para não culpar o formato do vídeo à toa.
+        const motivo = await this._diagnosticarFonte(fonte);
+        if (motivo) throw new PlayerError(mensagemFalhaPlayer(motivo), fonte.tipo);
         throw erro;
       }
     },
@@ -353,6 +386,53 @@
       const h = { ...(fonte && fonte.headers ? fonte.headers : {}) };
       if (this._token) h.Authorization = "Bearer " + this._token;
       return h;
+    },
+
+    /**
+     * Pergunta ao proxy local por que a fonte falhou. Erros do server.py vêm
+     * em JSON ({"ok":false,"error":"..."}); o <video> não lê o corpo e mostra
+     * só o código 4. Retorna "" quando a fonte respondeu 200 (aí a falha é
+     * mesmo de decodificação/rede no aparelho).
+     */
+    async _diagnosticarFonte(fonte) {
+      if (!fonte || !fonte.url || typeof fetch !== "function") return "";
+      let controlador = null;
+      let temporizador = null;
+      try {
+        if (typeof AbortController === "function") {
+          controlador = new AbortController();
+          temporizador = setTimeout(() => {
+            try { controlador.abort(); } catch (_) {}
+          }, 4000);
+        }
+        const resposta = await fetch(fonte.url, {
+          method: "GET",
+          headers: { ...this._cabecalhos(fonte), Range: "bytes=0-0" },
+          cache: "no-store",
+          signal: controlador ? controlador.signal : undefined,
+        });
+        if (resposta.ok) {
+          try {
+            if (resposta.body && typeof resposta.body.cancel === "function") {
+              resposta.body.cancel().catch(() => {});
+            }
+          } catch (_) {}
+          return "";
+        }
+        let motivo = "";
+        try {
+          motivo = extrairErroProxy(await resposta.text());
+        } catch (_) {}
+        if (!motivo) motivo = "HTTP " + resposta.status;
+        return motivo;
+      } catch (_) {
+        return "";
+      } finally {
+        if (temporizador) clearTimeout(temporizador);
+        if (controlador) {
+          try { controlador.abort(); } catch (_) {}
+        }
+      }
     },
 
     /**
@@ -464,6 +544,33 @@
 
         hls.on(window.Hls.Events.ERROR, (_e, data) => {
           if (geracao !== this._geracao || !data.fatal) return;
+
+          // O proxy local devolve JSON com o motivo (origem 404/403 etc.).
+          // hls.js só enxerga XHR 502; sem ler o JSON ele ficaria repetindo
+          // por minutos antes de mostrar o erro.
+          let motivoProxy = "";
+          try {
+            const detalhe = data.networkDetails;
+            if (detalhe && typeof detalhe.responseText === "string") {
+              motivoProxy = extrairErroProxy(detalhe.responseText);
+            }
+          } catch (_) {}
+          if (motivoProxy && falhaPermanenteProxy(motivoProxy)) {
+            const err = new PlayerError(mensagemFalhaPlayer(motivoProxy), "hls");
+            this._notify("error", err);
+            if (!resolvido) reject(err);
+            return;
+          }
+          const statusRede = data.response && Number(data.response.code);
+          if (statusRede >= 400 && statusRede < 500 && statusRede !== 408 && statusRede !== 429) {
+            const err = new PlayerError(
+              `Não foi possível abrir a transmissão (HTTP ${statusRede}).`,
+              "hls"
+            );
+            this._notify("error", err);
+            if (!resolvido) reject(err);
+            return;
+          }
 
           // Recuperação leve antes de trocar de fonte.
           if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR && this._tentativas < 2) {

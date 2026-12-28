@@ -76,7 +76,7 @@ contexto. Leia junto com `TODO.md`.
 | Backend | **1.2.10** em produção (feed da release direto do GitHub) — `https://eftv.onrender.com` |
 | Banco de produção | **Supabase** (pooler, porta 6543) — 17 usuários e 21 assinaturas em 08/12/2026. O Postgres free do Render (`eftv-db`) expirou e será apagado em 20/12/2026; está órfão |
 | Feed de versão | `version.json` anexado à release `v1.5.39`; lido pelo backend 1.2.10 |
-| PWA web | **1.4.34** — SW `eftv-web-v49` (<https://evertonfagundes.github.io/eftv/web/app/>) |
+| PWA web | **1.4.35** — SW `eftv-web-v50` (<https://evertonfagundes.github.io/eftv/web/app/>) |
 | Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
 
 Commits recentes:
