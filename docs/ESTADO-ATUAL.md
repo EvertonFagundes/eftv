@@ -1,13 +1,35 @@
 # Estado atual do EFTV — handoff
 
-Última atualização: 14/12/2026 (America/Sao_Paulo).
+Última atualização: 28/12/2026 (America/Sao_Paulo).
 
 Este arquivo existe para continuar o trabalho em outra máquina sem perder
 contexto. Leia junto com `TODO.md`.
 
 ---
 
-## 0. Handoff 14/12/2026 — abertura rápida (PWA 1.4.34)
+## 0. Handoff 28/12/2026 — streams do provedor em 404 (PWA 1.4.35)
+
+- **Diagnóstico completo:** [`PROBLEMA-PROVEDOR-404-2026-12-28.md`](PROBLEMA-PROVEDOR-404-2026-12-28.md).
+- **Problema:** desde ~18:32 (BRT), o provedor devolve **HTTP 404 em GET** para
+  todos os streams testados (canais, filmes e séries); `HEAD` responde 200 sem
+  conteúdo. O app Android também recebeu `Response code: 404`/`502` do
+  ExoPlayer às 18:41, então não é bug do Termux/web local.
+- **Web local:** `a392f14` (PWA **1.4.35**, SW `eftv-web-v50`) faz o player
+  mostrar o erro real do proxy (**“A origem respondeu HTTP 404.”**) em vez de
+  “codec, código 4”, e falha rápido em 404/403 no HLS. Termux do Samsung já
+  atualizado e rodando 1.4.35 na 8124 (`canais=290222`).
+- **App:** nada alterado nesta rodada (`1.5.39`, `versionCode 64`,
+  `lastUpdateTime=2026-12-28 12:49:19`); catálogo reimportado e ok (33.329
+  filmes / 7.940 séries / 1.071 canais).
+- **Falta investigar:** testar em outra rede (dados móveis/outro PC) para
+  descartar bloqueio de IP; cobrar do provedor/revendedor o 404 geral
+  (`get.php`/`player_api.php` também 404/timeout; raiz 403; linha com
+  vencimento em 14/01/2027, `max_connections=1`); se voltar, validar web/app;
+  se vier nova lista/domínio, reimportar e atualizar o cache do Render.
+
+---
+
+## 0.1. Handoff 14/12/2026 — abertura rápida (PWA 1.4.34)
 
 - **Problema real**: o catálogo local tem 57.364 cards (2.358 canais, 45.261
   filmes e 9.745 séries). A abertura baixava 12,3 MB, parseava e normalizava
@@ -77,7 +99,7 @@ contexto. Leia junto com `TODO.md`.
 | Banco de produção | **Supabase** (pooler, porta 6543) — 17 usuários e 21 assinaturas em 08/12/2026. O Postgres free do Render (`eftv-db`) expirou e será apagado em 20/12/2026; está órfão |
 | Feed de versão | `version.json` anexado à release `v1.5.39`; lido pelo backend 1.2.10 |
 | PWA web | **1.4.35** — SW `eftv-web-v50` (<https://evertonfagundes.github.io/eftv/web/app/>) |
-| Dispositivo ADB usado | `mfuwk78xwcjf7h9t` |
+| Dispositivo ADB usado | `RX8RC09K0NR` (Samsung `SM-A127M`, Android 13) |
 
 Commits recentes:
 
