@@ -51,9 +51,10 @@ jobs:
                   extinf = sum(1 for l in lines if l.startswith("#EXTINF"))
                   print("lines:", len(lines), "extinf:", extinf, "sha256:", hashlib.sha256(raw).hexdigest()[:12])
                   pat = re.compile(r"(vencimento|venc\.?|expira\w*|validade|v[aá]lido\s+(?:at[eé]|ate))\D{0,30}(\d{2}[/-]\d{2}[/-]\d{4}(?:\s+\d{2}:\d{2}(?::\d{2})?)?|\d{4}-\d{2}-\d{2})", re.I)
-                  achados = sorted({m.group(2) for m in pat.finditer(text[:2_000_000])})
+                  achados = sorted({m.group(2) for m in pat.finditer(text)})
                   print("expiry_markers:", achados[:10])
-                  print("has_expiry_word:", bool(re.search(r"vencimento|expira|validade", text[:2_000_000], re.I)))
+                  print("has_expiry_word:", bool(re.search(r"vencimento|expira|validade", text, re.I)))
+                  # Tenta player_api tambem pelo host do player (primeiro stream).
                   # Hosts distintos sem imprimir nomes/credenciais.
                   hosts = set()
                   first_stream = None
@@ -88,6 +89,9 @@ jobs:
                               if s in ("live", "movie", "series") and len(segs) > i + 2:
                                   user, passw = segs[i + 1], segs[i + 2]
                                   break
+                      if not user and len(segs) >= 3:
+                          # Variante sem /live: /<user>/<pass>/<id>.ts
+                          user, passw = segs[0], segs[1]
                       if user and passw:
                           api = urlunsplit((p.scheme, p.netloc, "/player_api.php", urlencode({"username": user, "password": passw}), ""))
                           try:
