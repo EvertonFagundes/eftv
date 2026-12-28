@@ -92,6 +92,24 @@ ativa; depois disso os streams respondem `401/403`. Para continuar o serviço,
 > compartilhe o arquivo completo. Após o vencimento, não continue entregando a
 > cópia cacheada aos assinantes: isso seria uso não autorizado do conteúdo.
 
+## Testador local (`tools/check-playlist.py`)
+
+Antes de colar o link em qualquer site de terceiros, teste localmente com
+Python 3.10+ (sem dependências externas; mascara usuário/senha em toda a
+saída, inclusive em erros):
+
+```powershell
+python tools\check-playlist.py "https://provedor/get.php?username=...&password=..."
+python tools\check-playlist.py --file C:\caminho\lista.m3u --streams 5
+python tools\check-playlist.py --url "$env:IPTV_PLAYLIST_URL" --json
+```
+
+O script baixa/valida a M3U, conta canais e hosts (sem mostrar a URL completa,
+só host e fingerprint), testa os primeiros streams com `Range` (MPEG-TS, HLS,
+MP4 ou FLV), consulta `player_api.php` quando reconhece credenciais Xtream e
+mostra status, vencimento e conexões da conta. Código de saída `0` quando a
+playlist é válida e ao menos um stream responde mídia.
+
 ---
 
 ## No backend (`GET /admin/playlist/expiry`)
