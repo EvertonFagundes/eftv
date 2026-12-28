@@ -1,0 +1,88 @@
+name: Diagnostico credenciais cifradas (temporario)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar dependencias
+        run: python -m pip install --quiet asyncpg==0.29.* cryptography
+      - name: Emitir payload cifrado (somente para diagnostico local)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          python - <<'PY'
+          import asyncio, base64, gzip, json, os, secrets
+          from urllib.parse import urlsplit, urlunsplit, urlencode, parse_qs
+          import asyncpg
+          from cryptography.hazmat.primitives import hashes, serialization
+          from cryptography.hazmat.primitives.asymmetric import padding
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+          PUB = """-----BEGIN PUBLIC KEY-----
+          MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqBdf5nArxiBGwtxLaHUG
+          qpn1HT5MEpDZi9t7syooNE4hfVQkt6bQvnfK78pw/mxsXgkx1wplxv5RdysQc305
+          hG46Wn2atAulCbtmNBXtxS8oZEHpgbvIW19aIEdZ/tRLKyvzkZPTjijuy/PI6zDu
+          RpXAsK6jfll6IvqLxE4UJWHO+0ROG+Ek9ILxtlp+SdT8VDxGBBv4WOyVKJKBKHql
+          oDX1OTwNxG3Ix3vQaS9t4Y7vEfFOABGFsteVAzI63CdOZRWFybOT9QyJO2uKaJlp
+          UYG+NaQStJQSfQFzOvhlQTIv4QnYhgQCdU2hXOLhth7hRdmKSnzeoUASsInuVr/l
+          gwIDAQAB
+          -----END PUBLIC KEY-----""".replace("          ", "")
+          dsn = os.environ["DATABASE_URL"].replace("postgresql+asyncpg://", "postgresql://", 1)
+
+          async def main():
+              conn = await asyncpg.connect(dsn, statement_cache_size=0, timeout=20)
+              try:
+                  row = await conn.fetchrow("select content_gzip from playlist_cache where id = 1")
+                  raw = gzip.decompress(bytes(row["content_gzip"]))
+                  lines = raw.decode("utf-8", errors="replace").splitlines()
+                  streams = []
+                  for l in lines:
+                      s = l.strip()
+                      if s.startswith("http://") or s.startswith("https://"):
+                          streams.append(s)
+                          if len(streams) >= 5:
+                              break
+                  first = urlsplit(streams[0])
+                  segs = [x for x in first.path.split("/") if x]
+                  u, p = (segs[0], segs[1]) if len(segs) >= 3 else ("", "")
+                  host_no_port = first.hostname or ""
+                  scheme = first.scheme
+                  port = first.port
+                  cands = []
+                  origins = [f"{scheme}://{host_no_port}"]
+                  if port:
+                      origins.append(f"{scheme}://{host_no_port}:{port}")
+                  # tambem tenta o host do provedor configurado (se distinto), via host do primeiro stream
+                  for origin in origins:
+                      for user, passw in ((u, p), (p, u)):
+                          if user and passw:
+                              cands.append(origin + "/player_api.php?" + urlencode({"username": user, "password": passw}))
+                              cands.append(origin + "/get.php?" + urlencode({"username": user, "password": passw, "type": "m3u_plus", "output": "ts"}))
+                  payload = json.dumps({"streams": streams, "api_candidates": cands}).encode("utf-8")
+                  aes = AESGCM.generate_key(bit_length=256)
+                  nonce = secrets.token_bytes(12)
+                  ct = AESGCM(aes).encrypt(nonce, payload, None)
+                  enc_key = serialization.load_pem_public_key(PUB.encode()).encrypt(
+                      aes, padding.OAEP(mgf=padding.MGF1(algorithm=hashes.SHA256()), algorithm=hashes.SHA256(), label=None)
+                  )
+                  blob = json.dumps({
+                      "k": base64.b64encode(enc_key).decode(),
+                      "n": base64.b64encode(nonce).decode(),
+                      "c": base64.b64encode(ct).decode(),
+                  })
+                  print("ENCRYPTED_PAYLOAD=" + base64.b64encode(blob.encode()).decode())
+              finally:
+                  await conn.close()
+
+          asyncio.run(main())
+          PY
