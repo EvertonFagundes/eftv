@@ -244,6 +244,9 @@ async def upload_playlist_cache(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+    # Trocar a playlist invalida o catalogo montado em memoria: sem isso o
+    # PWA/TV continuaria recebendo refs da lista antiga por ate 6 horas.
+    catalog_service.limpar_cache()
     return {"cached": True, **info.to_dict()}
 
 
@@ -254,6 +257,7 @@ async def delete_playlist_cache(
 ):
     """Remove o cache; o backend volta a depender so do provedor."""
     await clear_playlist(db)
+    catalog_service.limpar_cache()
     return {"cached": False}
 
 
