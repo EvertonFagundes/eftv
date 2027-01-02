@@ -502,6 +502,13 @@
         motor = window.Hls || null;
       }
 
+      // TV/navegador da TV: o player nativo é hardware e lida melhor com
+      // live HLS (MPEG-TS). O hls.js por MSE transmuxa em JS e trava depois de
+      // alguns segundos em TVs fracas (sintoma: "toca e para").
+      if (TV && aceitaNativo && semCabecalhos) {
+        return this._loadHlsNativo(fonte, geracao);
+      }
+
       // Sem MSE (algumas TVs) o hls.js não roda: usa o decodificador do aparelho.
       if (!motor || !motor.isSupported()) {
         if (aceitaNativo && semCabecalhos) return this._loadHlsNativo(fonte, geracao);
@@ -514,10 +521,14 @@
       this._destruirHls();
       const hls = new window.Hls({
         enableWorker: !TV,
-        lowLatencyMode: this._aoVivo,
+        // lowLatencyMode só para LL-HLS real; em playlist live comum ele
+        // pede partes que não existem e o vídeo para após alguns segundos.
+        lowLatencyMode: false,
         liveDurationInfinity: this._aoVivo,
         backBufferLength: 30,
-        maxBufferLength: 30,
+        maxBufferLength: TV ? 20 : 30,
+        liveSyncDurationCount: 2,
+        liveMaxLatencyDurationCount: 6,
         xhrSetup: (xhr) => {
           Object.entries(headers).forEach(([chave, valor]) => {
             try { xhr.setRequestHeader(chave, valor); } catch (_) {}
