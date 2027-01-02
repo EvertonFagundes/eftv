@@ -502,13 +502,6 @@
         motor = window.Hls || null;
       }
 
-      // TV/navegador da TV: o player nativo é hardware e lida melhor com
-      // live HLS (MPEG-TS). O hls.js por MSE transmuxa em JS e trava depois de
-      // alguns segundos em TVs fracas (sintoma: "toca e para").
-      if (TV && aceitaNativo && semCabecalhos) {
-        return this._loadHlsNativo(fonte, geracao);
-      }
-
       // Sem MSE (algumas TVs) o hls.js não roda: usa o decodificador do aparelho.
       if (!motor || !motor.isSupported()) {
         if (aceitaNativo && semCabecalhos) return this._loadHlsNativo(fonte, geracao);
