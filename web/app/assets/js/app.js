@@ -2411,6 +2411,14 @@
 
     // Barra de progresso
     video.addEventListener("timeupdate", () => {
+      const aoVivo = !!(state.playerItem && (state.playerItem.aoVivo || state.playerItem.tipo === "canal"));
+      if (aoVivo) {
+        $("#progress-filled").style.width = "100%";
+        $("#progress-handle").style.left = "100%";
+        $("#time-current").textContent = "AO VIVO";
+        $("#time-duration").textContent = "";
+        return;
+      }
       if (!Number.isFinite(video.duration) || video.duration <= 0) return;
       const pct = (video.currentTime / video.duration) * 100;
       $("#progress-filled").style.width = pct + "%";

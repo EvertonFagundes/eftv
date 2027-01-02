@@ -168,6 +168,13 @@
     _estavelTimer: null,
     _wakeLock: null,
     _visibilidadeLigada: false,
+    _watchdogTimer: null,
+    _ultimoTempoWatch: 0,
+    _ultimoAvancoWatch: 0,
+    _pularNativo: false,
+    _forcarNativo: false,
+    _trocasMotor: 0,
+    _recuperandoAoVivo: false,
 
     subscribe(fn) {
       this._listeners.add(fn);
@@ -215,16 +222,29 @@
         this._solicitarWakeLock();
         this._marcarEstavel();
         this._atualizarEstadoMediaSession("playing");
+        this._armarWatchdog();
       });
 
       v.addEventListener("pause", () => {
         this._liberarWakeLock();
         this._atualizarEstadoMediaSession("paused");
+        this._pararWatchdog();
+      });
+
+      v.addEventListener("waiting", () => {
+        if (this._aoVivo) this._ultimoAvancoWatch = Date.now();
       });
 
       v.addEventListener("ended", () => {
         this._liberarWakeLock();
         this._atualizarEstadoMediaSession("none");
+        if (this._aoVivo) {
+          // Live n?o deveria terminar; janela HLS deslizou/engine travou.
+          this._notify("reconectando", { tentativa: (this._tentativas || 0) + 1, atraso: 0 });
+          this._recuperarAoVivoTravado();
+          return;
+        }
+        this._pararWatchdog();
         this._notify("ended");
       });
 
@@ -268,6 +288,11 @@
       this._fonteIndice = 0;
       this._token = token || null;
       this._headers = headers || null;
+      this._pularNativo = false;
+      this._forcarNativo = false;
+      this._trocasMotor = 0;
+      this._recuperandoAoVivo = false;
+      this._recuperandoAoVivo = false;
       this._atualizarMediaSession(item);
 
       const lista = [];
@@ -440,27 +465,53 @@
      * o hls.js não roda (sem MSE) ou quando não há cabeçalhos para enviar.
      */
     _loadHlsNativo(fonte, geracao) {
-      const video = this.video;
-      video.src = fonte.url;
-      video.load();
       return new Promise((resolve, reject) => {
+        const video = this.video;
+        let pronto = false;
         const limpar = () => {
+          clearTimeout(timer);
           video.removeEventListener("loadedmetadata", ok);
+          video.removeEventListener("loadeddata", ok);
+          video.removeEventListener("canplay", ok);
+          video.removeEventListener("playing", ok);
+          video.removeEventListener("durationchange", ok);
           video.removeEventListener("error", erro);
         };
         const ok = () => {
+          if (pronto) return;
+          pronto = true;
           limpar();
           if (geracao !== this._geracao) return;
           this._notify("ready");
           resolve();
         };
         const erro = () => {
+          if (pronto) return;
+          pronto = true;
           limpar();
           if (geracao !== this._geracao) return;
-          reject(new PlayerError("O navegador não conseguiu abrir o HLS.", "hls"));
+          reject(new PlayerError("O navegador n?o conseguiu abrir o HLS.", "hls"));
         };
+        const timer = setTimeout(() => {
+          if (pronto) return;
+          // Alguns browsers de TV n?o disparam loadedmetadata em live HLS,
+          // mas j? t?m dados reproduz?veis.
+          if (video.readyState >= 2 || !video.paused) {
+            ok();
+            return;
+          }
+          erro();
+        }, 15000);
         video.addEventListener("loadedmetadata", ok, { once: true });
+        video.addEventListener("loadeddata", ok, { once: true });
+        video.addEventListener("canplay", ok, { once: true });
+        video.addEventListener("playing", ok, { once: true });
+        video.addEventListener("durationchange", ok, { once: true });
         video.addEventListener("error", erro, { once: true });
+        video.src = fonte.url;
+        video.load();
+        const p = video.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
       });
     },
 
@@ -472,22 +523,6 @@
         video.canPlayType("application/vnd.apple.mpegurl") ||
         video.canPlayType("application/x-mpegURL")
       );
-
-      // Canal ao vivo em TV: o decodificador nativo do aparelho abre HLS com
-      // codecs que o MSE do hls.js não suporta (HEVC, AC-3) e era o caminho
-      // que funcionava antes. Se o nativo recusar, segue no hls.js.
-      if (TV && this._aoVivo && aceitaNativo && semCabecalhos) {
-        try {
-          return await this._loadHlsNativo(fonte, geracao);
-        } catch (_) {
-          if (geracao !== this._geracao) return;
-          try {
-            video.pause();
-            video.removeAttribute("src");
-            video.load();
-          } catch (_) {}
-        }
-      }
 
       let motor = window.Hls || null;
       if (!motor) {
@@ -502,15 +537,29 @@
         motor = window.Hls || null;
       }
 
-      // Sem MSE (algumas TVs) o hls.js não roda: usa o decodificador do aparelho.
+      // Ao vivo na TV: N?O for?a nativo por padr?o. O player nativo de
+      // algumas TVs mostra dura??o finita (~janela HLS) e para quando a
+      // janela anda (sintoma: toca ~40s e tela preta). Preferimos hls.js
+      // (com lowLatencyMode desligado). O watchdog abaixo troca para nativo
+      // se o hls.js travar; e se o nativo travar, volta para hls.js.
+      if (!this._pularNativo && TV && this._aoVivo && aceitaNativo && semCabecalhos && this._forcarNativo) {
+        try {
+          return await this._loadHlsNativo(fonte, geracao);
+        } catch (_) {
+          if (geracao !== this._geracao) return;
+          try { this._limparMotores(); } catch (_) {}
+          if (!motor) motor = window.Hls || null;
+        }
+      }
+
+      // Sem MSE (algumas TVs) o hls.js n?o roda: usa o decodificador do aparelho.
       if (!motor || !motor.isSupported()) {
         if (aceitaNativo && semCabecalhos) return this._loadHlsNativo(fonte, geracao);
         throw new PlayerError(
-          "Este navegador não consegue tocar HLS (sem suporte a MSE).",
+          "Este navegador n?o consegue tocar HLS (sem suporte a MSE).",
           "hls"
         );
       }
-
       this._destruirHls();
       const hls = new window.Hls({
         enableWorker: !TV,
@@ -771,7 +820,130 @@
       if (this._estavelTimer) clearTimeout(this._estavelTimer);
       this._estavelTimer = setTimeout(() => {
         this._tentativas = 0;
+        // Se ficou est?vel por 30s, libera novas trocas de motor no futuro.
+        this._trocasMotor = 0;
       }, 30000);
+    },
+
+    _armarWatchdog() {
+      this._pararWatchdog();
+      if (!this._aoVivo) return;
+      const LIMITE_MS = 22000;
+      this._ultimoTempoWatch = this.video ? (this.video.currentTime || 0) : 0;
+      this._ultimoAvancoWatch = Date.now();
+      this._watchdogTimer = setInterval(() => {
+        const v = this.video;
+        if (!v || !this._aoVivo) return;
+        // Em buffering/pausa n?o conta como travado.
+        if (v.paused || v.readyState < 2 || v.seeking) {
+          this._ultimoAvancoWatch = Date.now();
+          this._ultimoTempoWatch = v.currentTime || 0;
+          return;
+        }
+        const t = v.currentTime || 0;
+        if (Math.abs(t - this._ultimoTempoWatch) > 0.35) {
+          this._ultimoTempoWatch = t;
+          this._ultimoAvancoWatch = Date.now();
+          return;
+        }
+        if (Date.now() - this._ultimoAvancoWatch < LIMITE_MS) return;
+        // Travou (tempo n?o anda): tenta retomar ao vivo; se falhar, recarrega fonte.
+        this._ultimoAvancoWatch = Date.now();
+        try { this.irParaAoVivo(); } catch (_) {}
+        setTimeout(() => {
+          const vv = this.video;
+          if (!vv || !this._aoVivo) return;
+          const tt = vv.currentTime || 0;
+          if (Math.abs(tt - this._ultimoTempoWatch) > 0.35) {
+            this._ultimoTempoWatch = tt;
+            this._ultimoAvancoWatch = Date.now();
+            return;
+          }
+          // TV: se hls.js travou, tenta uma vez o player nativo; se j? era
+          // nativo, tenta hls.js. Limita trocas para n?o entrar em loop.
+          const fonte = this._fonteAtual || (this._fontes && this._fontes[this._fonteIndice]);
+          const semCabecalhos = !Object.keys((fonte && fonte.headers) || this._headers || {}).length;
+          const aceitaNativo = !!(vv.canPlayType("application/vnd.apple.mpegurl") || vv.canPlayType("application/x-mpegURL"));
+          if ((this._trocasMotor || 0) >= 2) {
+            this._notify("reconectando", { tentativa: (this._tentativas || 0) + 1, atraso: 0 });
+            this.recarregar().catch(() => {});
+            return;
+          }
+          if (TV && this.hls && fonte && aceitaNativo && semCabecalhos) {
+            this._trocasMotor = (this._trocasMotor || 0) + 1;
+            this._pularNativo = false;
+            this._forcarNativo = true;
+            this._notify("reconectando", { tentativa: this._trocasMotor, atraso: 0 });
+            const geracao = this._geracao;
+            this._limparMotores();
+            this._loadHlsNativo(fonte, geracao).catch(() => {
+              this._pularNativo = true;
+              this._forcarNativo = false;
+              this.recarregar().catch(() => {});
+            });
+            return;
+          }
+          if (TV && !this.hls && fonte) {
+            // J? estava no nativo e travou: tenta hls.js.
+            this._trocasMotor = (this._trocasMotor || 0) + 1;
+            this._pularNativo = true;
+            this._forcarNativo = false;
+            this._notify("reconectando", { tentativa: this._trocasMotor, atraso: 0 });
+            this.recarregar().catch(() => {});
+            return;
+          }
+          this._notify("reconectando", { tentativa: (this._tentativas || 0) + 1, atraso: 0 });
+          this.recarregar().catch(() => {});
+        }, 4000);
+      }, 5000);
+    },
+
+    _pararWatchdog() {
+      if (this._watchdogTimer) { clearInterval(this._watchdogTimer); this._watchdogTimer = null; }
+      this._ultimoAvancoWatch = 0;
+    },
+
+    _recuperarAoVivoTravado() {
+      const v = this.video;
+      if (!v || !this._aoVivo) return;
+      if (this._recuperandoAoVivo) return;
+      this._recuperandoAoVivo = true;
+      setTimeout(() => { this._recuperandoAoVivo = false; }, 8000);
+      // Primeiro tenta voltar para a borda ao vivo.
+      try { this.irParaAoVivo(); } catch (_) {}
+      // Se n?o voltar a andar, troca de motor (hls.js <-> nativo) / recarrega.
+      setTimeout(() => {
+        const vv = this.video;
+        if (!vv || !this._aoVivo) return;
+        const t = vv.currentTime || 0;
+        if (!vv.paused && vv.readyState >= 2 && Math.abs(t - (this._ultimoTempoWatch || 0)) > 0.35) {
+          this._ultimoTempoWatch = t;
+          this._ultimoAvancoWatch = Date.now();
+          return;
+        }
+        const fonte = this._fonteAtual || (this._fontes && this._fontes[this._fonteIndice]);
+        const semCabecalhos = !Object.keys((fonte && fonte.headers) || this._headers || {}).length;
+        const aceitaNativo = !!(vv.canPlayType("application/vnd.apple.mpegurl") || vv.canPlayType("application/x-mpegURL"));
+        if (TV && this.hls && fonte && aceitaNativo && semCabecalhos && (this._trocasMotor || 0) < 2) {
+          this._trocasMotor = (this._trocasMotor || 0) + 1;
+          this._pularNativo = false;
+          this._forcarNativo = true;
+          this._notify("reconectando", { tentativa: this._trocasMotor, atraso: 0 });
+          const geracao = this._geracao;
+          this._limparMotores();
+          this._loadHlsNativo(fonte, geracao).catch(() => { this._pularNativo = true; this._forcarNativo = false; this.recarregar().catch(() => {}); });
+          return;
+        }
+        if (TV && !this.hls && fonte && (this._trocasMotor || 0) < 2) {
+          this._trocasMotor = (this._trocasMotor || 0) + 1;
+          this._pularNativo = true;
+          this._forcarNativo = false;
+          this._notify("reconectando", { tentativa: this._trocasMotor, atraso: 0 });
+          this.recarregar().catch(() => {});
+          return;
+        }
+        this.recarregar().catch(() => {});
+      }, 4000);
     },
 
     /** Índice da próxima fonte, ou -1 quando já tentou todas. */
@@ -807,8 +979,11 @@
       this._pararProgresso();
       this._limparMediaSession();
       this._liberarWakeLock();
+      this._pararWatchdog();
       if (this._estavelTimer) clearTimeout(this._estavelTimer);
       this._estavelTimer = null;
+      this._fallbackNativoTentado = false;
+      this._pularNativo = false;
       this._limparMotores();
       this._fontes = [];
       this._fonteAtual = null;
