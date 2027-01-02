@@ -262,7 +262,7 @@
       } = opcoes;
 
       this._itemAtual = item;
-      this._aoVivo = !!item.aoVivo;
+      this._aoVivo = !!(item && (item.aoVivo || item.tipo === "canal"));
       this._tentativas = 0;
       this._tocou = false;
       this._fonteIndice = 0;

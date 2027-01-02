@@ -17,7 +17,9 @@
   // permite cache parcial (canais na abertura, filmes/séries sob demanda).
   // Cache de versão antiga é descartado sem ser lido: um registro de ~90 MB
   // no IndexedDB levava o navegador da TV à tela branca.
-  const CATALOGO_VERSAO = 8;
+  // v9: corrige cache antigo que guardou canal ao vivo com aoVivo=false
+  // (mostrava dura??o de ~1 min e parava no fim da janela HLS).
+  const CATALOGO_VERSAO = 9;
 
   // Tipos do catálogo local. O servidor entrega um por vez em
   // /api/catalogo-leve.json?tipo=... para a TV não parsear 57 mil cards.
@@ -1132,7 +1134,13 @@
     },
 
     aplicar(canais, categorias, demo, fonte, local, opcoes = null) {
-      this.canais = Array.isArray(canais) ? canais : [];
+      const lista = Array.isArray(canais) ? canais : [];
+      // Defesa: canal ao vivo precisa de aoVivo=true para o player usar modo
+      // live (sem dura??o finita). Corrige caches antigos.
+      for (const c of lista) {
+        if (c && c.tipo === "canal" && !c.aoVivo) c.aoVivo = true;
+      }
+      this.canais = lista;
       this.categorias = Array.isArray(categorias) ? categorias : [];
       this.demo = !!demo;
       this.local = !!local;
